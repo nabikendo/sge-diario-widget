@@ -29,29 +29,36 @@ private fun LinhaSwitch(titulo: String, descricao: String, ligado: Boolean, aoMu
     }
 }
 
+/** Partes do cartão de extras: cada uma aparece na categoria certa dos Ajustes. */
+const val PARTE_TUDO = "tudo"
+const val PARTE_ALERTAS = "alertas"
+const val PARTE_ECONOMIA = "economia"
+const val PARTE_COORDENACAO = "coordenacao"
+
 /** Ajustes → Alertas e extras. Cada chave grava na hora; os avisos periódicos são reagendados ao mudar. */
 @Composable
-fun SecaoExtras(aoRascunhos: (() -> Unit)? = null) {
+fun SecaoExtras(aoRascunhos: (() -> Unit)? = null, parte: String = PARTE_TUDO) {
     val ctx = LocalContext.current
     var e by remember { mutableStateOf(SgeExtras.ler(ctx)) }
     fun mudar(novo: ExtrasSge) { e = novo; SgeExtras.salvar(ctx, novo); SgeExtrasWorker.agendar(ctx) }
     Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Alertas e economia", style = MaterialTheme.typography.titleMedium)
-            LinhaSwitch("Alerta de pendência antiga", "Avisa, no máximo uma vez por dia, quando Conteúdos ou Frequência estão pendentes há ${e.diasAntiga} dias ou mais.",
+            val alertas = parte == PARTE_TUDO || parte == PARTE_ALERTAS
+            if (parte == PARTE_TUDO) Text("Alertas e economia", style = MaterialTheme.typography.titleMedium)
+            if (alertas) LinhaSwitch("Alerta de pendência antiga", "Avisa, no máximo uma vez por dia, quando Conteúdos ou Frequência estão pendentes há ${e.diasAntiga} dias ou mais.",
                 e.alertaAntiga) { mudar(e.copy(alertaAntiga = it)) }
-            if (e.alertaAntiga) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (alertas && e.alertaAntiga) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SgeExtras.diasPossiveis.forEach { d -> PilulaFiltro(e.diasAntiga == d, { mudar(e.copy(diasAntiga = d)) }) { Text("$d dias") } }
             }
-            LinhaSwitch("Avisar quando uma turma zerar", "Notificação quando uma turma ou componente sai de pendente para em dia, com cobertura completa.",
+            if (alertas) LinhaSwitch("Avisar quando uma turma zerar", "Notificação quando uma turma ou componente sai de pendente para em dia, com cobertura completa.",
                 e.avisoZerou) { mudar(e.copy(avisoZerou = it)) }
-            LinhaSwitch("Resumo semanal", "Toda segunda-feira, um resumo com os dados da última consulta.",
+            if (alertas) LinhaSwitch("Resumo semanal", "Toda segunda-feira, um resumo com os dados da última consulta.",
                 e.resumoSemanal) { mudar(e.copy(resumoSemanal = it)) }
-            LinhaSwitch("Lembrete de planejamento", "Uma semana antes de cada bimestre (datas aproximadas; confira o calendário da sua escola).",
+            if (alertas) LinhaSwitch("Lembrete de planejamento", "Uma semana antes de cada bimestre (datas aproximadas; confira o calendário da sua escola).",
                 e.lembreteBimestre) { mudar(e.copy(lembreteBimestre = it)) }
-            LinhaSwitch("Coordenação: só o que é meu", "Mostra na Coordenação apenas as turmas e componentes que também estão no seu diário.",
+            if (parte == PARTE_TUDO || parte == PARTE_COORDENACAO) LinhaSwitch("Coordenação: só o que é meu", "Mostra na Coordenação apenas as turmas e componentes que também estão no seu diário.",
                 e.soMeu) { mudar(e.copy(soMeu = it)) }
-            LinhaSwitch("Economia de dados", "Consultas automáticas só no Wi‑Fi e sem imagens no SGE Web.",
+            if (parte == PARTE_TUDO || parte == PARTE_ECONOMIA) LinhaSwitch("Economia de dados", "Consultas automáticas só no Wi‑Fi e sem imagens no SGE Web.",
                 e.economiaDados) { mudar(e.copy(economiaDados = it)) }
             if (aoRascunhos != null) OutlinedButton(onClick = aoRascunhos, modifier = Modifier.fillMaxWidth()) { Text("Lançamentos offline (rascunhos)") }
         }

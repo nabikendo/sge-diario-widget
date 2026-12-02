@@ -345,6 +345,9 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                GrupoAjustes("Rede") {
+                    SecaoExtras(parte = PARTE_ECONOMIA)
+                }
                 GrupoAjustes("Turmas e bimestre") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
                         val ctxTurmas = LocalContext.current
@@ -393,7 +396,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
 
             CategoriaAjustes.NOTIFICACOES -> {
                 GrupoAjustes("Alertas") {
-                    SecaoExtras()
+                    SecaoExtras(parte = PARTE_ALERTAS)
                     CartaoAjustes {
                         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -429,6 +432,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 GrupoAjustes("Como você usa o app") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(10.dp)) {
                         Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoPapel)
+                        if (papel != 1) SecaoExtras(parte = PARTE_COORDENACAO)
                         Text(when (papel) { 1 -> "Mostra só o seu diário. A aba Coordenação fica oculta."
                             2 -> "Mostra só a coordenação. O seu diário pessoal fica oculto."
                             else -> "Mostra o seu diário e a coordenação." },
