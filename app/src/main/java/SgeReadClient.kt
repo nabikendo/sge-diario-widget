@@ -202,6 +202,9 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         check(found.isNotEmpty()) { "Horário sem turmas para a data de referência" }
         return found.sortedWith(compareBy({ it.escola }, { it.nome }, { it.disciplina }))
     }
+    /** GradeEscolarId do componente da turma, ou null se o SGE não informar. Reaproveita o cache das consultas. */
+    fun gradeEscolar(t: TurmaMonitorada): String? = try { grade(t) } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+
     private fun grade(t: TurmaMonitorada): String = grades.getOrPut(t.id + "/" + t.disciplina) {
         val a = JSONObject(request("/PlanejamentoTurma/CarregueGradesEscolares", mapOf("turmaId" to t.id))).getJSONArray("grades")
         (0 until a.length()).map { a.getJSONObject(it) }.singleOrNull {

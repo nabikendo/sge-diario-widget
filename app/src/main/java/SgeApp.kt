@@ -204,7 +204,7 @@ fun AppDiario(
                 if (cabecalhoNaTela) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f).widthIn(min = 72.dp), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
                     Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = if (emDetalhe) MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp) else MaterialTheme.typography.titleMedium)
-                    if (!emDetalhe) SeloPerfil(perfil)
+                    if (!emDetalhe && perfil == PerfilSge.EXPIRADO) SeloPerfil(perfil)
                 }
                 if (webVisivel) {
                     val compacto = PaddingValues(horizontal = 8.dp)
@@ -314,7 +314,8 @@ fun AppDiario(
                                         aoRetomarFila = recursos.aoRetomarFila, aoTentarFalhas = recursos.aoTentarFalhas, perfil = perfil,
                                         pausaDiario = recursos.pausaDiario, aoPausarDiario = recursos.aoPausarDiario, aoRetomarDiario = recursos.aoRetomarDiario,
                                         aoHistorico = { abrirPagina("historico") },
-                                        aoLembrete = { abrirPagina("ajustes"); categoriaAjustes = CategoriaAjustes.SINCRONIZACAO })
+                                        aoLembrete = { abrirPagina("ajustes"); categoriaAjustes = CategoriaAjustes.NOTIFICACOES },
+                                        aoMatriz = { abrirPagina("lancamento") })
                                 }
                             }
                             @Composable fun detalhes(g: GrupoPendencias) {
