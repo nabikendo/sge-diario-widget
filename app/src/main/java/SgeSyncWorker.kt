@@ -4,6 +4,8 @@ import android.content.Context
 import android.webkit.CookieManager
 import androidx.work.*
 import br.to.seduc.sgediariowidget.data.*
+import br.to.seduc.sgediariowidget.Componente
+import br.to.seduc.sgediariowidget.SgeTurmasAutomacao
 import br.to.seduc.sgediariowidget.widget.SgeWidgets
 import org.json.JSONArray
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +116,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 if (modulos == null) { pausou = true; break } // pausa no meio da turma: ela é refeita ao continuar
                 val lida = ResultadoTurma(turma, modulos, LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")))
                 resultados.add(lida); novos.add(lida)
+                registrarParaLancamento(client, turma)
                 mostrar(PainelSge(SgeDashboard.progresso(antigo.turmas, resultados, todosIds),
                     "${resultados.size}/${turmas.size} consultas processadas.", true, true, System.currentTimeMillis(),
                     mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)))
@@ -307,6 +310,17 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
     private fun pausaPedida() = SgePausaPessoal.ler(ctx)?.pausada == true
 
     /** Diário: reconsulta só as turmas/componentes indicados e mantém as demais como estavam. */
+    /**
+     * Guarda a turma e o GradeEscolarId do componente para o Conteúdo com a Matriz. Antes, o professor
+     * precisava abrir cada turma no SGE Web e tocar em Opções > Atualizar aulas da turma.
+     * Só leitura: o código já veio das consultas de Conteúdo e Planos (cache do leitor).
+     */
+    private suspend fun registrarParaLancamento(client: SgeReadClient, turma: TurmaMonitorada) {
+        val componente = Componente.deTexto(turma.disciplina) ?: return
+        val grade = withContext(Dispatchers.IO) { client.gradeEscolar(turma) } ?: return
+        SgeTurmasAutomacao.registrar(ctx, turma.id, turma.nome, mapOf(componente to grade))
+    }
+
     private suspend fun sincronizarAlvosPessoal(client: SgeReadClient, alvos: Set<String>, antigo: PainelSge): Result {
         val conhecidas = antigo.turmas.map { it.turma }.filter { chaveVinculo(it.id, it.disciplina) in alvos || it.id in alvos }
         val turmas = conhecidas.ifEmpty {
@@ -328,6 +342,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 }
             } ?: break
             novos += ResultadoTurma(turma, modulos, LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")))
+            registrarParaLancamento(client, turma)
         }
         val chavesNovas = novos.map(::chaveResultado).toSet()
         val resultados = antigo.turmas.map { r -> novos.firstOrNull { chaveResultado(it) == chaveResultado(r) } ?: r } +

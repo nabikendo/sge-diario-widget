@@ -306,11 +306,13 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         when (cat) {
             null -> {
-                Text("Do seu jeito.", style = MaterialTheme.typography.displaySmall)
-                CartaoAjustes {
-                    CategoriasAjustes.forEachIndexed { i, c ->
-                        if (i > 0) DivisorAjuste()
-                        LinhaAjuste(c.titulo, if (c.id == CategoriaAjustes.SOBRE) "SGE Diário $versao · atualizações" else c.resumo, c.icone) { aoCategoria(c.id) }
+                // Blocos como nos Ajustes do iPhone: o dia a dia primeiro, depois aparência e conta, por último ajuda.
+                BlocosAjustes.forEach { bloco ->
+                    CartaoAjustes {
+                        bloco.mapNotNull { id -> CategoriasAjustes.firstOrNull { it.id == id } }.forEachIndexed { i, c ->
+                            if (i > 0) DivisorAjuste()
+                            LinhaAjuste(c.titulo, if (c.id == CategoriaAjustes.SOBRE) "SGE Diário $versao · atualizações" else c.resumo, c.icone) { aoCategoria(c.id) }
+                        }
                     }
                 }
                 NotaAjustes("O aplicativo consulta os dados do SGE. Lançamentos e correções são feitos pelo usuário no próprio SGE.")
@@ -320,10 +322,6 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 GrupoAjustes("Dados") {
                     CartaoAjustes {
                         LinhaAjuste("Backup e restauração", "Salvar e recuperar dados sem senha ou sessão", SgeIcons.Export, aoBackup)
-                        DivisorAjuste()
-                        LinhaAjuste("Lançamentos offline", "Rascunhos de conteúdo e frequência para lançar depois", SgeIcons.Document, aoRascunhos)
-                        DivisorAjuste()
-                        LinhaAjuste("Histórico e ranking semanal", "Comparação por módulo nas últimas quatro semanas", SgeIcons.Clock, aoHistorico)
                     }
                 }
                 GrupoAjustes("Sessão e segurança") {
@@ -345,11 +343,6 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         LinhaChave("Verificação noturna", "Consulta as turmas da escola no horário escolhido em Sincronização econômica. Exige o perfil Unidade escolar.", noturna, aoNoturna)
                         if (statusNoturno.isNotBlank()) Text(statusNoturno, Modifier.padding(12.dp, 0.dp, 12.dp, 10.dp),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                GrupoAjustes("Lançamento") {
-                    CartaoAjustes {
-                        LinhaAjuste("Preenchimento automático", "Conteúdo com a Matriz: o app preenche a janela do SGE e você salva", SgeIcons.Book, aoPreenchimento)
                     }
                 }
                 GrupoAjustes("Turmas e bimestre") {
@@ -381,6 +374,24 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         }
                     }
                 }
+            }
+
+            CategoriaAjustes.DIARIO -> {
+                GrupoAjustes("Lançamento") {
+                    CartaoAjustes {
+                        LinhaAjuste("Conteúdo com a Matriz", "O app preenche a janela do SGE e você confere e salva", SgeIcons.Book, aoPreenchimento)
+                        DivisorAjuste()
+                        LinhaAjuste("Lançamentos offline", "Rascunhos de conteúdo e frequência para lançar depois", SgeIcons.Document, aoRascunhos)
+                    }
+                }
+                GrupoAjustes("Acompanhamento") {
+                    CartaoAjustes {
+                        LinhaAjuste("Histórico e ranking semanal", "Comparação por módulo nas últimas quatro semanas", SgeIcons.Clock, aoHistorico)
+                    }
+                }
+            }
+
+            CategoriaAjustes.NOTIFICACOES -> {
                 GrupoAjustes("Alertas") {
                     SecaoExtras()
                     CartaoAjustes {
@@ -482,6 +493,8 @@ data class CategoriaAjuste(val id: String, val titulo: String, val resumo: Strin
 
 object CategoriaAjustes {
     const val CONTA = "conta"
+    const val DIARIO = "diario"
+    const val NOTIFICACOES = "notificacoes"
     const val SINCRONIZACAO = "sincronizacao"
     const val PERSONALIZACAO = "personalizacao"
     const val AJUDA = "ajuda"
@@ -490,11 +503,20 @@ object CategoriaAjustes {
 }
 
 val CategoriasAjustes = listOf(
-    CategoriaAjuste(CategoriaAjustes.CONTA, "Conta e dados", "Backup, lançamentos offline, histórico e sessão", SgeIcons.User),
-    CategoriaAjuste(CategoriaAjustes.SINCRONIZACAO, "Sincronização", "Economia, preenchimento automático, turmas e alertas", SgeIcons.Refresh),
+    CategoriaAjuste(CategoriaAjustes.DIARIO, "Diário e lançamentos", "Conteúdo com a Matriz, rascunhos e histórico", SgeIcons.Book),
+    CategoriaAjuste(CategoriaAjustes.SINCRONIZACAO, "Sincronização", "Intervalo, economia, turmas e bimestre", SgeIcons.Refresh),
+    CategoriaAjuste(CategoriaAjustes.NOTIFICACOES, "Notificações", "Alertas de pendência e lembrete diário", SgeIcons.Alert),
+    CategoriaAjuste(CategoriaAjustes.CONTA, "Conta e dados", "Backup, sessão e segurança", SgeIcons.User),
     CategoriaAjuste(CategoriaAjustes.PERSONALIZACAO, "Personalização", "Widgets, tema, uso do app e acessibilidade", SgeIcons.Cards),
     CategoriaAjuste(CategoriaAjustes.AJUDA, "Ajuda e diagnóstico", "Legendas, introdução, saúde do app e diagnóstico", SgeIcons.Info),
-    CategoriaAjuste(CategoriaAjustes.SOBRE, "Sobre", "Atualizações e versão", SgeIcons.Book),
+    CategoriaAjuste(CategoriaAjustes.SOBRE, "Sobre", "Atualizações e versão", SgeIcons.Document),
+)
+
+/** Ordem dos blocos na tela inicial dos Ajustes. */
+private val BlocosAjustes = listOf(
+    listOf(CategoriaAjustes.DIARIO, CategoriaAjustes.SINCRONIZACAO, CategoriaAjustes.NOTIFICACOES),
+    listOf(CategoriaAjustes.PERSONALIZACAO, CategoriaAjustes.CONTA),
+    listOf(CategoriaAjustes.AJUDA, CategoriaAjustes.SOBRE),
 )
 
 /** Grupo no estilo dos Ajustes do iOS/Android: título pequeno acima dos cartões. */

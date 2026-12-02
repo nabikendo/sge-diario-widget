@@ -203,8 +203,8 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Nenhuma turma ainda", style = MaterialTheme.typography.titleMedium)
-                    Text("No SGE Web, abra a turma > Conteúdo Aplicado e toque em Opções > Atualizar aulas da turma. " +
-                        "Repita para cada turma.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Entre no SGE e sincronize o seu diário. O app guarda sozinho cada turma e componente; " +
+                        "não precisa abrir as turmas uma a uma.", style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = aoAbrirSge) { Text("Abrir SGE Web") }
                 }
             }
@@ -226,7 +226,7 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
                 ChipsGrupo("Componente", Componente.entries, componente, { it.rotulo },
                     habilitado = { t -> turma == null || turma!!.grades.containsKey(t) }) { componente = it; objetoUm = null; objetoDois = null }
                 if (turma != null && gradeEscolarId == null) {
-                    Text("O app ainda não conhece ${componente.rotulo} nessa turma. No SGE, use Opções > Atualizar aulas da turma.",
+                    Text("O app ainda não conhece ${componente.rotulo} nessa turma. Sincronize o diário para ele aparecer.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
 
