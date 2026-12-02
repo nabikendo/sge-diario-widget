@@ -320,7 +320,10 @@ class SgeUiSmokeTest {
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val apk=File(ctx.applicationInfo.sourceDir)
         val info=ctx.packageManager.getPackageInfo(ctx.packageName,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
-        val hash=java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        // Hash em pedacos, como o app faz: ler o APK inteiro (14 MB) estoura o heap de 16 MB do emulador API 29.
+        val md=java.security.MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { e -> val buf=ByteArray(32768); while(true){ val n=e.read(buf); if(n<0) break; md.update(buf,0,n) } }
+        val hash=md.digest().joinToString("") { "%02x".format(it) }
         val o=OfertaAtualizacao(ctx.packageName,info.versionName.orEmpty(),info.longVersionCode,29,"teste.apk",apk.length(),hash,"https://github.com/nabikendo/sge-diario-widget/releases/download/latest/teste.apk")
         check(runCatching{ SgeValidadorApk.validar(ctx,apk,o) }.isFailure) // mesma versão: recusa reinstalar/downgrade
         val anterior=ctx.packageManager.getPackageInfo(ctx.packageName,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).apply { setLongVersionCode(info.longVersionCode-1) }
