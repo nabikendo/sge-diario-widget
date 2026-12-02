@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload } from 'lucide-react';
+import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload, RefreshCcw, Bell, Palette, CalendarDays, School, HardDrive, UserRound } from 'lucide-react';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import CartaoTurma from '../components/CartaoTurma';
-import { CardResumo, CardSincronizacao } from '../components/CardsTopo';
+import { GradeResumo } from '../components/CardsTopo';
 import * as Interruptor from '@radix-ui/react-switch';
 import GraficoBarras from '../components/GraficoBarras';
 import { sge } from '../lib/sge';
@@ -14,7 +14,7 @@ const ordenar = (lista) => [...lista].sort((a, b) => PESO[a.status] - PESO[b.sta
 function GradeTurmas({ turmas, aoAbrir, vazio = 'Nenhuma turma encontrada.' }) {
   if (!turmas.length) return <p className="rounded-2xl bg-white/60 p-6 text-center text-tinta-suave">{vazio}</p>;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
       {turmas.map((t, i) => <CartaoTurma key={`${t.id}/${t.disciplina}`} turma={t} indice={i} aoAbrir={aoAbrir} />)}
     </div>
   );
@@ -34,10 +34,7 @@ export function Inicio({ painel, turmas, progresso, sincronizando, aoAbrir }) {
   const urgentes = turmas.filter((t) => t.status !== 'em-dia');
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_1fr]">
-        <CardResumo painel={painel} />
-        <CardSincronizacao painel={painel} progresso={progresso} sincronizando={sincronizando} />
-      </div>
+      <GradeResumo painel={painel} progresso={progresso} sincronizando={sincronizando} />
       <Titulo direita={`${urgentes.length} de ${turmas.length}`}>Precisam de atenção</Titulo>
       <GradeTurmas turmas={urgentes} aoAbrir={aoAbrir} vazio="Todas as turmas estão em dia." />
     </>
@@ -186,39 +183,41 @@ export function Relatorios({ painel }) {
 /* ---------- Configurações ---------- */
 export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
   const [c, setC] = useState(null);
+  const [categoria, setCategoria] = useState(() => { try { return localStorage.getItem('sge:config-categoria') || 'geral'; } catch { return 'geral'; } });
+  const escolher = (id) => { setCategoria(id); try { localStorage.setItem('sge:config-categoria', id); } catch { /* sem armazenamento: fica só nesta sessão */ } };
   useEffect(() => { sge.obterConfig().then(setC); }, []);
   if (!c) return null;
   const sistema = c.sistema ?? 'Windows'; // nome do sistema nos textos (Windows ou Linux)
   const mudar = async (parcial) => setC(await sge.salvarConfig(parcial));
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <Grupo titulo="Sincronização">
-        <Linha titulo="Sincronizar automaticamente" texto="Além de ao abrir o app e ao voltar da suspensão.">
-          <select aria-label="Intervalo de sincronização" value={c.intervaloMin} onChange={(e) => mudar({ intervaloMin: Number(e.target.value) })}
-            className="rounded-full bg-white px-4 py-2 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda">
-            <option value={15}>A cada 15 min</option><option value={30}>A cada 30 min</option>
-            <option value={60}>A cada 1 hora</option><option value={120}>A cada 2 horas</option><option value={0}>Só manualmente</option>
-          </select>
-        </Linha>
-        <Linha titulo="Incluir turmas da Parte Diversificada" texto="Turmas com 3 dígitos (ex.: 331.01). Vale a partir da próxima sincronização.">
-          <Chave ligada={c.incluirDiversificada} aoMudar={(v) => mudar({ incluirDiversificada: v })} />
-        </Linha>
-        <Linha titulo="Incluir turmas de AEE" texto="Turmas com 4 dígitos.">
-          <Chave ligada={c.incluirAee} aoMudar={(v) => mudar({ incluirAee: v })} />
-        </Linha>
-      </Grupo>
-
-      <Grupo titulo="Aparência">
-        <Linha titulo="Tema" texto={`Claro, escuro ou o mesmo do ${sistema}.`}>
-          <select aria-label="Tema" value={c.tema} onChange={(e) => mudar({ tema: e.target.value })}
-            className="rounded-full bg-white px-4 py-2 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda">
-            <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option>
-          </select>
-        </Linha>
-      </Grupo>
-
-      <Grupo titulo="Avisos">
+  const grupos = {
+    geral: (
+      <>
+        <Grupo titulo="Sincronização">
+          <Linha titulo="Sincronizar automaticamente" texto="Além de ao abrir o app e ao voltar da suspensão.">
+            <select aria-label="Intervalo de sincronização" value={c.intervaloMin} onChange={(e) => mudar({ intervaloMin: Number(e.target.value) })} className={CAMPO}>
+              <option value={15}>A cada 15 min</option><option value={30}>A cada 30 min</option>
+              <option value={60}>A cada 1 hora</option><option value={120}>A cada 2 horas</option><option value={0}>Só manualmente</option>
+            </select>
+          </Linha>
+          <Linha titulo="Incluir turmas da Parte Diversificada" texto="Turmas com 3 dígitos (ex.: 331.01). Vale a partir da próxima sincronização.">
+            <Chave ligada={c.incluirDiversificada} aoMudar={(v) => mudar({ incluirDiversificada: v })} />
+          </Linha>
+          <Linha titulo="Incluir turmas de AEE" texto="Turmas com 4 dígitos.">
+            <Chave ligada={c.incluirAee} aoMudar={(v) => mudar({ incluirAee: v })} />
+          </Linha>
+        </Grupo>
+        <Grupo titulo="Janela">
+          <Linha titulo="Abrir maximizado"><Chave ligada={c.abrirMaximizado} aoMudar={(v) => mudar({ abrirMaximizado: v })} /></Linha>
+          <Linha titulo={`Abrir junto com o ${sistema}`} texto={`O app abre quando você entra no ${sistema} e já sincroniza se a sessão do SGE estiver ativa.`}><Chave ligada={c.abrirComWindows} aoMudar={(v) => mudar({ abrirComWindows: v })} /></Linha>
+          <Linha titulo="Manter na bandeja ao fechar" texto="Fechar a janela deixa o app ao lado do relógio, com o número de pendências no ícone. Para sair de vez: clique com o botão direito no ícone → Sair.">
+            <Chave ligada={c.fecharNaBandeja} aoMudar={(v) => mudar({ fecharNaBandeja: v })} />
+          </Linha>
+        </Grupo>
+      </>
+    ),
+    notificacoes: (
+      <Grupo titulo="Notificações">
         <Linha titulo="Notificar pendência nova" texto={`Notificação do ${sistema} quando a sincronização achar uma pendência que não existia (se o app não estiver à sua frente).`}>
           <Chave ligada={c.notificarNovas} aoMudar={(v) => mudar({ notificarNovas: v })} />
         </Linha>
@@ -226,14 +225,36 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Chave ligada={c.avisoFimDia} aoMudar={(v) => mudar({ avisoFimDia: v })} />
         </Linha>
         <Linha titulo="Horário do resumo">
-          <input type="time" aria-label="Horário do resumo" value={c.horaAviso} disabled={!c.avisoFimDia} onChange={(e) => e.target.value && mudar({ horaAviso: e.target.value })}
-            className="rounded-full bg-white px-4 py-2 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda disabled:opacity-40" />
-        </Linha>
-        <Linha titulo="Manter na bandeja ao fechar" texto="Fechar a janela deixa o app ao lado do relógio, com o número de pendências no ícone. Para sair de vez: clique com o botão direito no ícone → Sair.">
-          <Chave ligada={c.fecharNaBandeja} aoMudar={(v) => mudar({ fecharNaBandeja: v })} />
+          <input type="time" aria-label="Horário do resumo" value={c.horaAviso} disabled={!c.avisoFimDia} onChange={(e) => e.target.value && mudar({ horaAviso: e.target.value })} className={`${CAMPO} disabled:opacity-40`} />
         </Linha>
       </Grupo>
-
+    ),
+    aparencia: (
+      <Grupo titulo="Aparência">
+        <Linha titulo="Tema" texto={`Claro, escuro ou o mesmo do ${sistema}.`}>
+          <select aria-label="Tema" value={c.tema} onChange={(e) => mudar({ tema: e.target.value })} className={CAMPO}>
+            <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option>
+          </select>
+        </Linha>
+      </Grupo>
+    ),
+    calendario: (
+      <Grupo titulo="Calendário escolar">
+        <div className="px-4 py-3.5">
+          <p className="font-medium">Dias sem aula</p>
+          <p className="text-sm text-tinta-suave">Feriados nacionais, de Tocantins, Carnaval, Sexta-feira Santa e Corpus Christi já são considerados: não entram nas pendências nem geram aviso. Acrescente aqui recessos e reuniões, uma data por linha (ex.: 27/11/2026 Recesso).</p>
+          <textarea aria-label="Dias sem aula" key={`s${c.versao}`} rows={3} defaultValue={c.diasSemAula} onBlur={(e) => e.target.value !== c.diasSemAula && mudar({ diasSemAula: e.target.value })} placeholder="27/11/2026 Recesso"
+            className="mt-2 w-full rounded-xl bg-white px-4 py-2.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda" />
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="font-medium">Sábados letivos e feriados trabalhados</p>
+          <p className="text-sm text-tinta-suave">Estas datas voltam a ser dias de aula (ex.: 21/11/2026).</p>
+          <textarea aria-label="Sábados letivos e feriados trabalhados" key={`l${c.versao}`} rows={2} defaultValue={c.diasLetivos} onBlur={(e) => e.target.value !== c.diasLetivos && mudar({ diasLetivos: e.target.value })} placeholder="21/11/2026"
+            className="mt-2 w-full rounded-xl bg-white px-4 py-2.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda" />
+        </div>
+      </Grupo>
+    ),
+    coordenacao: (
       <Grupo titulo="Coordenação (perfil Unidade escolar)">
         <Linha titulo="Ler também a Chamada" texto="Inclui as chamadas não concluídas de cada professor (bimestre atual). Faz mais consultas ao SGE; a leitura da escola fica mais lenta.">
           <Chave ligada={c.coordChamada} aoMudar={(v) => mudar({ coordChamada: v })} />
@@ -242,57 +263,72 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Chave ligada={c.coordPlanos} aoMudar={(v) => mudar({ coordPlanos: v })} />
         </Linha>
       </Grupo>
+    ),
+    dados: (
+      <>
+        <Grupo titulo="Conta">
+          <Linha titulo={logado === false ? 'Você não está conectado ao SGE' : 'Sair do SGE neste computador'} texto="Apaga a sessão do SGE guardada no app. A senha nunca é guardada.">
+            <Botao icone={LogOut} onClick={aoSair} disabled={logado === false}>Sair</Botao>
+          </Linha>
+        </Grupo>
+        <BackupNuvem c={c} mudar={mudar} />
+        <Grupo titulo="Dados neste computador">
+          <Linha titulo="Pasta de dados" texto="Configurações, último painel e histórico ficam neste computador.">
+            <Botao icone={FolderOpen} onClick={() => sge.abrirPastaDados()}>Abrir</Botao>
+          </Linha>
+          <Linha titulo="Apagar histórico e painel salvo" texto="Não afeta nada no SGE.">
+            <Botao icone={Trash2} perigo onClick={async () => { if (confirm('Apagar o histórico e o painel salvo neste computador?')) await sge.apagarDados(); }}>Apagar</Botao>
+          </Linha>
+        </Grupo>
+      </>
+    ),
+    sobre: (
+      <>
+        <Grupo titulo="Atualizações">
+          <Linha titulo={`Versão ${c.versao}`} texto={textoAtualizacao(atualizacao)}>
+            {atualizacao?.estado === 'pronta'
+              ? <Botao icone={RefreshCw} onClick={() => sge.instalarAtualizacao()}>Reiniciar e instalar</Botao>
+              : <Botao icone={RefreshCw} onClick={() => sge.verificarAtualizacao()} disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'baixando'}>Verificar agora</Botao>}
+          </Linha>
+        </Grupo>
+        <Grupo titulo="Ajuda">
+          <Linha titulo="Tutorial de introdução" texto="Revê o passo a passo de boas-vindas."><Botao icone={Info} onClick={aoVerTutorial}>Ver de novo</Botao></Linha>
+        </Grupo>
+        <p className="flex items-center justify-center gap-2 pt-2 text-xs text-tinta-suave"><Info size={14} /> SGE Diário Desktop {c.versao} · somente leitura: o app nunca grava nada no SGE.</p>
+      </>
+    ),
+  };
+  const atual = CATEGORIAS.some((x) => x.id === categoria) ? categoria : 'geral';
 
-      <BackupNuvem c={c} mudar={mudar} />
-
-      <Grupo titulo="Calendário escolar">
-        <div className="px-4 py-3.5">
-          <p className="font-medium">Dias sem aula</p>
-          <p className="text-sm text-tinta-suave">Feriados nacionais, de Tocantins, Carnaval, Sexta-feira Santa e Corpus Christi já são considerados: não entram nas pendências nem geram aviso. Acrescente aqui recessos e reuniões, uma data por linha (ex.: 27/11/2026 Recesso).</p>
-          <textarea aria-label="Dias sem aula" key={`s${c.versao}`} rows={3} defaultValue={c.diasSemAula} onBlur={(e) => e.target.value !== c.diasSemAula && mudar({ diasSemAula: e.target.value })} placeholder="27/11/2026 Recesso"
-            className="mt-2 w-full rounded-2xl bg-white px-4 py-2.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda" />
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="font-medium">Sábados letivos e feriados trabalhados</p>
-          <p className="text-sm text-tinta-suave">Estas datas voltam a ser dias de aula (ex.: 21/11/2026).</p>
-          <textarea aria-label="Sábados letivos e feriados trabalhados" key={`l${c.versao}`} rows={2} defaultValue={c.diasLetivos} onBlur={(e) => e.target.value !== c.diasLetivos && mudar({ diasLetivos: e.target.value })} placeholder="21/11/2026"
-            className="mt-2 w-full rounded-2xl bg-white px-4 py-2.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda" />
-        </div>
-      </Grupo>
-
-      <Grupo titulo="Ajuda">
-        <Linha titulo="Tutorial de introdução" texto="Revê o passo a passo de boas-vindas."><Botao icone={Info} onClick={aoVerTutorial}>Ver de novo</Botao></Linha>
-      </Grupo>
-
-      <Grupo titulo="Atualizações">
-        <Linha titulo={`Versão ${c.versao}`} texto={textoAtualizacao(atualizacao)}>
-          {atualizacao?.estado === 'pronta'
-            ? <Botao icone={RefreshCw} onClick={() => sge.instalarAtualizacao()}>Reiniciar e instalar</Botao>
-            : <Botao icone={RefreshCw} onClick={() => sge.verificarAtualizacao()} disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'baixando'}>Verificar agora</Botao>}
-        </Linha>
-      </Grupo>
-
-      <Grupo titulo="Janela">
-        <Linha titulo="Abrir maximizado"><Chave ligada={c.abrirMaximizado} aoMudar={(v) => mudar({ abrirMaximizado: v })} /></Linha>
-        <Linha titulo={`Abrir junto com o ${sistema}`} texto={`O app abre quando você entra no ${sistema} e já sincroniza se a sessão do SGE estiver ativa.`}><Chave ligada={c.abrirComWindows} aoMudar={(v) => mudar({ abrirComWindows: v })} /></Linha>
-      </Grupo>
-
-      <Grupo titulo="Conta e dados">
-        <Linha titulo={logado === false ? 'Você não está conectado ao SGE' : 'Sair do SGE neste computador'} texto="Apaga a sessão do SGE guardada no app. A senha nunca é guardada.">
-          <Botao icone={LogOut} onClick={aoSair} disabled={logado === false}>Sair</Botao>
-        </Linha>
-        <Linha titulo="Pasta de dados" texto="Configurações, último painel e histórico ficam neste computador.">
-          <Botao icone={FolderOpen} onClick={() => sge.abrirPastaDados()}>Abrir</Botao>
-        </Linha>
-        <Linha titulo="Apagar histórico e painel salvo" texto="Não afeta nada no SGE.">
-          <Botao icone={Trash2} perigo onClick={async () => { if (confirm('Apagar o histórico e o painel salvo neste computador?')) await sge.apagarDados(); }}>Apagar</Botao>
-        </Linha>
-      </Grupo>
-
-      <p className="flex items-center justify-center gap-2 pb-4 text-xs text-tinta-suave"><Info size={14} /> SGE Diário Desktop {c.versao} · somente leitura: o app nunca grava nada no SGE.</p>
+  return (
+    <div className="mx-auto grid max-w-5xl grid-cols-[210px_minmax(0,1fr)] items-start gap-6">
+      <nav aria-label="Categorias das configurações" className="sticky top-0 space-y-0.5">
+        {CATEGORIAS.map(({ id, rotulo, icone: Icone }) => {
+          const sel = id === atual;
+          return (
+            <button key={id} type="button" onClick={() => escolher(id)} aria-current={sel ? 'page' : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition ${sel ? 'bg-lavanda-solido font-medium text-[#fff]' : 'text-tinta hover:bg-tinta/5'}`}>
+              <Icone size={17} aria-hidden className={sel ? '' : 'text-tinta-suave'} /> {rotulo}
+            </button>
+          );
+        })}
+      </nav>
+      <div key={atual} className="surgir min-w-0 space-y-5">{grupos[atual]}</div>
     </div>
   );
 }
+
+/** Categorias das Configurações, na ordem da barra lateral. */
+const CATEGORIAS = [
+  { id: 'geral', rotulo: 'Geral', icone: RefreshCcw },
+  { id: 'notificacoes', rotulo: 'Notificações', icone: Bell },
+  { id: 'aparencia', rotulo: 'Aparência', icone: Palette },
+  { id: 'calendario', rotulo: 'Calendário escolar', icone: CalendarDays },
+  { id: 'coordenacao', rotulo: 'Coordenação', icone: School },
+  { id: 'dados', rotulo: 'Conta e dados', icone: HardDrive },
+  { id: 'sobre', rotulo: 'Sobre e ajuda', icone: UserRound },
+];
+const CAMPO = 'rounded-lg bg-white px-3 py-1.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda';
 
 function textoAtualizacao(a) {
   if (!a) return 'O app procura versões novas sozinho e instala ao fechar.';
@@ -302,9 +338,9 @@ function textoAtualizacao(a) {
 
 function Grupo({ titulo, children }) {
   return (
-    <section className="surgir vidro rounded-3xl p-2">
-      <h2 className="px-4 pt-3 pb-1 text-xs font-bold tracking-[0.1em] text-tinta-suave uppercase">{titulo}</h2>
-      <div className="divide-y divide-tinta/5">{children}</div>
+    <section>
+      <h2 className="mb-2 px-1 text-[13px] font-semibold text-tinta-suave">{titulo}</h2>
+      <div className="vidro divide-y divide-tinta/[0.06] rounded-2xl">{children}</div>
     </section>
   );
 }
@@ -331,7 +367,7 @@ function Chave({ ligada, aoMudar }) {
 function Botao({ icone: Icone, children, perigo, ...props }) {
   return (
     <button type="button" {...props}
-      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ring-1 transition disabled:opacity-40 ${perigo ? 'text-pendente-forte ring-rose-200 hover:bg-rose-50' : 'bg-white ring-tinta/10 hover:bg-white/70'}`}>
+      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 transition disabled:opacity-40 ${perigo ? 'text-pendente-forte ring-rose-200 hover:bg-rose-50' : 'bg-white ring-tinta/10 hover:bg-tinta/[0.03]'}`}>
       <Icone size={16} /> {children}
     </button>
   );

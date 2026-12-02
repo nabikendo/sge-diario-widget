@@ -21,7 +21,7 @@ const SUBTITULOS = {
   componentes: 'Cada componente, com seus professores e turmas',
   historico: 'Como as pendências evoluíram',
   relatorios: 'Exporte o Conteúdo Aplicado do bimestre',
-  configuracoes: 'Sincronização, janela e dados',
+  configuracoes: 'Preferências do app, por categoria',
 };
 
 export default function App() {
@@ -151,7 +151,7 @@ export default function App() {
         modoEscola={perfilEscola} aoSincronizar={sincronizar} aoEntrar={() => sge.entrar()} aoAbrirSge={() => sge.abrirSge()}
       />
 
-      <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main vidro min-h-0 overflow-y-auto rounded-[28px] p-6">
+      <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
         {modoExemplo && <p data-nao-imprimir className="mb-4 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">Modo de exemplo: dados fictícios (aberto fora do Electron).</p>}
         {erro && <p role="alert" className="mb-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">{erro}</p>}
         {(atualizacao?.estado === 'baixando' || atualizacao?.estado === 'pronta') && (

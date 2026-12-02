@@ -24,29 +24,20 @@ body {
   color: var(--color-tinta);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  /* Gradiente fluido: lilás no alto à esquerda, azul no alto à direita, rosa embaixo à direita, creme embaixo à esquerda. */
-  background:
-    radial-gradient(60% 55% at 0% 0%, #c9c4f7 0%, transparent 70%),
-    radial-gradient(55% 50% at 100% 0%, #bfe0fb 0%, transparent 70%),
-    radial-gradient(60% 60% at 100% 100%, #f7c4df 0%, transparent 70%),
-    radial-gradient(55% 55% at 0% 100%, #fbe7c2 0%, transparent 70%),
-    #eef0fb;
-  background-attachment: fixed;
+  /* Fundo neutro, como no macOS e no HarmonyOS: a cor fica só no que importa (situação das turmas e botões). */
+  background: #f2f2f7;
 }
 
-/* Cartão de vidro: branco translúcido + desfoque do que está atrás. */
+/* Cartão: branco sólido, borda fina e sombra quase imperceptível. (O nome "vidro" ficou da versão anterior.) */
 @utility vidro {
-  background-color: rgb(255 255 255 / 0.62);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgb(255 255 255 / 0.75);
-  box-shadow: 0 1px 2px rgb(40 30 90 / 0.04), 0 12px 32px -12px rgb(60 45 140 / 0.18);
+  background-color: #fff;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 @utility vidro-forte {
-  background-color: rgb(255 255 255 / 0.82);
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  border: 1px solid rgb(255 255 255 / 0.9);
+  background-color: #fff;
+  border: 1px solid rgb(0 0 0 / 0.07);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
 }
 
 /* Entrada dos cartões: sobe 8px e aparece, em cascata curta (definida por --atraso). */
@@ -81,27 +72,19 @@ body {
     --color-lavanda-texto: #9a89ff;
     --color-lavanda-solido: #6a56f0;
     --color-alerta: #e8b052;
-    --color-white: rgb(70 70 78);
+    --color-white: rgb(58 58 60);
     --color-rose-50: rgb(242 130 122 / 0.14);   --color-rose-100: rgb(242 130 122 / 0.2);   --color-rose-200: rgb(242 130 122 / 0.28);   --color-rose-900: #ffd6d2;
     --color-emerald-50: rgb(76 195 143 / 0.14); --color-emerald-200: rgb(76 195 143 / 0.28); --color-emerald-900: #cdf2e1;
     --color-amber-50: rgb(232 176 82 / 0.14);   --color-amber-100: rgb(232 176 82 / 0.2);   --color-amber-200: rgb(232 176 82 / 0.28);   --color-amber-900: #fbe5bd;
   }
-  body {
-    background:
-      radial-gradient(70% 50% at 0% 0%, rgb(154 137 255 / 0.09) 0%, transparent 70%),
-      radial-gradient(60% 45% at 100% 100%, rgb(154 137 255 / 0.05) 0%, transparent 70%),
-      #17171b;
-    background-attachment: fixed;
-  }
-  .vidro { background-color: rgb(255 255 255 / 0.045); border-color: rgb(255 255 255 / 0.07); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 12px 32px -14px rgb(0 0 0 / 0.55); }
-  .vidro-forte { background-color: rgb(40 40 46 / 0.92); border-color: rgb(255 255 255 / 0.09); }
+  body { background: #1c1c1e; }
+  .vidro { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.06); box-shadow: none; }
+  .vidro-forte { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.08); box-shadow: none; }
   ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.16); }
   input, select { color: var(--color-tinta); }
   select option { background: #26262c; color: var(--color-tinta); }
 }
 
-.card-resumo { background: linear-gradient(135deg, rgb(238 233 255 / .95) 0%, rgb(232 215 252 / .9) 45%, rgb(214 226 255 / .9) 100%); }
-@media (prefers-color-scheme: dark) { .card-resumo { background: linear-gradient(135deg, rgb(52 48 78 / .9) 0%, rgb(46 44 66 / .9) 100%); } }
 
 /* ---------- Impressão (Painel da direção) ---------- */
 @media print {
