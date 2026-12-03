@@ -10,7 +10,7 @@ Também tem: notificação do sistema para pendência nova, resumo no fim da tar
 
 ## Instalar
 
-Baixe `SGE-Diario-Desktop-Setup-<versão>.exe` na [última release](https://github.com/nabikendo/sge-diario-widget/releases/latest) e instale. Depois disso o app se atualiza sozinho (Configurações → Atualizações → Verificar agora). Como o instalador ainda não é assinado, o Windows pode mostrar o aviso azul do SmartScreen: clique em **Mais informações** e depois em **Executar assim mesmo**. O passo a passo com imagens está no [README principal](../README.md#passo-a-passo-para-instalar-para-quem-nunca-instalou-um-programa-fora-da-loja).
+Baixe `SGE-Diario-Desktop-Setup-<versão>.exe` na [última release](https://github.com/nabikendo/sge-diario-widget/releases/latest) e instale. Depois disso o app se atualiza sozinho (Configurações → Atualizações → Verificar agora). Como o instalador ainda não é assinado, o Windows pode mostrar o aviso azul do SmartScreen: clique em **Mais informações** e depois em **Executar assim mesmo**. O passo a passo com imagens está em [Como instalar](../docs/instalar.md#windows).
 
 ### Linux
 
@@ -19,6 +19,8 @@ Baixe `SGE-Diario-Desktop-<versão>-amd64.deb` na mesma release e instale com do
 ```
 sudo apt install ./SGE-Diario-Desktop-<versão>-amd64.deb
 ```
+
+Em outras distribuições, use o `SGE-Diario-Desktop-<versão>-amd64.AppImage`: dê permissão de execução (`chmod +x`) e abra. Ele também se atualiza sozinho.
 
 O app aparece no menu como **SGE Diário Desktop**. A atualização automática baixa o `.deb` novo e pede a senha de administrador para instalar. "Abrir junto com o Linux" cria um atalho em `~/.config/autostart`. O ícone com o número de pendências precisa de suporte a AppIndicator na barra (já vem no Zorin e no Ubuntu). O backup no Google Drive guarda o login no chaveiro do sistema (GNOME Keyring ou KWallet); sem chaveiro, o backup não conecta.
 
@@ -68,7 +70,7 @@ npm install
 npm run dev        # Vite + Electron com recarga
 npm test           # testes (parsing, avisos, calendário, nuvem, coordenação)
 npm run build:win    # instalador .exe em release-dist/
-npm run build:linux  # pacote .deb em release-dist/ (rodar no Linux)
+npm run build:linux  # pacotes .deb e .AppImage em release-dist/ (rodar no Linux)
 ```
 
 Bibliotecas da interface: Recharts (gráficos de Escola e Páginas), `@radix-ui/react-dialog` (painéis de turma, detalhe e cobrança, com foco preso e Esc para fechar) e `@radix-ui/react-switch` (interruptores de Configurações). Ícones vêm do `lucide-react`.

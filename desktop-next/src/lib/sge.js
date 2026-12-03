@@ -7,7 +7,7 @@ import { exemploPainel, exemploHistorico, exemploCoordenacao, exemploHistoricoCo
 const ponte = typeof window !== 'undefined' ? window.sgeDesktop : undefined;
 const nada = () => () => {};
 
-const CONFIG_EXEMPLO = { introVista: !location.search.includes('intro'), tema: 'sistema', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false };
+const CONFIG_EXEMPLO = { introVista: !location.search.includes('intro'), tema: 'sistema', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
 export const sge = ponte ?? {
   obterPainel: async () => (location.search.includes('novo') ? null : exemploPainel),
   sincronizar: async () => exemploPainel,
@@ -21,6 +21,9 @@ export const sge = ponte ?? {
   abrirSge: async () => {},
   obterCoordenacao: async () => ({ painel: exemploCoordenacao, turmasEscola: 24 }),
   sincronizarEscola: async () => exemploCoordenacao,
+  obterFrequencia: async () => null,
+  verificarFrequencia: async () => null,
+  trocarPerfil: async () => 'nao',
   instalarAtualizacao: async () => {},
   verificarAtualizacao: async () => {},
   obterPerfil: async () => (location.search.includes('escola') ? 'escola' : null),

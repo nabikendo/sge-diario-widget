@@ -33,6 +33,7 @@ const CONFIG_PADRAO = Object.freeze({
   diasSemAula: '',           // datas sem aula além dos feriados (uma por linha: "AAAA-MM-DD motivo")
   diasLetivos: '',           // sábados letivos e feriados trabalhados (uma data por linha)
   coordPlanos: false,        // Coordenação: ler também Plano de aula, Plano de curso e PEI
+  periodoConsistencia: 'semana', // Coordenação: frequência entre componentes ('semana' | 'mes' | 'bimestre')
 });
 
 async function lerConfig() { return { ...CONFIG_PADRAO, ...(await ler('config.json', {})) }; }
@@ -43,6 +44,7 @@ async function gravarConfig(parcial) {
     if (!(k in CONFIG_PADRAO) || typeof v !== typeof CONFIG_PADRAO[k]) continue; // só chaves e tipos conhecidos
     if (k === 'intervaloMin') nova[k] = [0, 15, 30, 60, 120].includes(v) ? v : atual[k];
     else if (k === 'tema') nova[k] = ['sistema', 'claro', 'escuro'].includes(v) ? v : atual[k];
+    else if (k === 'periodoConsistencia') nova[k] = ['semana', 'mes', 'bimestre'].includes(v) ? v : atual[k];
     else if (k === 'horaAviso') nova[k] = /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : atual[k];
     else if (k === 'diasSemAula' || k === 'diasLetivos') nova[k] = String(v).slice(0, 4000);
     else nova[k] = v;
@@ -101,8 +103,11 @@ async function registrarHistoricoCoordenacao(painel) {
 const lerEstado = () => ler('estado.json', {});
 async function gravarEstado(parcial) { await gravar('estado.json', { ...(await lerEstado()), ...parcial }); }
 
+async function lerConsistencia() { return ler('consistencia.json', null); }
+async function gravarConsistencia(dados) { await gravar('consistencia.json', dados); }
+
 async function apagarDados() {
-  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json'].map((n) => fs.rm(arquivo(n), { force: true })));
+  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json'].map((n) => fs.rm(arquivo(n), { force: true })));
 }
 
 /** Grava o resultado da fusão com a cópia da nuvem (painéis e históricos). */
@@ -113,4 +118,4 @@ async function restaurarCopia({ painel, coordenacao, historico, historicoCoorden
   await gravar('historico-coordenacao.json', (historicoCoordenacao ?? []).slice(-120));
 }
 
-module.exports = { restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, CONFIG_PADRAO };
+module.exports = { lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, CONFIG_PADRAO };

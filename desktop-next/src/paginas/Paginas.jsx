@@ -262,6 +262,11 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
         <Linha titulo="Ler também Plano de aula, Plano de curso e PEI" texto="Muitas consultas por professor e componente: a primeira leitura pode levar vários minutos.">
           <Chave ligada={c.coordPlanos} aoMudar={(v) => mudar({ coordPlanos: v })} />
         </Linha>
+        <Linha titulo="Frequência entre componentes: período" texto="Período comparado ao procurar presença numa aula e falta em outra no mesmo dia. Semana é o padrão; mês e bimestre demoram mais.">
+          <select aria-label="Período da frequência entre componentes" value={c.periodoConsistencia ?? 'semana'} onChange={(e) => mudar({ periodoConsistencia: e.target.value })} className={CAMPO}>
+            <option value="semana">Semana (últimos 7 dias)</option><option value="mes">Mês atual</option><option value="bimestre">Bimestre atual</option>
+          </select>
+        </Linha>
       </Grupo>
     ),
     dados: (
@@ -269,6 +274,12 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
         <Grupo titulo="Conta">
           <Linha titulo={logado === false ? 'Você não está conectado ao SGE' : 'Sair do SGE neste computador'} texto="Apaga a sessão do SGE guardada no app. A senha nunca é guardada.">
             <Botao icone={LogOut} onClick={aoSair} disabled={logado === false}>Sair</Botao>
+          </Linha>
+          <Linha titulo="Trocar de perfil no SGE" texto="Abre o SGE e clica no perfil escolhido; o próprio SGE pede para confirmar.">
+            <div className="flex gap-2">
+              <Botao onClick={() => sge.trocarPerfil('servidor')} disabled={logado === false}>Servidor</Botao>
+              <Botao onClick={() => sge.trocarPerfil('unidade')} disabled={logado === false}>Unidade escolar</Botao>
+            </div>
           </Linha>
         </Grupo>
         <BackupNuvem c={c} mudar={mudar} />
@@ -368,7 +379,7 @@ function Botao({ icone: Icone, children, perigo, ...props }) {
   return (
     <button type="button" {...props}
       className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 transition disabled:opacity-40 ${perigo ? 'text-pendente-forte ring-rose-200 hover:bg-rose-50' : 'bg-white ring-tinta/10 hover:bg-tinta/[0.03]'}`}>
-      <Icone size={16} /> {children}
+      {Icone && <Icone size={16} />} {children}
     </button>
   );
 }

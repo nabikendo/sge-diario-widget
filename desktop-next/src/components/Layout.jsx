@@ -1,4 +1,4 @@
-import { Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
+import { Clock, ListChecks, ListOrdered, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
 
 /** Perfil Servidor (professor). */
@@ -6,6 +6,7 @@ export const SECOES_PROFESSOR = [
   { id: 'home', rotulo: 'Home', icone: Home },
   { id: 'semana', rotulo: 'Semana', icone: CalendarDays },
   { id: 'turmas', rotulo: 'Turmas', icone: Users },
+  { id: 'horario', rotulo: 'Horário', icone: Clock },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];
@@ -15,6 +16,8 @@ export const SECOES_ESCOLA = [
   { id: 'professores', rotulo: 'Professores', icone: GraduationCap },
   { id: 'turmas-escola', rotulo: 'Turmas', icone: School },
   { id: 'componentes', rotulo: 'Componentes', icone: Library },
+  { id: 'fila', rotulo: 'Fila', icone: ListOrdered },
+  { id: 'frequencia', rotulo: 'Frequência', icone: ListChecks },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'direcao', rotulo: 'Direção', icone: Presentation },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },

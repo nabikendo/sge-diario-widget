@@ -61,13 +61,15 @@ jobs:
         run: printf '{"segredo":"%s"}' "$GOOGLE_CLIENT_SECRET" > electron/google.segredo.json
         env:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      - name: Gerar pacote .deb
+      - name: Gerar pacote .deb e AppImage
         working-directory: desktop-next
         run: npm run build:linux
       - uses: actions/upload-artifact@v4
         with:
           name: sge-diario-desktop-linux
-          path: desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.deb
+          path: |
+            desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.deb
+            desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.AppImage
   mac:
     runs-on: macos-latest
     steps:
@@ -97,3 +99,26 @@ jobs:
         with:
           name: sge-diario-desktop-mac
           path: desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg
+  # Instaladores de teste num pré-lançamento (só no branch de teste), para baixar sem entrar no GitHub Actions.
+  publicar-teste:
+    needs: [windows, linux, mac]
+    if: always() && github.ref == 'refs/heads/feat/frequencia-entre-componentes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sge-diario-desktop-*
+          merge-multiple: true
+          path: instaladores
+      - name: Publicar pré-lançamento teste-desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la instaladores
+          gh release delete teste-desktop --cleanup-tag --yes || true
+          gh release create teste-desktop instaladores/* --prerelease --target "$GITHUB_SHA" \
+            --title "Teste: desktop (Windows, Mac e Linux)" \
+            --notes "Instaladores de teste do SGE Diário Desktop com frequência entre componentes, notas, resumo, horário, calendário da escola, fila por faltantes e troca de perfil. Windows: .exe · Mac: .dmg (arm64 = chip Apple, x64 = Intel) · Linux: .deb (Ubuntu, Mint, Zorin) ou .AppImage (qualquer distribuição)."

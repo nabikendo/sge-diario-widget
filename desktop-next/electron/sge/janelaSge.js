@@ -152,4 +152,25 @@ function configurar({ turmasEscola, login }) {
   if (login) aoLogin = login;
 }
 
-module.exports = { abrir, configurar, jsAtalho };
+/**
+ * Troca o perfil do SGE pelo link do próprio SGE (a.alteraPerfil, data-caracteristicaid).
+ * O clique abre a confirmação do SGE; a pessoa confirma na janela. alvo: 'servidor' | 'unidade'.
+ */
+async function trocarPerfil(alvo) {
+  abrir(null);
+  const js = `(function(){var ps=[].slice.call(document.querySelectorAll('a.alteraPerfil'));
+    for(var i=0;i<ps.length;i++){if((ps[i].textContent||'').toLowerCase().indexOf(${JSON.stringify(alvo)})>=0){ps[i].click();return 'ok';}}
+    if(ps.length===1){ps[0].click();return 'ok';}return ps.length?'sem-alvo':'nao';})()`;
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (!janela || janela.isDestroyed()) return 'fechada';
+    const wc = janela.webContents;
+    const url = wc.getURL();
+    if (wc.isLoading() || !url.startsWith(SGE) || naTelaDeLogin(url)) continue;
+    const r = await wc.executeJavaScript(js, true).catch(() => 'nao');
+    if (r === 'ok') return 'ok';
+  }
+  return 'nao';
+}
+
+module.exports = { abrir, configurar, jsAtalho, trocarPerfil };

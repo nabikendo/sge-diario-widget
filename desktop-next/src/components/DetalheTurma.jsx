@@ -1,5 +1,6 @@
 import { X, ArrowUpRight, CheckCircle2, AlertTriangle } from 'lucide-react';
 import Painel from './Painel';
+import { MaisDoSge } from '../paginas/Complementos';
 import { diaSemana, diaMes, MODULOS, atalho } from '../lib/sge';
 
 /**
@@ -35,6 +36,7 @@ export default function DetalheTurma({ turma, aoFechar, aoAbrirSge }) {
             if (!dado || dado.indisponivel) return null;
             return <Modulo key={m.chave} def={m} dado={dado} aoAbrir={(datas) => aoAbrirSge(atalho(turma, m.modulo, datas))} />;
           })}
+          <MaisDoSge c={modulos.complementos} />
         </div>
 
         <button type="button" onClick={() => aoAbrirSge(atalho(turma, 0, turma.pendentes ?? []))}

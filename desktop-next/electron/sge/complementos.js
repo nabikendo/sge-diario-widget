@@ -1,0 +1,188 @@
+'use strict';
+/**
+ * Leituras complementares (porta de SgeComplementos.kt e SgeConsistencia.kt do Android).
+ * Parsing puro, sem rede: resumo de registros, situação dos conteúdos, notas não lançadas,
+ * calendário da escola, periodicidade, quadro semanal e frequência entre componentes.
+ */
+const cheerio = require('cheerio');
+const { normalizarSge, dataIso } = require('./parsing');
+
+const ORDINAIS = ['primeiro', 'segundo', 'terceiro', 'quarto'];
+function numeroBimestreTexto(texto = '') {
+  const t = normalizarSge(texto);
+  const i = ORDINAIS.findIndex((o) => t.startsWith(o));
+  if (i >= 0) return i + 1;
+  const m = /(\d)\s*[ºo°]?\s*bim/.exec(t);
+  return m ? Number(m[1]) : null;
+}
+const inteiro = (t) => { const m = /\d+/.exec(String(t ?? '').replace(/\./g, '')); return m ? Number(m[0]) : null; };
+
+/** Aba "Resumo de Registros" do Conteúdo Aplicado. */
+function resumoRegistros(html) {
+  const $ = cheerio.load(html);
+  const cartao = (c) => $(`.card.${c}`).first();
+  const prev = cartao('color-previstos'); const reg = cartao('color-registrados'); const falt = cartao('color-faltantes');
+  if (!prev.length && !reg.length && !falt.length) return null;
+  const total = (c) => inteiro(c.find('.card-section strong').first().text());
+  const secao = (c, rotulo) => c.find('.card-section').toArray().map((s) => $(s)).find((s) => normalizarSge(s.find('h4').text()).includes(rotulo));
+  const porBimestre = (c) => {
+    const s = secao(c, 'periodo'); const r = {};
+    s?.find('li').each((_, li) => { const t = $(li).text(); const n = numeroBimestreTexto(t.split(':')[0]); const v = inteiro(t.split(':').slice(1).join(':')); if (n && v !== null) r[n] = v; });
+    return r;
+  };
+  const porComponente = {};
+  secao(falt, 'componente')?.find('li').each((_, li) => {
+    const spans = $(li).find('span');
+    const nome = (spans.eq(0).text() || $(li).text().split(':')[0]).replace(/:\s*$/, '').trim();
+    const v = inteiro(spans.eq(1).text() || $(li).text().split(':').pop());
+    if (nome && v !== null) porComponente[nome] = v;
+  });
+  return {
+    previstos: total(prev), registrados: total(reg), faltantes: total(falt),
+    previstosPorBimestre: porBimestre(prev), registradosPorBimestre: porBimestre(reg), faltantesPorBimestre: porBimestre(falt), faltantesPorComponente: porComponente,
+  };
+}
+
+/** Aba "Listagem de Registros": situação de cada conteúdo (b.td-situacao). */
+function situacaoConteudos(html, componente = null) {
+  const $ = cheerio.load(html);
+  const linhas = $('table tbody tr').toArray().map((tr) => $(tr)).filter((tr) => tr.find('b.td-situacao').length);
+  if (!linhas.length) return $('.calendario').length ? { naoEnviados: 0, aguardando: 0, aprovados: 0, reprovados: 0 } : null;
+  const alvo = componente ? normalizarSge(componente) : null;
+  const r = { naoEnviados: 0, aguardando: 0, aprovados: 0, reprovados: 0 };
+  for (const tr of linhas) {
+    if (alvo) {
+      const m = /componente curricular:\s*(.+?)(objeto|unidade|habilidade|$)/.exec(normalizarSge(tr.text()));
+      if (m && !m[1].trim().startsWith(alvo)) continue;
+    }
+    const s = normalizarSge(tr.find('b.td-situacao').first().text());
+    if (s === 'nao enviado') r.naoEnviados++; else if (s === 'aguardando avaliacao') r.aguardando++;
+    else if (s === 'aprovado') r.aprovados++; else if (s === 'reprovado') r.reprovados++;
+  }
+  return r;
+}
+
+/** Tela Notas do componente: estudantes ativos com nota não lançada, por bimestre ("Primeiro"…). */
+function notasSemLancamento(html) {
+  const $ = cheerio.load(html);
+  const linhas = $('tbody tr').toArray().map((tr) => $(tr)).filter((tr) => tr.find('td.nota').length);
+  if (!linhas.length) return null;
+  const r = {};
+  for (const tr of linhas) {
+    if (String(tr.attr('data-ativo') || '').toLowerCase() === 'false') continue;
+    tr.find('td.nota[data-bimestre]').each((_, td) => {
+      const b = ($(td).attr('data-bimestre') || '').trim();
+      if (!b) return;
+      r[b] = (r[b] ?? 0) + ($(td).hasClass('nota-nao-lancada') ? 1 : 0);
+    });
+  }
+  return r;
+}
+
+/** Bimestres anteriores ao atual com estudantes sem nota (pendência real). */
+function notasAtrasadas(notas, bimestreAtual) {
+  if (!notas || !bimestreAtual) return {};
+  return Object.fromEntries(Object.entries(notas).filter(([b, n]) => n > 0 && (numeroBimestreTexto(b) ?? 99) < bimestreAtual));
+}
+
+/** Calendário escolar: dia letivo = célula com data-data e número sublinhado. */
+function diasLetivos(html) {
+  const $ = cheerio.load(html);
+  const r = new Set();
+  $('td[data-data]').each((_, td) => { if ($(td).find('u').length) { try { r.add(dataIso($(td).attr('data-data'))); } catch { /* sem data */ } } });
+  return r;
+}
+
+/** Calendário da escola (o "padrão" só quando não há outro). */
+function calendarioDaEscola(paginaHtml) {
+  const $ = cheerio.load(paginaHtml);
+  const ops = $('#CalendarioId option').toArray().map((o) => $(o)).filter((o) => (o.attr('value') || '').trim());
+  return (ops.find((o) => !normalizarSge(o.text()).includes('padrao')) ?? ops[0])?.attr('value') ?? null;
+}
+
+function periodicidade(descricoes = []) {
+  const t = descricoes.map((d) => normalizarSge(String(d)));
+  if (!t.length) return null;
+  if (t.some((x) => x.includes('quinzena'))) return 'quinzenal';
+  if (t.some((x) => x.includes('semana'))) return 'semanal';
+  if (t.some((x) => x.includes('bimestre'))) return 'bimestral';
+  if (t.some((x) => x.includes('trimestre'))) return 'trimestral';
+  if (t.some((x) => x.includes('semestre'))) return 'semestral';
+  if (t.some((x) => /janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/.test(x))) return 'mensal';
+  return null;
+}
+
+/** Quadro de horário completo: uma tabela por dia, linhas Horário · Componente · Turma. */
+function quadroSemana(html) {
+  const $ = cheerio.load(html);
+  const r = [];
+  $('table').each((_, t) => {
+    const dia = $(t).find('thead th, tr th').first().text().trim();
+    $(t).find('tbody tr').each((__, tr) => {
+      const c = $(tr).find('td');
+      if (c.length === 3 && /às/.test($(c[0]).text())) r.push({ dia, horario: $(c[0]).text().trim(), componente: $(c[1]).text().trim(), turma: $(c[2]).text().trim() });
+    });
+  });
+  return r;
+}
+
+/* ---------- Frequência entre componentes ---------- */
+
+/** Marcações do Diário de Classe: '*' presença, 'F', 'J' ou 'A'. Células vazias ficam de fora. */
+function marcasFrequencia(html, componente) {
+  const $ = cheerio.load(html);
+  const r = [];
+  $('#gridFrequencia td.cellFrequencia').each((_, el) => {
+    const c = $(el);
+    const marca = (c.find('font').first().text() || c.text()).trim().toUpperCase().charAt(0);
+    if (!'*FJA'.includes(marca) || !marca) return;
+    let data; try { data = dataIso(c.attr('data-dia') || c.attr('title') || ''); } catch { return; }
+    const id = c.attr('data-alunoturmaid') || c.attr('data-aluno');
+    if (!id) return;
+    r.push({ alunoId: id, aluno: (c.attr('data-aluno') || '').trim(), data, componente, aula: Number(c.find('sub').text().trim()) || 0, marca });
+  });
+  return r;
+}
+
+const TIPOS = {
+  FALTA_ISOLADA: { titulo: 'Falta isolada', explicacao: 'Presente nas outras aulas do dia e com falta em uma só.' },
+  PRESENCA_ISOLADA: { titulo: 'Presença isolada', explicacao: 'Com falta nas outras aulas do dia e presença em uma só.' },
+  MISTO: { titulo: 'Presença e falta no mesmo dia', explicacao: 'Pode ser atraso ou saída antecipada. Confira com a turma.' },
+};
+const ORDEM_TIPOS = Object.keys(TIPOS);
+
+/** Por estudante e dia: presença numa aula e falta em outra. Justificadas e abonos ficam fora. */
+function analisarConsistencia(turmaId, turma, marcas) {
+  const grupos = new Map();
+  for (const m of marcas) {
+    const k = `${m.alunoId}|${m.data}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(m);
+  }
+  const unico = (lista) => [...new Map(lista.map((a) => [`${a.componente}|${a.aula}`, a])).values()].sort((a, b) => a.componente.localeCompare(b.componente) || a.aula - b.aula);
+  const r = [];
+  for (const dia of grupos.values()) {
+    const presencas = unico(dia.filter((m) => m.marca === '*').map(({ componente, aula }) => ({ componente, aula })));
+    const faltas = unico(dia.filter((m) => m.marca === 'F').map(({ componente, aula }) => ({ componente, aula })));
+    if (!presencas.length || !faltas.length) continue;
+    const tipo = faltas.length === 1 && presencas.length >= 2 ? 'FALTA_ISOLADA' : presencas.length === 1 && faltas.length >= 2 ? 'PRESENCA_ISOLADA' : 'MISTO';
+    r.push({ turmaId, turma, alunoId: dia[0].alunoId, aluno: dia[0].aluno, data: dia[0].data, tipo, faltas, presencas,
+      destoantes: tipo === 'PRESENCA_ISOLADA' ? presencas : faltas });
+  }
+  return r.sort((a, b) => ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo) || a.data.localeCompare(b.data) || a.aluno.localeCompare(b.aluno));
+}
+
+/** Janela do período: semana (últimos 7 dias), mês atual ou bimestre (cai para o mês sem as datas). */
+function janelaConsistencia(periodo, hoje, bimestre) {
+  const d = new Date(`${hoje}T12:00:00`);
+  const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if (periodo === 'bimestre' && bimestre) return { inicio: bimestre.inicio, fim: bimestre.fim < hoje ? bimestre.fim : hoje };
+  if (periodo === 'mes' || periodo === 'bimestre') return { inicio: `${hoje.slice(0, 8)}01`, fim: hoje };
+  d.setDate(d.getDate() - 6);
+  return { inicio: iso(d), fim: hoje };
+}
+
+module.exports = {
+  resumoRegistros, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
+  periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
+};
