@@ -53,7 +53,7 @@ function Modulo({ def, dado, aoAbrir }) {
     <section className="rounded-2xl bg-white/70 p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-semibold">
-          {dado.erro ? <AlertTriangle size={17} className="text-alerta" /> : n > 0 ? <span className="size-2 rounded-full bg-pendente" /> : <CheckCircle2 size={17} className="text-emdia" />}
+          {dado.erro ? <AlertTriangle size={17} className="text-alerta-texto" /> : n > 0 ? <span className="size-2 rounded-full bg-pendente" /> : <CheckCircle2 size={17} className="text-emdia-texto" />}
           {def.rotulo}
         </h3>
         <button type="button" onClick={() => aoAbrir(datas ?? [])}
@@ -62,7 +62,7 @@ function Modulo({ def, dado, aoAbrir }) {
         </button>
       </div>
       <div className="mt-2 text-sm text-tinta-suave">
-        {dado.erro ? <p className="text-alerta">{dado.erro}</p>
+        {dado.erro ? <p className="text-alerta-texto">{dado.erro}</p>
           : datas ? (n === 0 ? <p>Nada pendente no bimestre.</p> : (
             <div className="flex flex-wrap gap-1.5">
               {[...datas].reverse().slice(0, 12).map((d) => (
@@ -76,8 +76,8 @@ function Modulo({ def, dado, aoAbrir }) {
             <p>
               <b className={n ? 'text-pendente' : 'text-tinta'}>{n}</b> {n === 1 ? def.unidade[0] : def.unidade[1]}
               {dado.ausentes ? ` (${dado.ausentes} a criar)` : ''} · {dado.aguardando ?? 0} aguardando avaliação · {dado.aprovados ?? 0} aprovados
-              {dado.parcial && <span className="block text-xs text-alerta">Alguns períodos não tinham datas reconhecíveis e não foram contados.</span>}
-              {dado.coberturaErro && <span className="block text-xs text-alerta">Cobertura não verificada: {dado.coberturaErro}</span>}
+              {dado.parcial && <span className="block text-xs text-alerta-texto">Alguns períodos não tinham datas reconhecíveis e não foram contados.</span>}
+              {dado.coberturaErro && <span className="block text-xs text-alerta-texto">Cobertura não verificada: {dado.coberturaErro}</span>}
             </p>
           )}
       </div>

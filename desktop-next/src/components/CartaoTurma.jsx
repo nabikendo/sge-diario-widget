@@ -3,9 +3,9 @@ import { diaMes, MODULOS } from '../lib/sge';
 
 /** Cores por estado: o verde sempre significa "em dia" (igual ao app Android). */
 const ESTADOS = {
-  'em-dia':   { rotulo: 'Em dia',   ponto: 'bg-emdia',    texto: 'text-emdia' },
+  'em-dia':   { rotulo: 'Em dia',   ponto: 'bg-emdia',    texto: 'text-emdia-texto' },
   'pendente': { rotulo: 'Pendente', ponto: 'bg-pendente', texto: 'text-pendente-forte' },
-  'erro':     { rotulo: 'Não lida', ponto: 'bg-alerta',   texto: 'text-alerta' },
+  'erro':     { rotulo: 'Não lida', ponto: 'bg-alerta',   texto: 'text-alerta-texto' },
 };
 
 /**

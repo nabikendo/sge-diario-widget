@@ -12,6 +12,7 @@ let avisar = () => {};
 function iniciar(aoMudar) {
   avisar = aoMudar;
   if (!app.isPackaged) return;
+  if (process.platform === 'darwin') return; // sem certificado da Apple o Mac não instala sozinho: baixa-se o .dmg novo
   try { ({ autoUpdater: atualizador } = require('electron-updater')); } catch { return; }
   atualizador.autoDownload = true;
   atualizador.autoInstallOnAppQuit = true;

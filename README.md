@@ -12,6 +12,7 @@ Acompanhe as pendências do diário escolar no SGE 3.0 — do seu diário e da e
 |---|---|---|
 | Android | `SGE-Diario-2.9.10.apk` | Android 8.0 ou superior. Também na Google Play (teste fechado). |
 | Windows | `SGE-Diario-Desktop-Setup-<versão>.exe` | Instalador para Windows x64. Entra no SGE sozinho e se atualiza. Veja o [guia do app Windows](desktop-next/README.md). |
+| Mac | `SGE-Diario-Desktop-<versão>-mac-arm64.dmg` (chip Apple) ou `-mac-x64.dmg` (Intel) | Mesmo app do Windows. Sem atualização automática: para atualizar, baixe o `.dmg` novo. Veja [Como começar no Mac](#como-começar-no-mac). |
 | Linux | `SGE-Diario-Desktop-<versão>-amd64.deb` | Ubuntu, Zorin, Mint, Debian e derivados (x64). Mesmo app do Windows, com atualização automática. Veja o [guia do app desktop](desktop-next/README.md#linux). |
 | Canal de testes | [release `latest`](https://github.com/nabikendo/sge-diario-widget/releases/tag/latest) | Pré-versões automáticas. |
 
@@ -59,6 +60,15 @@ O app antigo, que abria backups do Android, continua descrito no [guia anterior]
 1. Baixe o `SGE-Diario-Desktop-<versão>-amd64.deb` da [última release](https://github.com/nabikendo/sge-diario-widget/releases/latest).
 2. Abra o arquivo com dois cliques e clique em **Instalar** (ou rode `sudo apt install ./SGE-Diario-Desktop-<versão>-amd64.deb`).
 3. Abra **SGE Diário Desktop** no menu de aplicativos e clique em **Entrar no SGE**. O resto é igual ao Windows.
+
+## Como começar no Mac
+
+1. Baixe o arquivo da [última release](https://github.com/nabikendo/sge-diario-widget/releases/latest): `…-mac-arm64.dmg` se o seu Mac tem chip Apple (M1, M2, M3 ou M4), ou `…-mac-x64.dmg` se for Intel. Para saber qual é o seu, clique na maçã no canto da tela e em **Sobre este Mac**.
+2. Abra o `.dmg` e arraste **SGE Diário Desktop** para a pasta **Aplicativos**.
+3. Na primeira vez, o Mac avisa que não pode verificar o programa, porque o app não tem o certificado pago da Apple. Isso é esperado. Abra a pasta **Aplicativos**, clique com o botão direito em **SGE Diário Desktop**, escolha **Abrir** e confirme em **Abrir**. Se o aviso não oferecer essa opção, vá em **Ajustes do Sistema › Privacidade e Segurança**, role até o aviso do SGE Diário e clique em **Abrir mesmo assim**.
+4. Clique em **Entrar no SGE**. O resto é igual ao Windows.
+
+O Mac não atualiza o app sozinho. Quando sair uma versão nova, baixe o `.dmg` de novo e substitua o app na pasta Aplicativos.
 
 ---
 

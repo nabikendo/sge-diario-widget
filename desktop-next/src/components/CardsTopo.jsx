@@ -17,10 +17,10 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
   return (
     <section aria-label="Resumo do diário" className="surgir">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Indicador rotulo="Dias sem conteúdo" valor={dias} cor={dias ? 'text-pendente' : 'text-emdia'}
+        <Indicador rotulo="Dias sem conteúdo" valor={dias} cor={dias ? 'text-pendente' : 'text-emdia-texto'}
           nota={dias === 0 ? 'Tudo registrado' : maisAntiga ? `Mais antigo: ${diaMes(maisAntiga)}` : null} />
         <Indicador rotulo="Turmas com pendência" valor={comPendencia} nota={`de ${turmas.length} ${turmas.length === 1 ? 'turma' : 'turmas'}`} />
-        <Indicador rotulo="Turmas em dia" valor={emDia} cor={emDia ? 'text-emdia' : undefined} nota={turmas.length ? `${Math.round((emDia / turmas.length) * 100)}% das turmas` : null} />
+        <Indicador rotulo="Turmas em dia" valor={emDia} cor={emDia ? 'text-emdia-texto' : undefined} nota={turmas.length ? `${Math.round((emDia / turmas.length) * 100)}% das turmas` : null} />
         <Indicador rotulo={b ? `${b.numero}º bimestre` : 'Bimestre'} valor={pctBimestre == null ? '—' : `${Math.round(pctBimestre * 100)}%`}
           nota={b ? `${diaMes(b.inicio)} – ${diaMes(b.fim)}` : 'datas não lidas'}>
           {pctBimestre != null && (

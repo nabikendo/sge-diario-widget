@@ -104,7 +104,7 @@ export function Historico() {
           <h2 className="text-[15px] font-semibold">Desde a semana passada <span className="font-normal text-tinta-suave">· comparado com {new Date(ref.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span></h2>
           <p className="mt-1 text-sm text-tinta-suave">Dias sem conteúdo: de {semana.totalAntes} para <b className="text-tinta">{semana.totalAgora}</b>.</p>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
-            <Variacao icone={TrendingDown} cor="text-emdia" titulo="Melhoraram" vazio="Nenhuma turma reduziu." itens={semana.melhoraram} />
+            <Variacao icone={TrendingDown} cor="text-emdia-texto" titulo="Melhoraram" vazio="Nenhuma turma reduziu." itens={semana.melhoraram} />
             <Variacao icone={TrendingUp} cor="text-pendente" titulo="Pioraram" vazio="Nenhuma turma piorou." itens={semana.pioraram} />
           </div>
         </section>
@@ -128,8 +128,8 @@ export function Historico() {
                 <td className="px-5 py-2.5">{new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{h.dias}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-pendente">{h.pendentes}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-emdia">{h.emDia}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums text-alerta">{h.erros || '—'}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-emdia-texto">{h.emDia}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums text-alerta-texto">{h.erros || '—'}</td>
               </tr>
             ))}
           </tbody>

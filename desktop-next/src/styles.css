@@ -13,6 +13,8 @@
   --color-lavanda-texto: #6049e0;    /* texto pequeno sobre fundo lavanda-claro: contraste AA */
   --color-lavanda-solido: #6b54ee;   /* fundo de botão com texto branco */
   --color-alerta: #e89a2c;
+  --color-emdia-texto: #167a52;      /* verde para TEXTO: 5,3:1 sobre branco (o verde de pontos e barras é mais claro) */
+  --color-alerta-texto: #8a5a00;     /* âmbar para TEXTO: 5,6:1 sobre branco */
   --ease-padrao: cubic-bezier(0.2, 0, 0, 1);
   --ease-entrada: cubic-bezier(0.05, 0.7, 0.1, 1);
 }
@@ -72,6 +74,8 @@ body {
     --color-lavanda-texto: #9a89ff;
     --color-lavanda-solido: #6a56f0;
     --color-alerta: #e8b052;
+    --color-emdia-texto: #4cc38f;
+    --color-alerta-texto: #e8b052;
     --color-white: rgb(58 58 60);
     --color-rose-50: rgb(242 130 122 / 0.14);   --color-rose-100: rgb(242 130 122 / 0.2);   --color-rose-200: rgb(242 130 122 / 0.28);   --color-rose-900: #ffd6d2;
     --color-emerald-50: rgb(76 195 143 / 0.14); --color-emerald-200: rgb(76 195 143 / 0.28); --color-emerald-900: #cdf2e1;
@@ -88,7 +92,7 @@ body {
 
 /* ---------- Impressão (Painel da direção) ---------- */
 @media print {
-  :root { --color-tinta: #14121c; --color-tinta-suave: #5f5a78; --color-lavanda: #6b54ee; --color-lavanda-clara: #eee9ff; --color-emdia: #1f9d6a; --color-pendente: #c0392b; --color-white: #fff; }
+  :root { --color-tinta: #14121c; --color-tinta-suave: #5f5a78; --color-lavanda: #6b54ee; --color-lavanda-clara: #eee9ff; --color-emdia: #1f9d6a; --color-emdia-texto: #167a52; --color-alerta-texto: #8a5a00; --color-pendente: #c0392b; --color-white: #fff; }
   [data-nao-imprimir] { display: none !important; }
   html, body, #root { height: auto !important; background: #fff !important; }
   .imprimir-raiz { display: block !important; height: auto !important; padding: 0 !important; }
@@ -99,3 +103,11 @@ body {
 
 /* Foco por teclado visível em tudo que é clicável. */
 :focus-visible { outline: 2px solid var(--color-lavanda); outline-offset: 2px; }
+
+/* Quem pede menos transparência ou mais contraste no sistema recebe superfícies sólidas. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vidro, .vidro-forte { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: var(--color-white) !important; border-color: var(--color-tinta-suave) !important; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}
