@@ -3,10 +3,16 @@ on:
   push:
     paths: [ 'desktop-next/**', 'release/versao.txt', '.github/workflows/build-desktop.yml' ]
   workflow_dispatch:
+    inputs:
+      run_artefato:
+        description: 'Só anexar: id de um run deste workflow cujo artefato sge-diario-desktop-mac vai para a release da versão atual (vazio = build normal)'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
   windows:
+    if: inputs.run_artefato == '' || inputs.run_artefato == null
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +48,7 @@ jobs:
           name: sge-diario-desktop-windows
           path: desktop-next/release-dist/SGE-Diario-Desktop-Setup-*.exe
   linux:
+    if: inputs.run_artefato == '' || inputs.run_artefato == null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +76,10 @@ jobs:
           name: sge-diario-desktop-linux
           path: desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.deb
   mac:
+    if: inputs.run_artefato == '' || inputs.run_artefato == null
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -97,3 +107,35 @@ jobs:
         with:
           name: sge-diario-desktop-mac
           path: desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg
+      - name: Anexar .dmg à release da versão atual (se ela já existir)
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="$(tr -d '[:space:]' < release/versao.txt)"
+          if gh release view "v$versao" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$versao" desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Release v$versao ainda não existe; o .dmg fica só como artefato."
+          fi
+  anexar-mac-existente:
+    if: inputs.run_artefato != '' && inputs.run_artefato != null
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sge-diario-desktop-mac
+          path: dmg
+          run-id: ${{ inputs.run_artefato }}
+          github-token: ${{ github.token }}
+      - name: Anexar .dmg à release da versão atual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="$(tr -d '[:space:]' < release/versao.txt)"
+          ls -l dmg
+          gh release upload "v$versao" dmg/SGE-Diario-Desktop-*-mac-*.dmg --clobber --repo "$GITHUB_REPOSITORY"
