@@ -1,6 +1,11 @@
 package br.to.seduc.sgediariowidget
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -166,7 +171,9 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                 Surface(shape = FormaAula,
                                     color = if (falta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .clickable { faltas = if (falta) faltas - a.id else faltas + a.id }) {
+                                        .toggleable(value = falta, role = Role.Checkbox,
+                                            onValueChange = { faltas = if (falta) faltas - a.id else faltas + a.id })
+                                        .semantics { stateDescription = if (falta) "Faltou" else "Presente" }) {
                                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(a.numero, Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -217,14 +224,17 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                 maxLines = 4, overflow = TextOverflow.Ellipsis)
                             val lista = componente?.let { h.objetos[it] } ?: h.objetos.values.flatten()
                             if (lista.isNotEmpty()) {
-                                Text("Objetos de conhecimento (até 2)", style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (objetos.size >= 2) "Objetos de conhecimento: 2 de 2. Desmarque um para escolher outro."
+                                    else "Objetos de conhecimento (até 2)", style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                 lista.forEach { o ->
                                     val marcado = o in objetos
                                     Surface(shape = FormaAula,
                                         color = if (marcado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.fillMaxWidth().clickable {
-                                            objetos = when { marcado -> objetos - o; objetos.size < 2 -> objetos + o; else -> listOf(objetos.last(), o) }
+                                        modifier = Modifier.fillMaxWidth().toggleable(value = marcado, role = Role.Checkbox) {
+                                            // Sem troca silenciosa: com 2 marcados, é preciso desmarcar um antes.
+                                            when { marcado -> objetos = objetos - o; objetos.size < 2 -> objetos = objetos + o }
                                         }) {
                                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(if (marcado) "✓" else "○", Modifier.width(22.dp),

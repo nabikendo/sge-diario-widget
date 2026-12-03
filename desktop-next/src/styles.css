@@ -2,7 +2,7 @@
 
 /* Tokens do visual "vidro" (glassmorphism), inspirados no painel de referência. */
 @theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Inter", sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Inter Variable", "Inter", system-ui, sans-serif;
   --color-tinta: #14121c;
   --color-tinta-suave: #5f5a78;
   --color-lavanda: #6b54ee;

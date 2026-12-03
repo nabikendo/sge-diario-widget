@@ -7,7 +7,7 @@ export const SECOES_PROFESSOR = [
   { id: 'semana', rotulo: 'Semana', icone: CalendarDays },
   { id: 'turmas', rotulo: 'Turmas', icone: Users },
   { id: 'horario', rotulo: 'Horário', icone: Clock },
-  { id: 'lancar', rotulo: 'Lançar aula', icone: PenLine },
+  { id: 'lancar', rotulo: 'Lançar', icone: PenLine },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];
@@ -33,7 +33,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
         type="button"
         onClick={() => aoTrocar(id)}
         aria-current={sel ? 'page' : undefined}
-        className={`flex w-[76px] flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[11.5px] font-medium transition duration-200 ease-(--ease-padrao)
+        className={`flex w-[76px] flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-[13px] font-medium transition duration-200 ease-(--ease-padrao)
           ${sel ? 'vidro-forte text-tinta shadow-[0_6px_18px_-8px_rgb(60_45_140/0.35)]' : 'text-tinta-suave hover:bg-white/40 hover:text-tinta'}`}
       >
         <Icone size={22} strokeWidth={sel ? 2.2 : 1.8} aria-hidden />
@@ -56,7 +56,7 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
     <header data-nao-imprimir className="grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
       <div className="min-w-0">
         <h1 className="truncate text-[28px] leading-tight font-semibold tracking-tight">{titulo}</h1>
-        {subtitulo && <p className="truncate text-sm text-tinta-suave">{subtitulo}</p>}
+        {subtitulo && <p className="line-clamp-2 text-sm text-tinta-suave" title={typeof subtitulo === 'string' ? subtitulo : undefined}>{subtitulo}</p>}
       </div>
 
       <label className="vidro-forte flex h-12 items-center gap-3 rounded-full px-5 text-tinta-suave focus-within:ring-2 focus-within:ring-lavanda/40">
@@ -66,7 +66,7 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
           value={busca}
           onChange={(e) => aoBuscar(e.target.value)}
           placeholder={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'}
-          className="w-full bg-transparent text-[15px] text-tinta outline-none placeholder:text-tinta-suave"
+          className="min-h-7 w-full bg-transparent text-[15px] text-tinta outline-none placeholder:text-tinta-suave"
         />
         <kbd className="hidden rounded-md bg-tinta/5 px-1.5 py-0.5 text-xs xl:inline">/</kbd>
       </label>

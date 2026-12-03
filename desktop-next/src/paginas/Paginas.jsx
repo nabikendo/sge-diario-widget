@@ -67,8 +67,8 @@ export function Turmas({ turmas, aoAbrir }) {
             </button>
           );
         })}
-        <label className="ml-auto flex items-center gap-2 text-sm text-tinta-suave">
-          <input type="checkbox" checked={porEscola} onChange={(e) => setPorEscola(e.target.checked)} className="size-4 accent-lavanda" />
+        <label className="ml-auto flex min-h-7 cursor-pointer items-center gap-2 py-1 pr-1 text-sm text-tinta-suave">
+          <input type="checkbox" checked={porEscola} onChange={(e) => setPorEscola(e.target.checked)} className="size-5 accent-lavanda" />
           Agrupar por escola
         </label>
       </div>
@@ -339,7 +339,7 @@ const CATEGORIAS = [
   { id: 'dados', rotulo: 'Conta e dados', icone: HardDrive },
   { id: 'sobre', rotulo: 'Sobre e ajuda', icone: UserRound },
 ];
-const CAMPO = 'rounded-lg bg-white px-3 py-1.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda';
+const CAMPO = 'min-h-7 rounded-lg bg-white px-3 py-1.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda';
 
 function textoAtualizacao(a) {
   if (!a) return 'O app procura versões novas sozinho e instala ao fechar.';

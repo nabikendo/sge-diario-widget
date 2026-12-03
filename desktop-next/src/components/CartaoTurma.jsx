@@ -35,10 +35,10 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
                  hover:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.18)] active:scale-[0.99]"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-tinta-suave uppercase">{turma.disciplina}</p>
+        <p className="truncate text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">{turma.disciplina}</p>
         <ChevronRight size={16} className="shrink-0 text-tinta-suave/50 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
       </div>
-      <h2 className="mt-1 text-2xl leading-tight font-semibold tracking-tight">{codigo}</h2>
+      <h2 title={codigo} className="mt-1 line-clamp-2 min-h-[2lh] text-2xl leading-tight font-semibold tracking-tight">{codigo}</h2>
       <p className="truncate text-xs text-tinta-suave">{turno || turma.escola}</p>
       <div className="mt-4 flex items-center gap-2 text-sm">
         <span className={`size-2 shrink-0 rounded-full ${estado.ponto}`} aria-hidden />

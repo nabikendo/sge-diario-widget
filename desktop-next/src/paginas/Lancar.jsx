@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Send, Trash2, Download, Save, Check } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { sge } from '../lib/sge';
 
 /*
@@ -41,7 +42,29 @@ export function serieDe(nome = '') {
 }
 
 const STATUS = { PENDENTE: ['Neste computador', 'bg-tinta/5 text-tinta-suave'], PREENCHIDO: ['Preenchido, falta salvar', 'bg-amber-50 text-alerta-texto'], ENVIADO: ['Lançado no SGE', 'bg-emerald-50 text-emdia-texto'], ERRO: ['Não foi', 'bg-rose-50 text-pendente-forte'] };
-const AVISO_ENVIO = (n) => `O app vai abrir o SGE e lançar ${n} item(ns) em seu nome (preencher e salvar). O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar. Continuar?`;
+/** Confirmação antes de salvar no SGE. "Cancelar" recebe o foco ao abrir, então Enter sozinho não envia. */
+function ConfirmarEnvio({ conteudos, chamadas, aoCancelar, aoConfirmar }) {
+  const cancelar = useRef(null);
+  const partes = [conteudos && `${conteudos} ${conteudos === 1 ? 'conteúdo de aula' : 'conteúdos de aula'}`, chamadas && `${chamadas} ${chamadas === 1 ? 'chamada' : 'chamadas'}`].filter(Boolean).join(' e ');
+  return (
+    <Dialog.Root open onOpenChange={(aberto) => { if (!aberto) aoCancelar(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 flex items-center justify-center bg-tinta/20 p-6 backdrop-blur-[2px]">
+          <Dialog.Content aria-describedby="envio-desc" onOpenAutoFocus={(e) => { e.preventDefault(); cancelar.current?.focus(); }} style={{ outline: 'none' }} className="surgir vidro-forte max-w-md rounded-[28px] p-6 shadow-2xl">
+            <Dialog.Title className="text-lg font-semibold">Salvar no SGE?</Dialog.Title>
+            <Dialog.Description id="envio-desc" className="mt-2 text-sm text-tinta-suave">
+              O app vai abrir o SGE e <b className="text-tinta">salvar {partes}</b> em seu nome. O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar.
+            </Dialog.Description>
+            <div className="mt-5 flex justify-end gap-2">
+              <button ref={cancelar} type="button" onClick={aoCancelar} className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold ring-1 ring-tinta/15 hover:bg-tinta/5">Cancelar</button>
+              <button type="button" onClick={aoConfirmar} className="rounded-full bg-tinta px-5 py-2.5 text-sm font-semibold text-white">Salvar no SGE</button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
 
 function Pilula({ ativo, onClick, children }) {
   return <button type="button" onClick={onClick} aria-pressed={ativo} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-tinta text-white' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:bg-white'}`}>{children}</button>;
@@ -60,6 +83,7 @@ export function Lancar() {
   const [d, setD] = useState(null);
   const [msg, setMsg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [turmaK, setTurmaK] = useState('');
   const [data, setData] = useState(hojeIso());
   const [faltas, setFaltas] = useState(new Set());
@@ -115,9 +139,9 @@ export function Lancar() {
     setMsg(`Guardado: ${partes.join(' e ')}. Envie ao SGE quando tiver internet.`);
   };
   const enviar = async () => {
-    if (!window.confirm(AVISO_ENVIO(pendentes))) return;
+    setConfirmando(false);
     setOcupado(true); setMsg('Lançando na janela do SGE…');
-    const r = await sge.enviarLancamentos({});
+    const r = await sge.enviarLancamentos({ salvar: true });
     setOcupado(false); setMsg(r?.erro ?? r?.mensagem ?? null); if (r?.dados) setD(r.dados);
   };
   const baixar = async () => {
@@ -131,10 +155,11 @@ export function Lancar() {
       <section className="vidro flex flex-wrap items-center gap-3 rounded-3xl p-5">
         <p className="min-w-60 flex-1 text-sm text-tinta-suave">Funciona sem internet. Marque as faltas, registre o conteúdo e guarde. Depois, com internet, <b>Enviar ao SGE</b> lança tudo de uma vez.</p>
         {pendentes > 0 && (
-          <button type="button" disabled={ocupado} onClick={enviar} className="flex items-center gap-2 rounded-full bg-tinta px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
+          <button type="button" disabled={ocupado} onClick={() => setConfirmando(true)} className="flex items-center gap-2 rounded-full bg-tinta px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
             <Send size={16} /> Enviar ao SGE ({pendentes})
           </button>
         )}
+        {confirmando && <ConfirmarEnvio conteudos={d.conteudos.filter((x) => x.status !== 'ENVIADO').length} chamadas={d.chamadas.filter((x) => x.status !== 'ENVIADO').length} aoCancelar={() => setConfirmando(false)} aoConfirmar={enviar} />}
         {msg && <p role="status" className="w-full rounded-2xl bg-white/70 px-4 py-2 text-sm">{msg}</p>}
       </section>
 
@@ -143,7 +168,7 @@ export function Lancar() {
       ) : (
         <>
           <Passo n={1} titulo="Qual aula?">
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2">
               {d.turmas.map((t) => { const k = `${t.id}|${t.disciplina}`; return <Pilula key={k} ativo={k === turmaK} onClick={() => trocarTurma(k)}>{t.nome.split('/')[0]} · {ROTULOS[componenteDe(t.disciplina)] ?? t.disciplina}</Pilula>; })}
             </div>
             <div className="flex flex-wrap items-center gap-2">
