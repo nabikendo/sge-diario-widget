@@ -1,7 +1,7 @@
 name: Build Desktop (Windows, Linux e Mac)
 on:
   push:
-    paths: [ 'desktop-next/**', 'release/versao.txt', '.github/workflows/build-desktop.yml' ]
+    paths: [ 'desktop-next/**', 'release/versao.txt', '.github/workflows/build-desktop.yml', 'app/src/main/assets/sge_automacao.js' ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,6 +72,8 @@ jobs:
             desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.AppImage
   mac:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,10 +101,18 @@ jobs:
         with:
           name: sge-diario-desktop-mac
           path: desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg
+      - name: Anexar .dmg ao pré-lançamento de teste
+        if: github.ref == 'refs/heads/feat/lancamento-offline'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 40); do gh release view teste-desktop >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload teste-desktop desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg --clobber
   # Instaladores de teste num pré-lançamento (só no branch de teste), para baixar sem entrar no GitHub Actions.
   publicar-teste:
-    needs: [windows, linux, mac]
-    if: always() && github.ref == 'refs/heads/feat/frequencia-entre-componentes'
+    needs: [windows, linux]
+    if: always() && (github.ref == 'refs/heads/feat/frequencia-entre-componentes' || github.ref == 'refs/heads/feat/lancamento-offline')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -120,5 +130,5 @@ jobs:
           ls -la instaladores
           gh release delete teste-desktop --cleanup-tag --yes || true
           gh release create teste-desktop instaladores/* --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: desktop (Windows, Mac e Linux)" \
+            --title "Teste: desktop (${GITHUB_REF_NAME})" \
             --notes "Instaladores de teste do SGE Diário Desktop com frequência entre componentes, notas, resumo, horário, calendário da escola, fila por faltantes e troca de perfil. Windows: .exe · Mac: .dmg (arm64 = chip Apple, x64 = Intel) · Linux: .deb (Ubuntu, Mint, Zorin) ou .AppImage (qualquer distribuição)."

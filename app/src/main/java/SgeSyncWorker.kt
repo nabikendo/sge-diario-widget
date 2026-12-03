@@ -6,6 +6,8 @@ import androidx.work.*
 import br.to.seduc.sgediariowidget.data.*
 import br.to.seduc.sgediariowidget.Componente
 import br.to.seduc.sgediariowidget.SgeTurmasAutomacao
+import br.to.seduc.sgediariowidget.SgeChamadasStore
+import br.to.seduc.sgediariowidget.AlunoChamada
 import br.to.seduc.sgediariowidget.widget.SgeWidgets
 import org.json.JSONArray
 import kotlinx.coroutines.Dispatchers
@@ -323,9 +325,26 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
      * Só leitura: o código já veio das consultas de Conteúdo e Planos (cache do leitor).
      */
     private suspend fun registrarParaLancamento(client: SgeReadClient, turma: TurmaMonitorada) {
+        baixarAlunos(client, turma)
         val componente = Componente.deTexto(turma.disciplina) ?: return
         val grade = withContext(Dispatchers.IO) { client.gradeEscolar(turma) } ?: return
         SgeTurmasAutomacao.registrar(ctx, turma.id, turma.nome, mapOf(componente to grade))
+    }
+
+    /**
+     * Lista de estudantes da turma para a chamada offline, guardada no aparelho a cada sincronização do
+     * perfil Servidor. Reaproveita o Diário de Classe já lido; uma consulta extra só quando a lista falta
+     * ou tem mais de três dias. Falha aqui não atrapalha a sincronização.
+     */
+    private suspend fun baixarAlunos(client: SgeReadClient, turma: TurmaMonitorada) {
+        try {
+            val idade = System.currentTimeMillis() - SgeChamadasStore.alunosAtualizadosMs(ctx, turma.id)
+            val lidos = withContext(Dispatchers.IO) {
+                if (idade < 3 * 86_400_000L) client.alunosDoCache(turma) else client.alunosDaTurma(turma)
+            }
+            val alunos = lidos.filter { it.cursando }.map { AlunoChamada(it.id, it.numero, it.nome) }
+            if (alunos.isNotEmpty()) SgeChamadasStore.salvarAlunos(ctx, turma.id, alunos)
+        } catch (e: SessaoExpirada) { throw e } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
 
     private suspend fun sincronizarAlvosPessoal(client: SgeReadClient, alvos: Set<String>, antigo: PainelSge): Result {

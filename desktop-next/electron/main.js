@@ -16,6 +16,7 @@ const { SGE, PARTICAO } = require('./sge/constantes');
 const { naTelaDeLogin } = require('./sge/janelaOculta');
 const janelaOculta = require('./sge/janelaOculta');
 const motor = require('./motor');
+const lancamento = require('./lancamento');
 const armazenamento = require('./armazenamento');
 const relatorio = require('./relatorio');
 const relatorioProfessor = require('./relatorioProfessor');
@@ -312,6 +313,15 @@ ipcMain.handle('frequencia:verificar', async () => {
     return null;
   }
 });
+// Lançamento offline (rascunhos de conteúdo e chamada). Salvar no SGE só chega aqui depois da confirmação na interface.
+const tentar = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { return { erro: e.message || 'Falha.' }; } };
+ipcMain.handle('lancamento:obter', tentar(() => lancamento.obter()));
+ipcMain.handle('lancamento:salvarConteudo', tentar((_e, r) => lancamento.salvarConteudo(r)));
+ipcMain.handle('lancamento:salvarChamada', tentar((_e, c) => lancamento.salvarChamada(c)));
+ipcMain.handle('lancamento:remover', tentar((_e, tipo, id) => lancamento.remover(tipo, id)));
+ipcMain.handle('lancamento:limpar', tentar(() => lancamento.limparEnviados()));
+ipcMain.handle('lancamento:baixarAlunos', tentar((_e, turmaId, dataIso) => lancamento.baixarAlunos(String(turmaId), String(dataIso))));
+ipcMain.handle('lancamento:enviar', tentar((_e, opcoes) => lancamento.enviar({ tipo: opcoes?.tipo ?? null, id: opcoes?.id ?? null, salvar: opcoes?.salvar !== false })));
 ipcMain.handle('perfil:trocar', (_e, alvo) => janelaSge.trocarPerfil(alvo === 'servidor' ? 'servidor' : 'unidade'));
 ipcMain.handle('app:atualizar', () => atualizador.instalarAgora());
 ipcMain.handle('app:verificar', () => atualizador.verificar());

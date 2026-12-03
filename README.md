@@ -2,7 +2,7 @@
 
 Mostra o que falta lançar no diário do SGE 3.0 (Seduc-TO): para o professor, o próprio diário; para a coordenação, a escola inteira.
 
-O app só **lê** o SGE. Lançamentos e correções continuam sendo feitos no próprio SGE.
+O app **lê** o SGE e, para o professor, também lança chamada e conteúdo feitos sem internet, sempre depois da sua confirmação. O que já está lançado no SGE nunca é alterado.
 
 [![Última versão](https://img.shields.io/github/v/release/nabikendo/sge-diario-widget?label=versão&color=168B75)](https://github.com/nabikendo/sge-diario-widget/releases/latest) [![Licença MIT](https://img.shields.io/badge/licença-MIT-2D7A46)](LICENSE)
 
@@ -37,6 +37,7 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 - Resumo do próprio SGE: conteúdos previstos, registrados e faltando no bimestre.
 - Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
 - Seu quadro de horário da semana.
+- **Lançar aula**, mesmo sem internet: marque as faltas (a lista de estudantes fica no aparelho sozinha) e registre o conteúdo com a Matriz de Recomposição 2026 (todas as áreas, Fundamental e Médio). Depois, **Enviar ao SGE** lança tudo de uma vez.
 - Aviso quando uma pendência cai em dia não letivo no calendário da escola.
 
 **Coordenação (perfil Unidade escolar), só consulta**

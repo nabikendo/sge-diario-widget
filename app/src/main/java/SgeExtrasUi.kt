@@ -83,7 +83,7 @@ fun BannerFalhas(rs: List<ResultadoTurma>, carregando: Boolean, aoTentar: () -> 
 
 /** Rascunhos de Conteúdo/Frequência feitos sem internet. O lançamento no SGE é manual: copie o texto e cole no SGE Web. */
 @Composable
-fun TelaRascunhos(aoAbrirSge: () -> Unit, aoMatriz: () -> Unit = {}) {
+fun TelaRascunhos(aoAbrirSge: () -> Unit, aoMatriz: () -> Unit = {}, aoChamada: () -> Unit = {}) {
     val ctx = LocalContext.current
     var lista by remember { mutableStateOf(SgeRascunhos.ler(ctx)) }
     var tipo by remember { mutableStateOf(SgeRascunhos.tipos.first()) }
@@ -95,9 +95,10 @@ fun TelaRascunhos(aoAbrirSge: () -> Unit, aoMatriz: () -> Unit = {}) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Lançamentos offline", style = MaterialTheme.typography.displaySmall)
-                Text("Escreva agora, sem internet, e lance depois no SGE. O app guarda o rascunho no aparelho; ele não envia nada sozinho.",
+                Text("Escreva agora, sem internet, e lance depois no SGE. O app só envia quando você toca em Enviar ao SGE e confirma.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = aoMatriz, modifier = Modifier.fillMaxWidth()) { Text("Conteúdo com a Matriz (preenche o SGE)") }
+                Button(onClick = aoMatriz, modifier = Modifier.fillMaxWidth()) { Text("Conteúdo com a Matriz") }
+                Button(onClick = aoChamada, modifier = Modifier.fillMaxWidth()) { Text("Chamada offline") }
             }
         }
         item {

@@ -3,24 +3,19 @@
  * Injetado no WebView do SGE 3.0 (Seduc-TO). Coloque em app/src/main/assets/.
  *
  * Regras:
- *  - NUNCA clica em Salvar. Preenche e devolve o controle ao professor.
+ *  - Só clica em Salvar quando o app pede (p.salvar === true), e isso só acontece depois que o
+ *    professor confirma o envio no app. Sem esse pedido, preenche e devolve o controle ao professor.
+ *  - Nunca altera registro já existente (conteúdo ou chamada já salvos).
  *  - Toda resposta volta por window.SgeBridge.resultado(JSON) com o requestId recebido.
  *  - Se não houver ponte (teste no Chrome), a resposta vai para o console.
  */
 (function () {
   'use strict';
 
-  var VERSAO = 1;
+  var VERSAO = 2;
   if (window.SgeAutomacao && window.SgeAutomacao.versao === VERSAO) return;
 
   var TEMPO_PADRAO = 20000;
-  var CAMPOS = {
-    objeto1: 'ItemDoAgrupador_2516',
-    habilidades: 'ItemDoAgrupador_2521',
-    objeto2: 'ItemDoAgrupador_2525',
-    outros: 'ItemDoAgrupador_2527',
-    atividades: 'ItemDoAgrupador_2533'
-  };
 
   // ───────────── utilidades ─────────────
 
@@ -74,6 +69,60 @@
 
   /** Campo DENTRO do formulário de adição (a página tem ids repetidos, ex.: GradeEscolarId). */
   function campo(id) { return document.querySelector('#formAddConteudo #' + id); }
+
+  /**
+   * Campos da janela pelo rótulo (os ids ItemDoAgrupador_* mudam por série e componente).
+   * Ordem no SGE: HABILIDADES, OUTROS, OBJETO DE CONHECIMENTO, OUTROS, ATIVIDADES/OBSERVAÇÕES.
+   */
+  function camposDoForm() {
+    var r = {};
+    var ultimo = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#formAddConteudo .parent-line'), function (linha) {
+      var rotulo = norm((linha.querySelector('label') || {}).textContent);
+      var el = linha.querySelector('select.item_agrupador, textarea.item_agrupador, select, textarea');
+      if (!el || !el.id) return;
+      if (rotulo.indexOf('habilidade') === 0) { r.habilidades = el; ultimo = 'hab'; }
+      else if (rotulo.indexOf('objeto') === 0) { r.objetos = el; ultimo = 'obj'; }
+      else if (rotulo.indexOf('atividade') === 0) { r.atividades = el; ultimo = null; }
+      else if (rotulo.indexOf('outros') === 0) {
+        if (ultimo === 'hab' && !r.habOutros) r.habOutros = el;
+        else if (ultimo === 'obj' && !r.objOutros) r.objOutros = el;
+      }
+    });
+    return r;
+  }
+
+  /** Espera a resposta AJAX de uma rota (ex.: 'POSTConteudo') e devolve o JSON do SGE. */
+  function esperarResposta(trecho, tempo) {
+    return new Promise(function (resolve, reject) {
+      var jq = window.jQuery;
+      if (!jq) { reject(falha('sem_jquery', 'O SGE não carregou por completo.')); return; }
+      var timer = setTimeout(function () {
+        jq(document).off('ajaxComplete', ao);
+        reject(falha('sem_resposta_salvar', 'O SGE não respondeu ao salvar. Confira a tela do SGE.'));
+      }, tempo || 40000);
+      function ao(ev, xhr, opt) {
+        if (!opt || !opt.url || String(opt.url).indexOf(trecho) === -1) return;
+        clearTimeout(timer);
+        jq(document).off('ajaxComplete', ao);
+        var d = xhr && xhr.responseJSON;
+        if (!d) { try { d = JSON.parse(xhr.responseText); } catch (e) { d = {}; } }
+        resolve(d || {});
+      }
+      jq(document).on('ajaxComplete', ao);
+    });
+  }
+
+  /** Abre uma tela do SGE pela navegação AJAX do próprio SGE e espera um elemento aparecer. */
+  async function abrirTela(rota, pronta, descricao) {
+    if (typeof window.CarregarPaginaAjaxComLoading !== 'function') {
+      throw falha('pagina_errada', 'Abra a página inicial do SGE (perfil Servidor) e tente de novo.');
+    }
+    window.CarregarPaginaAjaxComLoading(rota);
+    await dormir(600);
+    await esperar(pronta, descricao, 30000);
+    await esperarAjax(30000);
+  }
 
   function opcoesValidas(sel) {
     return Array.prototype.filter.call(sel.options, function (o) { return o.value !== ''; });
@@ -177,20 +226,30 @@
 
   /** Aulas PENDENTES do mapa (só elas têm o botão de adicionar). */
   function aulasDoMapa() {
-    var botoes = document.querySelectorAll('[onclick*="redirecionarAdicionarViaMapa"]');
-    return Array.prototype.map.call(botoes, function (b) {
+    var lista = [];
+    var vistos = {};
+    function adicionar(b) {
       var m = (b.getAttribute('onclick') || '').match(RE_MAPA);
-      if (!m) return null;
+      if (!m) return;
       var linha = b.closest('tr');
       var celula = linha && linha.querySelector('td');
-      return {
+      var a = {
         dataIso: m[1],
         horarioId: m[2] === 'null' ? null : m[2],
         horarioDiferencialId: m[3] === 'null' ? null : m[3],
         gradeEscolarId: m[4] === 'null' ? null : m[4],
         componente: celula ? celula.textContent.trim() : null
       };
-    }).filter(Boolean);
+      var k = [a.dataIso, a.horarioId, a.horarioDiferencialId, a.gradeEscolarId].join('|');
+      if (!vistos[k]) { vistos[k] = true; lista.push(a); }
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[onclick*="redirecionarAdicionarViaMapa"]'), adicionar);
+    // Os botões do mapa ficam dentro do data-content do dia (janela que só aparece ao passar o mouse).
+    Array.prototype.forEach.call(document.querySelectorAll('[data-content*="redirecionarAdicionarViaMapa"]'), function (dia) {
+      var doc = new DOMParser().parseFromString(dia.getAttribute('data-content'), 'text/html');
+      Array.prototype.forEach.call(doc.querySelectorAll('[onclick*="redirecionarAdicionarViaMapa"]'), adicionar);
+    });
+    return lista;
   }
 
   function mesmaAula(a, b) {
@@ -230,6 +289,14 @@
   async function preencherConteudo(p) {
     var rel = { preenchidos: [], naoEncontrados: [], sugestoes: {}, valores: {}, avisos: [] };
     try {
+      var naTurma = window.ConteudoEditar && porId('TurmaId') && String(porId('TurmaId').value) === String(p.turmaId) &&
+        document.querySelector('.calendario');
+      if (p.navegar && p.turmaId && !naTurma) {
+        await abrirTela('/conteudo?tipoDeTurma=Escolarizacao&turmaId=' + encodeURIComponent(p.turmaId), function () {
+          return window.ConteudoEditar && porId('TurmaId') && String(porId('TurmaId').value) === String(p.turmaId) &&
+            document.querySelector('.calendario');
+        }, 'abrir o Conteúdo Aplicado da turma');
+      }
       if (!window.ConteudoEditar || typeof window.ConteudoEditar.redirecionarAdicionarViaMapa !== 'function') {
         throw falha('pagina_errada', 'Abra Conteúdo Aplicado da turma no SGE antes de enviar.');
       }
@@ -301,25 +368,54 @@
         await esperarAjax();
       }
 
-      // Objetos de conhecimento podem recarregar após o componente.
-      await esperar(function () {
-        var s = campo(CAMPOS.objeto1);
-        return s && opcoesValidas(s).length > 0;
+      // Habilidades e objetos podem recarregar após o componente.
+      var c = await esperar(function () {
+        var x = camposDoForm();
+        return x.objetos && opcoesValidas(x.objetos).length > 0 ? x : null;
       }, 'carregar os objetos de conhecimento');
+      if (!c.atividades) throw falha('campo_ausente', 'Campo Atividades/Observações não encontrado na janela.');
 
-      preencherSelect(CAMPOS.objeto1, p.objetoUm, 'Objeto de conhecimento 1', rel);
-      preencherSelect(CAMPOS.objeto2, p.objetoDois, 'Objeto de conhecimento 2', rel);
-
-      if (p.habilidadeTexto) {
-        definirTexto(CAMPOS.habilidades, p.habilidadeTexto);
-        rel.preenchidos.push('Habilidades');
+      // Habilidade: a opção do SGE começa com "(CÓDIGO)". Sem ela na lista, o texto vai para o "Outros" das habilidades.
+      if (p.habilidadeCodigo && c.habilidades) {
+        var cod = norm(p.habilidadeCodigo);
+        var opH = opcoesValidas(c.habilidades).find(function (o) { return norm(o.text).indexOf('(' + cod + ')') === 0; });
+        if (opH) {
+          aplicarSelect(c.habilidades, opH.value);
+          rel.preenchidos.push('Habilidade');
+          rel.valores['Habilidade'] = { value: opH.value, texto: opH.text.trim(), via: 'codigo' };
+        } else if (c.habOutros && p.habilidadeTexto) {
+          definirTexto(c.habOutros.id, p.habilidadeTexto);
+          rel.preenchidos.push('Habilidade (em Outros)');
+          rel.avisos.push('A habilidade ' + p.habilidadeCodigo + ' não está na lista do SGE; foi escrita em Outros.');
+        } else {
+          rel.naoEncontrados.push('Habilidade');
+        }
       }
-      if (p.outros) {
-        definirTexto(CAMPOS.outros, p.outros);
+      preencherSelect(c.objetos.id, p.objetoUm, 'Objeto de conhecimento 1', rel);
+      preencherSelect(c.objetos.id, p.objetoDois, 'Objeto de conhecimento 2', rel);
+      if (p.outros && c.objOutros) {
+        definirTexto(c.objOutros.id, p.outros);
         rel.preenchidos.push('Outros');
       }
-      definirTexto(CAMPOS.atividades, p.atividadesObs || '');
+      definirTexto(c.atividades.id, p.atividadesObs || '');
       rel.preenchidos.push('Atividades/Observações');
+
+      // Envio pedido pelo professor no app: salva só se tudo foi preenchido.
+      if (p.salvar && !rel.naoEncontrados.length) {
+        var btnS = campo('btnSalvar') || porId('btnSalvar');
+        if (!btnS) throw falha('campo_ausente', 'Botão Salvar não encontrado na janela.');
+        var resposta = esperarResposta('POSTConteudo');
+        btnS.click();
+        var d = await resposta;
+        if (d.success || d.sucesso) {
+          await dormir(800);
+          enviar({ requestId: p.requestId, status: 'salvo', mensagem: 'Conteúdo salvo no SGE.', aula: aula, avisos: rel.avisos });
+        } else {
+          enviar({ requestId: p.requestId, status: 'nao_salvo', codigo: 'validacao', aula: aula,
+                   mensagem: 'O SGE não aceitou: ' + String(d.message || d.mensagem || d.Message || 'confira a janela do SGE.').replace(/<[^>]+>/g, ' ').trim() });
+        }
+        return;
+      }
 
       observarSalvamento(p.requestId, aula);
 
@@ -350,39 +446,122 @@
 
   // ───────────── API: frequência ─────────────
 
-  /** Desmarca a presença dos alunos indicados. Não salva. */
-  function marcarFaltas(p) {
-    try {
-      if (!porId('tableListaAlunos')) {
-        throw falha('pagina_errada', 'Abra Frequência Diária da turma e escolha a data antes.');
-      }
-      var dataCampo = porId('DataAula');
-      if (p.dataIso && dataCampo && dataCampo.value && dataCampo.value.trim() !== isoParaBr(p.dataIso)) {
-        throw falha('data_divergente', 'A frequência aberta é de ' + dataCampo.value + ', e não de ' + isoParaBr(p.dataIso) + '.');
-      }
-
-      var marcadas = [], jaAusentes = [], naoEncontrados = [];
-      (p.alunoIds || []).forEach(function (id) {
-        var cb = porId('chkPresente_' + id + '_' + p.horarioId);
-        if (!cb) { naoEncontrados.push(String(id)); return; }
-        if (!cb.checked) { jaAusentes.push(String(id)); return; }
-        cb.click();                                   // dispara os handlers do próprio SGE
-        if (cb.checked) {                             // se algo bloqueou o clique
-          cb.checked = false;
-          cb.dispatchEvent(new Event('change', { bubbles: true }));
+  /** Abre a Frequência Diária da turma (se preciso) e escolhe a data. Devolve as colunas de aula do dia. */
+  async function abrirChamada(p) {
+    var dataBr = isoParaBr(p.dataIso);
+    var hid = porId('TurmaId');
+    var naTurma = porId('DataAula') && hid && String(hid.value) === String(p.turmaId) && typeof window.salveFrequencia === 'function';
+    if (!naTurma) {
+      await abrirTela('/frequenciadiaria/index/' + encodeURIComponent(p.turmaId), function () {
+        var h = porId('TurmaId');
+        return porId('DataAula') && h && String(h.value) === String(p.turmaId);
+      }, 'abrir a Frequência Diária da turma');
+    }
+    var jq = window.jQuery;
+    var campoData = porId('DataAula');
+    if ((campoData.value || '').trim() !== dataBr || !porId('tableListaAlunos')) {
+      var tabelaAntiga = porId('tableListaAlunos');
+      if (tabelaAntiga) tabelaAntiga.setAttribute('data-sge-antiga', '1');
+      if (jq) jq(campoData).val(dataBr).trigger('change'); else { campoData.value = dataBr; campoData.dispatchEvent(new Event('change', { bubbles: true })); }
+      await dormir(800);
+      await esperar(function () {
+        var aviso = document.querySelector('.sweet-alert.visible, .swal2-popup, .bootbox.in');
+        if (aviso && /nenhuma disciplina/i.test(aviso.textContent)) return 'sem_aula';
+        var t = porId('tableListaAlunos');
+        return t && !t.hasAttribute('data-sge-antiga') && t.querySelector('tbody tr[data-alunoturmaid]') ? 'ok' : null;
+      }, 'carregar a lista de alunos', 30000).then(function (r) {
+        if (r === 'sem_aula') {
+          var ok = document.querySelector('.sweet-alert.visible button.confirm, .swal2-confirm, .bootbox.in .btn-primary');
+          if (ok) ok.click();
+          throw falha('sem_aula', 'O SGE não tem aula dessa turma em ' + dataBr + '. Confira a data.');
         }
-        marcadas.push(String(id));
       });
+      await esperarAjax(30000);
+    }
+    var colunas = Array.prototype.map.call(document.querySelectorAll('#tableListaAlunos thead th[data-horarioid]'), function (th) {
+      return { horarioId: th.getAttribute('data-horarioid'), titulo: th.textContent.replace(/\s+/g, ' ').trim() };
+    });
+    return colunas;
+  }
 
-      enviar({
-        requestId: p.requestId,
-        status: naoEncontrados.length ? 'parcial' : 'ok',
-        mensagem: marcadas.length + ' falta(s) marcada(s). Confira e toque em Salvar.',
-        naoEncontrados: naoEncontrados,
-        dados: { marcadas: marcadas, jaAusentes: jaAusentes, naoEncontrados: naoEncontrados }
+  /** Lista de alunos (id da matrícula na turma, nº e nome) e as aulas do dia. Só leitura. */
+  async function listarAlunos(p) {
+    try {
+      var colunas = await abrirChamada(p);
+      var alunos = Array.prototype.map.call(document.querySelectorAll('#tableListaAlunos tbody tr[data-alunoturmaid]'), function (tr) {
+        var tds = tr.querySelectorAll('td');
+        return {
+          id: tr.getAttribute('data-alunoturmaid'),
+          numero: tds[0] ? tds[0].textContent.trim() : '',
+          nome: tds[1] ? tds[1].textContent.replace(/\s+/g, ' ').trim() : '',
+          ativo: !tr.querySelector('.ignorar, .ignorar-por-status-disciplina')
+        };
       });
+      enviar({ requestId: p.requestId, status: 'ok', dados: { alunos: alunos, aulas: colunas } });
     } catch (e) {
       enviar({ requestId: p && p.requestId, status: 'erro', codigo: e.codigo || 'excecao', mensagem: e.message });
+    }
+  }
+
+  /**
+   * Chamada: marca falta nos alunos indicados (os demais ficam presentes) em todas as aulas do componente no dia.
+   * Não mexe em chamada já salva. Só salva quando p.salvar === true.
+   */
+  async function lancarFrequencia(p) {
+    try {
+      var colunas = await abrirChamada(p);
+      var alvo = norm(p.componente || '');
+      var aulas = colunas.filter(function (c) { return !alvo || norm(c.titulo).indexOf(alvo) === 0; });
+      if (p.horarioId) aulas = colunas.filter(function (c) { return c.horarioId === String(p.horarioId); });
+      if (!aulas.length) {
+        throw falha('aula_nao_encontrada', 'Não há aula de ' + (p.componente || 'componente') + ' nessa data.',
+          { aulasDoDia: colunas.map(function (c) { return c.titulo; }) });
+      }
+      var ids = aulas.map(function (a) { return a.horarioId; });
+      var jaSalva = Array.prototype.some.call(document.querySelectorAll('#tableListaAlunos td.dadosAluno'), function (td) {
+        return ids.indexOf(td.getAttribute('data-horarioid')) !== -1 && Number(td.getAttribute('data-frequenciaid') || 0) > 0;
+      });
+      if (jaSalva) throw falha('ja_existe', 'A chamada desse dia já está salva no SGE. Nada foi alterado.');
+
+      var faltas = (p.faltas || []).map(String);
+      var linhas = Array.prototype.slice.call(document.querySelectorAll('#tableListaAlunos tbody tr[data-alunoturmaid]'));
+      var naTabela = linhas.map(function (tr) { return tr.getAttribute('data-alunoturmaid'); });
+      var naoEncontrados = faltas.filter(function (id) { return naTabela.indexOf(id) === -1; });
+      var marcadas = 0;
+      linhas.forEach(function (tr) {
+        var aluno = tr.getAttribute('data-alunoturmaid');
+        var presente = faltas.indexOf(aluno) === -1;
+        ids.forEach(function (h) {
+          var cb = document.querySelector('#tableListaAlunos input.Presente_' + aluno + '_' + h);
+          if (!cb || cb.disabled || cb.checked === presente) return;
+          var rotulo = porId('chkPresente_' + aluno + '_' + h);
+          if (rotulo) rotulo.click();                        // usa a troca do próprio SGE
+          if (cb.checked !== presente) { cb.checked = presente; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+          if (!presente) marcadas++;
+        });
+      });
+      if (naoEncontrados.length) {
+        enviar({ requestId: p.requestId, status: 'parcial', naoEncontrados: naoEncontrados,
+                 mensagem: naoEncontrados.length + ' aluno(s) da lista não estão na chamada do SGE. Confira antes de salvar.' });
+        return;
+      }
+      if (p.salvar) {
+        var btn = document.querySelector('#acoes button[onclick*="salveFrequencia"]') || porId('btn_salvar');
+        if (!btn) throw falha('campo_ausente', 'Botão Salvar da chamada não encontrado.');
+        var resposta = esperarResposta('SalvarFrequencia');
+        btn.click();
+        var d = await resposta;
+        if (d.sucesso || d.success) {
+          enviar({ requestId: p.requestId, status: 'salvo', mensagem: 'Chamada salva no SGE (' + faltas.length + ' falta(s)).' });
+        } else {
+          enviar({ requestId: p.requestId, status: 'nao_salvo', codigo: 'validacao',
+                   mensagem: 'O SGE não aceitou: ' + String(d.message || d.mensagem || 'confira a tela do SGE.').replace(/<[^>]+>/g, ' ').trim() });
+        }
+        return;
+      }
+      enviar({ requestId: p.requestId, status: 'ok', mensagem: marcadas + ' falta(s) marcada(s). Confira e toque em Salvar.' });
+    } catch (e) {
+      enviar({ requestId: p && p.requestId, status: 'erro', codigo: e.codigo || 'excecao', mensagem: e.message, dados: e.extra });
     }
   }
 
@@ -394,10 +573,11 @@
       var form = porId('formAddConteudo');
       if (!visivel(form)) throw falha('janela_fechada', 'Abra a janela Adicionar Conteúdo Aplicado antes.');
       var campos = {};
-      [CAMPOS.objeto1, CAMPOS.objeto2, 'GradeEscolarId'].forEach(function (id) {
-        var sel = campo(id);
-        if (sel) campos[id] = opcoesValidas(sel).map(function (o) { return { value: o.value, texto: o.text.trim() }; });
-      });
+      var c = camposDoForm();
+      var lista = function (sel) { return opcoesValidas(sel).map(function (o) { return { value: o.value, texto: o.text.trim() }; }); };
+      if (c.objetos) campos.objetos = lista(c.objetos);
+      if (c.habilidades) campos.habilidades = lista(c.habilidades);
+      if (campo('GradeEscolarId')) campos.GradeEscolarId = lista(campo('GradeEscolarId'));
       var grade = campo('GradeEscolarId');
       enviar({ requestId: requestId, status: 'ok', dados: { gradeEscolarId: grade ? grade.value : null, campos: campos } });
     } catch (e) {
@@ -428,7 +608,8 @@
   window.SgeAutomacao = {
     versao: VERSAO,
     preencherConteudo: function (p) { preencherConteudo(p); return 'iniciado'; },
-    marcarFaltas: function (p) { marcarFaltas(p); return 'iniciado'; },
+    lancarFrequencia: function (p) { lancarFrequencia(p); return 'iniciado'; },
+    listarAlunos: function (p) { listarAlunos(p); return 'iniciado'; },
     exportarOpcoes: function (id) { exportarOpcoes(id); return 'iniciado'; },
     listarAulas: function (id) { listarAulas(id); return 'iniciado'; }
   };

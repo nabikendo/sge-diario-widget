@@ -397,9 +397,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
             CategoriaAjustes.DIARIO -> {
                 GrupoAjustes("Lançamento") {
                     CartaoAjustes {
-                        LinhaAjuste("Conteúdo com a Matriz", "O app preenche a janela do SGE e você confere e salva", SgeIcons.Book, aoPreenchimento)
-                        DivisorAjuste()
-                        LinhaAjuste("Lançamentos offline", "Rascunhos de conteúdo e frequência para lançar depois", SgeIcons.Document, aoRascunhos)
+                        LinhaAjuste("Lançar aula", "Chamada e conteúdo sem internet; envie ao SGE depois", SgeIcons.Book, aoPreenchimento)
                     }
                 }
                 GrupoAjustes("Acompanhamento") {
@@ -522,7 +520,7 @@ object CategoriaAjustes {
 }
 
 val CategoriasAjustes = listOf(
-    CategoriaAjuste(CategoriaAjustes.DIARIO, "Diário e lançamentos", "Conteúdo com a Matriz, rascunhos e histórico", SgeIcons.Book),
+    CategoriaAjuste(CategoriaAjustes.DIARIO, "Diário e lançamentos", "Lançar aula (chamada e conteúdo) e histórico", SgeIcons.Book),
     CategoriaAjuste(CategoriaAjustes.SINCRONIZACAO, "Sincronização", "Intervalo, economia, turmas e bimestre", SgeIcons.Refresh),
     CategoriaAjuste(CategoriaAjustes.NOTIFICACOES, "Notificações", "Alertas de pendência e lembrete diário", SgeIcons.Alert),
     CategoriaAjuste(CategoriaAjustes.CONTA, "Conta e dados", "Backup, sessão e segurança", SgeIcons.User),

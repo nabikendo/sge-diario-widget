@@ -10,12 +10,14 @@ import { Boasvindas, Tutorial } from './paginas/Boasvindas';
 import { Inicio, Turmas, Historico, Relatorios, Configuracoes } from './paginas/Paginas';
 import { sge, modoExemplo } from './lib/sge';
 import { MeuHorario } from './paginas/Complementos';
+import { Lancar } from './paginas/Lancar';
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const SUBTITULOS = {
   semana: 'Aulas de hoje e de amanhã e o que falta registrar',
   turmas: 'Todas as suas turmas e componentes',
   horario: 'Seu quadro de horário no SGE',
+  lancar: 'Conteúdo e chamada feitos aqui, enviados ao SGE quando você pedir',
   fila: 'Turmas com mais conteúdos faltando primeiro',
   frequencia: 'Presença numa aula e falta em outra no mesmo dia',
   visao: 'Pendências da escola, só consulta',
@@ -185,6 +187,7 @@ export default function App() {
           {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} />}
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
           {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} />}
+          {!perfilEscola && secao === 'lancar' && <Lancar />}
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={painel} />}
           {secao === 'configuracoes' && <Configuracoes logado={logado} aoSair={sair} atualizacao={atualizacao} aoVerTutorial={() => setIntro(true)} />}

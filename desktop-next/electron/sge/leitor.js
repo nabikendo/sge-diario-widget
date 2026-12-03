@@ -119,6 +119,8 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   }
 
   /** Frequência não concluída (filtro oficial do SGE) no bimestre atual. Porta de `frequencia()`. */
+  const htmlFrequencia = new Map();
+
   async function frequencia(t, janela) {
     const letivo = await limites(t.id);
     const hoje = P.hojeIso();
@@ -136,7 +138,24 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       if (msg && /nenhum|não há|nao ha|sem registro|não encontr|não (foram|foi) encontr/i.test(msg)) return { datas: [], detalhe: `O SGE informou: ${String(msg).slice(0, 120)}` };
       throw new Error(`O SGE respondeu sem a tabela de frequência${msg ? `: ${String(msg).slice(0, 120)}` : ''}`);
     }
+    htmlFrequencia.set(t.id, r.html);
     return { datas: P.frequencia(r.html, ate, ini) };
+  }
+
+  /**
+   * Estudantes da turma para a chamada offline. Usa o Diário já lido na sincronização; com `consultar`,
+   * lê os últimos 30 dias sem o filtro quando o diário não trouxe células. Só leitura.
+   */
+  async function alunosDaTurma(t, consultar = false) {
+    const doCache = P.alunos(htmlFrequencia.get(t.id));
+    if (doCache.length || !consultar) return doCache;
+    const fim = P.hojeIso();
+    const d = new Date(`${fim}T12:00:00`); d.setDate(d.getDate() - 30);
+    const inicio = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const r = await cliente.json('/NotasFaltas/ListarFrequencia', {
+      turmaId: t.id, gradeEscolarId: await grade(t), bimestre: '', mes: '', dataInicial: P.paraBr(inicio), dataFinal: P.paraBr(fim), frequenciaNaoConcluida: 'false',
+    }, { post: true });
+    return P.alunos(r.html);
   }
 
   /** Planos de aula, de curso e PEI: registros existentes + documentos ausentes (cobertura). Porta de `planos()`/`ausentes()`. */
@@ -312,7 +331,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     return String(r.html || '');
   }
 
-  return { bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
+  return { alunosDaTurma, bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
 }
 
 module.exports = { criarLeitor };

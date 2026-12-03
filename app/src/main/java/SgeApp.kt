@@ -187,7 +187,7 @@ fun AppDiario(
             else -> aba = 0 }
     }
     val titulo = when {
-        pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" -> "Lançamentos offline"; pagina == "lancamento" -> "Conteúdo com a Matriz"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
+        pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" || pagina == "lancamento" || pagina == "chamada" -> "Lançar aula"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
         pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "fila" -> "Fila por faltantes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
     }
     val cabecalhoNaTela = pagina == null && detalhe == null && aba != 2
@@ -393,8 +393,7 @@ fun AppDiario(
                         "fila" -> TelaFilaFaltantes(docentes)
                         "horario" -> TelaMeuHorario()
                         "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear, docentes = docentes)
-                        "rascunhos" -> TelaRascunhos({ pagina = null; detalhe = null; aba = 2 }, { abrirPagina("lancamento") })
-                        "lancamento" -> TelaLancamentoMatriz { pagina = null; detalhe = null; aba = 2 }
+                        "rascunhos", "chamada", "lancamento" -> TelaLancarAula { pagina = null; detalhe = null; aba = 2 }
                         "sobre" -> TelaSobre(versao, aoUrl)
                         "ajuda" -> TelaAjuda()
                         "widgets" -> TelaWidgets(aoAdicionarWidget)

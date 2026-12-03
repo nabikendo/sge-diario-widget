@@ -169,6 +169,8 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
     var turmas by remember { mutableStateOf(SgeTurmasAutomacao.ler(ctx)) }
     var lista by remember { mutableStateOf(SgeLancamentosStore.ler(ctx)) }
     val opcoesCapturadas = remember { SgeOpcoesStore.total(ctx) }
+    var confirmarItem by remember { mutableStateOf<LancamentoMatriz?>(null) }
+    var confirmarTudo by remember { mutableStateOf(false) }
 
     var turma by remember { mutableStateOf(turmas.singleOrNull()) }
     var serie by remember { mutableStateOf(turma?.serieDeduzida) }
@@ -217,13 +219,13 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
                 }
                 CampoData("Data da aula", data) { data = it }
 
-                ChipsGrupo("Série", listOf("1ª", "2ª", "3ª"), serie, { "$it série" }) { serie = it; limparHabilidade() }
+                ChipsGrupo("Série", SgeMatriz.series(ctx), serie, { if (it.endsWith("ª")) "$it série" else it }) { serie = it; limparHabilidade() }
                 if (turma != null && turma?.serieDeduzida == null) {
                     Text("Não deu para saber a série pelo nome da turma. Escolha acima qual parte da Matriz usar.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                ChipsGrupo("Componente", Componente.entries, componente, { it.rotulo },
+                ChipsGrupo("Componente", (turma?.grades?.keys?.toList() ?: emptyList()).ifEmpty { listOf(componente) }, componente, { it.rotulo },
                     habilitado = { t -> turma == null || turma!!.grades.containsKey(t) }) { componente = it; objetoUm = null; objetoDois = null }
                 if (turma != null && gradeEscolarId == null) {
                     Text("O app ainda não conhece ${componente.rotulo} nessa turma. Sincronize o diário para ele aparecer.",
@@ -274,8 +276,11 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
 
         if (lista.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Rascunhos", style = MaterialTheme.typography.titleLarge)
-                Text("Antes de preencher, deixe o SGE Web na turma certa, em Conteúdo Aplicado, com o mês da aula no Mapa de Registros.",
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Rascunhos", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Button(enabled = lista.any { it.status != StatusLancamento.ENVIADO }, onClick = { confirmarTudo = true }) { Text("Enviar tudo ao SGE") }
+                }
+                Text("Enviar ao SGE abre a turma no Conteúdo Aplicado, preenche e salva. Só preencher deixa a janela aberta para você conferir e salvar.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -299,7 +304,8 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
                             aoAbrirSge()
                             SgeAutomacaoHost.executar(ctx) { inj -> SgeLancamentoSync.preencher(ctx, inj, l).let { r ->
                                 r.mensagem ?: if (r.sucesso) "Preenchido. Confira e toque em Salvar." else "Não foi possível preencher." } }
-                        }) { Text(if (l.status == StatusLancamento.PENDENTE) "Preencher no SGE" else "Preencher de novo") }
+                        }) { Text(if (l.status == StatusLancamento.PENDENTE) "Só preencher" else "Preencher de novo") }
+                        if (l.status != StatusLancamento.ENVIADO) TextButton(onClick = { confirmarItem = l }) { Text("Enviar ao SGE") }
                         TextButton(onClick = { lista = SgeLancamentosStore.remover(ctx, l.id) }) { Text("Excluir") }
                     }
                 }
@@ -315,6 +321,18 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
                 TextButton(onClick = { turmas = SgeTurmasAutomacao.ler(ctx); lista = SgeLancamentosStore.ler(ctx) }) { Text("Recarregar") }
             }
         }
+    }
+    confirmarItem?.let { l ->
+        ConfirmarEnvio(1, { confirmarItem = null }) {
+            confirmarItem = null; aoAbrirSge()
+            SgeAutomacaoHost.executar(ctx) { inj -> SgeLancamentoSync.preencher(ctx, inj, l, salvar = true).let { r ->
+                lista = SgeLancamentosStore.ler(ctx)
+                r.mensagem ?: if (r.status == "salvo") "Conteúdo salvo no SGE." else "Não foi possível enviar." } }
+        }
+    }
+    if (confirmarTudo) ConfirmarEnvio(SgeEnvioSge.pendentes(ctx), { confirmarTudo = false }) {
+        confirmarTudo = false; aoAbrirSge()
+        SgeAutomacaoHost.executar(ctx) { inj -> SgeEnvioSge.enviarTudo(ctx, inj).also { lista = SgeLancamentosStore.ler(ctx) } }
     }
 }
 
@@ -341,5 +359,5 @@ fun ItensMenuAutomacao(fechar: () -> Unit, aoAbrirTela: () -> Unit) {
     DropdownMenuItem(text = { Text("Capturar opções do Conteúdo") }, onClick = {
         fechar(); SgeAutomacaoHost.executar(ctx) { SgeLancamentoSync.capturarOpcoes(ctx, it) }
     })
-    DropdownMenuItem(text = { Text("Conteúdo com a Matriz") }, onClick = { fechar(); aoAbrirTela() })
+    DropdownMenuItem(text = { Text("Lançar aula") }, onClick = { fechar(); aoAbrirTela() })
 }
