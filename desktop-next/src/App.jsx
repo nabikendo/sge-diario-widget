@@ -9,11 +9,15 @@ import { Escola } from './paginas/Escola';
 import { Boasvindas, Tutorial } from './paginas/Boasvindas';
 import { Inicio, Turmas, Historico, Relatorios, Configuracoes } from './paginas/Paginas';
 import { sge, modoExemplo } from './lib/sge';
+import { MeuHorario } from './paginas/Complementos';
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const SUBTITULOS = {
   semana: 'Aulas de hoje e de amanhã e o que falta registrar',
   turmas: 'Todas as suas turmas e componentes',
+  horario: 'Seu quadro de horário no SGE',
+  fila: 'Turmas com mais conteúdos faltando primeiro',
+  frequencia: 'Presença numa aula e falta em outra no mesmo dia',
   visao: 'Pendências da escola, só consulta',
   direcao: 'Uma página com os indicadores, para imprimir',
   professores: 'Cada professor, com suas turmas e componentes',
@@ -153,7 +157,12 @@ export default function App() {
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
         {modoExemplo && <p data-nao-imprimir className="mb-4 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">Modo de exemplo: dados fictícios (aberto fora do Electron).</p>}
-        {erro && <p role="alert" className="mb-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">{erro}</p>}
+        {erro && (
+          <p role="alert" className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">
+            {erro}
+            {/perfil/i.test(erro) && <button type="button" onClick={() => sge.trocarPerfil(/é Servidor/i.test(erro) ? 'unidade' : 'servidor')} className="shrink-0 rounded-full bg-tinta px-4 py-1.5 font-semibold text-white">Trocar de perfil</button>}
+          </p>
+        )}
         {(atualizacao?.estado === 'baixando' || atualizacao?.estado === 'pronta') && (
           <p className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-lavanda-clara px-4 py-3 text-sm text-tinta">
             {atualizacao.estado === 'pronta' ? `A versão ${atualizacao.versao} está pronta. Ela é instalada ao fechar o app.` : `Baixando a versão ${atualizacao.versao}…`}
@@ -175,6 +184,7 @@ export default function App() {
           {!perfilEscola && secao === 'home' && <Inicio painel={exibido} turmas={turmas} progresso={progresso} sincronizando={sincronizando} aoAbrir={setAberta} />}
           {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} />}
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
+          {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} />}
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={painel} />}
           {secao === 'configuracoes' && <Configuracoes logado={logado} aoSair={sair} atualizacao={atualizacao} aoVerTutorial={() => setIntro(true)} />}

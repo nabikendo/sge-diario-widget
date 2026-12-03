@@ -143,6 +143,7 @@ jobs:
           # Pacote .deb + dados da atualização automática (latest-linux.yml).
           path: |
             desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.deb
+            desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.AppImage
             desktop-next/release-dist/latest-linux.yml
   desktop-mac:
     needs: versao
@@ -258,6 +259,7 @@ jobs:
           fi
           linux=()
           [[ -f "SGE-Diario-Desktop-$SGE_VERSAO-amd64.deb" ]] && linux=("SGE-Diario-Desktop-$SGE_VERSAO-amd64.deb" latest-linux.yml)
+          [[ -f "SGE-Diario-Desktop-$SGE_VERSAO-amd64.AppImage" ]] && linux+=("SGE-Diario-Desktop-$SGE_VERSAO-amd64.AppImage")
           mac=()
           for dmg in SGE-Diario-Desktop-"$SGE_VERSAO"-mac-*.dmg; do [[ -f "$dmg" ]] && mac+=("$dmg"); done
           gh release create "v$SGE_VERSAO" "$apk" "SGE-Diario-Desktop-Setup-$SGE_VERSAO.exe" "SGE-Diario-Desktop-Setup-$SGE_VERSAO.exe.blockmap" latest.yml "${linux[@]}" "${mac[@]}" atualizacao.json --latest --target "$GITHUB_SHA" \

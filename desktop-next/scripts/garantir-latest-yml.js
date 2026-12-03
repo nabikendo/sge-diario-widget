@@ -19,15 +19,20 @@ const instalador = path.join(pasta, nome);
 const destino = path.join(pasta, alvo === 'linux' ? 'latest-linux.yml' : 'latest.yml');
 
 if (!fs.existsSync(instalador)) { console.error(`Instalador não encontrado: ${instalador}`); process.exit(1); }
-if (fs.existsSync(destino) && fs.readFileSync(destino, 'utf8').includes(nome)) { console.log(`${path.basename(destino)} já existe.`); process.exit(0); }
-const sha512 = crypto.createHash('sha512').update(fs.readFileSync(instalador)).digest('base64');
+// Linux: o .deb e o AppImage entram no mesmo latest-linux.yml; o electron-updater escolhe pelo formato instalado.
+const appImage = `SGE-Diario-Desktop-${versao}-amd64.AppImage`;
+const extras = alvo === 'linux' && fs.existsSync(path.join(pasta, appImage)) ? [appImage] : [];
+if (fs.existsSync(destino)) {
+  const atual = fs.readFileSync(destino, 'utf8');
+  if ([nome, ...extras].every((n) => atual.includes(n))) { console.log(`${path.basename(destino)} já existe.`); process.exit(0); }
+}
+const hash = (n) => crypto.createHash('sha512').update(fs.readFileSync(path.join(pasta, n))).digest('base64');
+const sha512 = hash(nome);
 const tamanho = fs.statSync(instalador).size;
 fs.writeFileSync(destino, [
   `version: ${versao}`,
   'files:',
-  `  - url: ${nome}`,
-  `    sha512: ${sha512}`,
-  `    size: ${tamanho}`,
+  ...[nome, ...extras].flatMap((n) => [`  - url: ${n}`, `    sha512: ${hash(n)}`, `    size: ${fs.statSync(path.join(pasta, n)).size}`]),
   `path: ${nome}`,
   `sha512: ${sha512}`,
   `releaseDate: '${new Date().toISOString()}'`,

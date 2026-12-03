@@ -5,6 +5,7 @@
  */
 const cheerio = require('cheerio');
 const P = require('./parsing');
+const C = require('./complementos');
 
 function criarLeitor(cliente, { incluir = new Set() } = {}) {
   const grades = new Map();
@@ -153,8 +154,11 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     });
     const existentes = P.planos(r.html);
     try {
+      ultimaPeriodicidade = null;
       const { ausentes, semDatas } = await ausentesPlanos(t, tipo, r.html);
-      return { ...existentes, ausentes, pendentes: existentes.pendentes + ausentes, parcial: semDatas.length > 0, semDatas };
+      const periodicidade = ultimaPeriodicidade;
+      if (periodicidade) { const k = `${t.id}/${t.disciplina}`; periodicidades.set(k, { ...(periodicidades.get(k) ?? {}), [tipoNome]: periodicidade }); }
+      return { ...existentes, ausentes, pendentes: existentes.pendentes + ausentes, parcial: semDatas.length > 0, semDatas, periodicidade };
     } catch (e) {
       if (e.name === 'SessaoExpirada') throw e;
       return { ...existentes, ausentes: null, coberturaErro: e.message };
@@ -169,6 +173,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     const periodicidade = (form('#TipoPeriodicidade').attr('value') || '').trim();
     if (!periodicidade) throw new Error('Periodicidade não identificada');
     const { periodos = [] } = await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: '', TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo });
+    ultimaPeriodicidade = C.periodicidade(periodos.map((p) => p.Descricao));
     const calendario = calendarios.get(`${t.id}/${t.disciplina}`);
     if (!calendario) throw new Error('Calendário de aulas não verificado');
     const meses = P.mesesComAula(calendario);
@@ -246,13 +251,68 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
 
   /** Aulas sem conteúdo de uma turma, em todos os componentes (uma consulta por turma). */
   async function pendenciasConteudoTurma(turmaId, tipo) {
+    return (await conteudoTurma(turmaId, tipo)).pendencias;
+  }
+
+  /** Mesma consulta, com o Resumo de Registros da turma inteira (faltantes por componente). */
+  async function conteudoTurma(turmaId, tipo) {
     const j = await cliente.json('/Conteudo/CarregarDadosConteudoAplicado', {
       TurmaId: turmaId, TipoDeTurma: tipo || '0', GradeEscolarId: '', StatusConteudoAplicado: '', DataInicio: '', DataFinal: '',
     });
-    return P.pendenciasCoordenacao(j.html, P.hojeIso());
+    let resumo = null; try { resumo = C.resumoRegistros(j.html); } catch { /* sem resumo */ }
+    return { pendencias: P.pendenciasCoordenacao(j.html, P.hojeIso()), resumo };
   }
 
-  return { bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma };
+  /* ---------- Leituras complementares ---------- */
+  let ultimaPeriodicidade = null;
+  const periodicidades = new Map();
+  let letivos; // undefined = não lido; null = SGE não devolveu
+  async function diasLetivosEscola() {
+    if (letivos !== undefined) return letivos;
+    try {
+      const id = C.calendarioDaEscola(P.htmlDaResposta(await cliente.requisicao('/calendarioescolar/calendarioescolar')));
+      const j = id ? await cliente.json('/CalendarioEscolar/GetCalculaMesCalendarioEscolar', { calendarioId: id }) : null;
+      const dias = j ? C.diasLetivos(j.html || '') : new Set();
+      letivos = dias.size ? dias : null;
+    } catch (e) { if (e.name === 'SessaoExpirada') throw e; letivos = null; }
+    return letivos;
+  }
+
+  /** Resumo, situação dos conteúdos, notas não lançadas, periodicidade e pendências fora do calendário. */
+  async function complementos(t, m, bimestreNumero) {
+    const html = calendarios.get(`${t.id}/${t.disciplina}`);
+    let resumo = null; let situacao = null; let notas = null;
+    if (html) { try { resumo = C.resumoRegistros(html); } catch { /* */ } try { situacao = C.situacaoConteudos(html, t.disciplina); } catch { /* */ } }
+    try {
+      notas = C.notasSemLancamento(P.htmlDaResposta(await cliente.requisicao('/notasfaltas/porgradeescolar', { turmaId: t.id, gradeEscolarId: await grade(t), disciplinaNome: t.disciplina })));
+    } catch (e) { if (e.name === 'SessaoExpirada') throw e; }
+    const dias = await diasLetivosEscola();
+    const pendentes = [...new Set([...(m.conteudo?.pendentes ?? []), ...(m.frequencia?.datas ?? [])])];
+    return {
+      resumo, situacao, notas, bimestre: bimestreNumero ?? null, notasAtrasadas: C.notasAtrasadas(notas, bimestreNumero),
+      periodicidade: periodicidades.get(`${t.id}/${t.disciplina}`) ?? {},
+      foraDoCalendario: dias ? pendentes.filter((d) => !dias.has(d)).sort() : [], calendarioLido: Boolean(dias),
+    };
+  }
+
+  /** Quadro de horário completo da semana (todas as aulas do professor). */
+  async function horarioSemana() { return C.quadroSemana(await quadroDaSemana(P.hojeIso())); }
+
+  /** Componentes do Diário de Classe da turma (no perfil Unidade escolar vêm todos). */
+  async function componentesDoDiario(turmaId) {
+    const $ = cheerio.load(P.htmlDaResposta(await cliente.requisicao(`/notasfaltas/frequencia/${turmaId}`)));
+    return $('#DisciplinaId option').toArray().map((o) => ({ id: ($(o).attr('value') || '').trim(), nome: $(o).text().trim() })).filter((o) => o.id);
+  }
+
+  /** Diário de Classe completo de um componente no intervalo (busca de leitura, como no Android). */
+  async function diarioDoPeriodo(turmaId, gradeId, inicio, fim) {
+    const r = await cliente.json('/NotasFaltas/ListarFrequencia', {
+      turmaId, gradeEscolarId: gradeId, bimestre: '', mes: '', dataInicial: P.paraBr(inicio), dataFinal: P.paraBr(fim), frequenciaNaoConcluida: 'false',
+    }, { post: true });
+    return String(r.html || '');
+  }
+
+  return { bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
 }
 
 module.exports = { criarLeitor };

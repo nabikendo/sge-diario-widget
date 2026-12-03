@@ -298,6 +298,21 @@ ipcMain.handle('sge:abrirWeb', (_e, atalho) => {
 });
 ipcMain.handle('coord:obter', async () => ({ painel: ultimaCoord ?? (ultimaCoord = await armazenamento.lerCoordenacao()), turmasEscola: (await armazenamento.lerTurmasEscola()).length }));
 ipcMain.handle('coord:sincronizar', () => sincronizarEscolaEAvisar({ manual: true }));
+// Frequência entre componentes (coordenação): verificação sob pedido, com progresso na barra do app.
+ipcMain.handle('frequencia:obter', () => armazenamento.lerConsistencia());
+ipcMain.handle('frequencia:verificar', async () => {
+  try {
+    const r = await motor.verificarFrequencia((p) => enviar('sync:progresso', p));
+    enviar('sync:fim', {});
+    return r;
+  } catch (e) {
+    enviar('sync:fim', {});
+    if (e instanceof motor.SessaoExpirada) { enviar('sge:sessao', { logado: false }); return null; }
+    enviar('sge:erro', { mensagem: e.message || 'Falha ao comparar a frequência.' });
+    return null;
+  }
+});
+ipcMain.handle('perfil:trocar', (_e, alvo) => janelaSge.trocarPerfil(alvo === 'servidor' ? 'servidor' : 'unidade'));
 ipcMain.handle('app:atualizar', () => atualizador.instalarAgora());
 ipcMain.handle('app:verificar', () => atualizador.verificar());
 ipcMain.handle('agenda:obter', async () => {

@@ -11,6 +11,7 @@ const P = require('./sge/parsing');
 const janelaOculta = require('./sge/janelaOculta');
 const armazenamento = require('./armazenamento');
 const calendario = require('./calendario');
+const C = require('./sge/complementos');
 
 class PerfilEscola extends Error {
   constructor() { super('Perfil Unidade escolar ativo no SGE.'); this.name = 'PerfilEscola'; }
@@ -115,6 +116,10 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
       // Feriados e dias sem aula (e o que a pessoa marcou nas Configurações) não são cobrados.
       if (m.conteudo?.pendentes) m.conteudo.pendentes = calendario.soLetivas(m.conteudo.pendentes, config);
       if (m.frequencia?.datas) m.frequencia.datas = calendario.soLetivas(m.frequencia.datas, config);
+      // Notas, resumo do SGE, situação dos conteúdos, periodicidade e calendário da escola (só no bimestre atual).
+      if (!consulta) {
+        try { m.complementos = await leitor.complementos(t, m, bimestre?.numero); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
+      }
       const n = contagens(m);
       const totalPendencias = Object.values(n).reduce((s, v) => s + (v ?? 0), 0);
       const reg = m.conteudo?.registradas ?? 0;
@@ -131,7 +136,9 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
       };
     });
 
-    const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, ...(consulta ? { periodo } : {}), incluiu: [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])], turmas: resultado };
+    let horario = anterior?.horario ?? [];
+    if (!consulta) { try { horario = await leitor.horarioSemana(); } catch (e) { if (e instanceof SessaoExpirada) throw e; } }
+    const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, horario, ...(consulta ? { periodo } : {}), incluiu: [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])], turmas: resultado };
     if (consulta) return painel;
     await armazenamento.gravarPainel(painel);
     await armazenamento.registrarHistorico(painel);
@@ -176,7 +183,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
 
     const turmas = await emParalelo(turmasEscola, 2, async (t) => {
       let item;
-      try { item = { id: t.v, nome: t.t, pendencias: await leitor.pendenciasConteudoTurma(t.v, t.tp) }; }
+      try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias, resumo: c.resumo }; }
       catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], erro: e.message }; }
       passo('Lendo o Conteúdo Aplicado das turmas');
       return item;
@@ -254,6 +261,16 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const painel = {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos) },
       turmas: turmas.map((t) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
+      // Fila por conteúdos faltantes (Resumo de Registros do SGE), com o professor de cada componente.
+      fila: turmas.filter((t) => t.resumo).map((t) => ({
+        id: t.id, nome: t.nome,
+        bimestre: bimestre?.numero ?? null,
+        faltantesBimestre: bimestre ? t.resumo.faltantesPorBimestre?.[bimestre.numero] ?? null : null,
+        faltantes: t.resumo.faltantes ?? 0,
+        componentes: Object.entries(t.resumo.faltantesPorComponente ?? {}).map(([componente, n]) => ({
+          componente, faltantes: n, professor: vinculos.get(P.chaveVinculo(t.id, componente))?.professor?.nome ?? null,
+        })).sort((a, b) => b.faltantes - a.faltantes || a.componente.localeCompare(b.componente)),
+      })).sort((a, b) => (b.faltantesBimestre ?? b.faltantes) - (a.faltantesBimestre ?? a.faltantes) || a.nome.localeCompare(b.nome)),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),
     };
@@ -261,6 +278,52 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const { visaoPeriodo } = await import('./escolaVisao.mjs');
     await armazenamento.registrarHistoricoCoordenacao(visaoPeriodo(painel, 'bimestre')); // o histórico acompanha o bimestre atual
     return painel;
+  });
+}
+
+/**
+ * Coordenação: frequência entre componentes. Para cada turma, lê o Diário de Classe de todos os
+ * componentes no período (semana, mês ou bimestre) e aponta estudante com presença numa aula e falta
+ * em outra no mesmo dia. Só leitura.
+ */
+function verificarFrequencia(aoProgresso = () => {}) {
+  return exclusivo('frequencia', async () => {
+    const { leitor, config } = await prepararSessao(aoProgresso);
+    if ((await leitor.perfil()) !== 'escola') throw new Error('O perfil ativo no SGE é Servidor (professor). Troque para Unidade escolar e verifique de novo.');
+    const turmasEscola = await armazenamento.lerTurmasEscola();
+    if (!turmasEscola.length) throw new Error('Ainda não conheço as turmas da escola. Sincronize a Coordenação primeiro.');
+    const periodo = ['semana', 'mes', 'bimestre'].includes(config.periodoConsistencia) ? config.periodoConsistencia : 'semana';
+    const hoje = P.hojeIso();
+    let bimestre = null;
+    if (periodo === 'bimestre') { try { bimestre = (await leitor.bimestres(turmasEscola[0].v)).find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null; } catch (e) { if (e instanceof SessaoExpirada) throw e; } }
+    const janela = C.janelaConsistencia(periodo, hoje, bimestre);
+    // Professor de cada (turma, componente), do último painel da coordenação.
+    const coord = await armazenamento.lerCoordenacao();
+    const professorDe = new Map();
+    for (const p of coord?.professores ?? []) for (const it of p.itens ?? []) if (p.id) professorDe.set(P.chaveVinculo(it.turmaId, it.componente), p.nome);
+    let feitas = 0;
+    const total = turmasEscola.length;
+    aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas, total });
+    const turmas = await emParalelo(turmasEscola, 2, async (t) => {
+      let r;
+      try {
+        const comps = await leitor.componentesDoDiario(t.v);
+        const falhas = []; const marcas = [];
+        for (const c of comps) {
+          try { marcas.push(...C.marcasFrequencia(await leitor.diarioDoPeriodo(t.v, c.id, janela.inicio, janela.fim), c.nome)); }
+          catch (e) { if (e instanceof SessaoExpirada) throw e; falhas.push(c.nome); }
+        }
+        const itens = C.analisarConsistencia(t.v, t.t, marcas).map((i) => ({
+          ...i, destoantes: i.destoantes.map((a) => ({ ...a, professor: professorDe.get(P.chaveVinculo(t.v, a.componente)) ?? null })),
+        }));
+        r = { id: t.v, nome: t.t, componentes: comps.length, falhas, itens, erro: comps.length ? null : 'O SGE não listou componentes no Diário de Classe.' };
+      } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { id: t.v, nome: t.t, componentes: 0, falhas: [], itens: [], erro: e.message }; }
+      aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas: ++feitas, total });
+      return r;
+    });
+    const resultado = { geradoEm: new Date().toISOString(), periodo, inicio: janela.inicio, fim: janela.fim, turmas };
+    await armazenamento.gravarConsistencia(resultado);
+    return resultado;
   });
 }
 
@@ -279,4 +342,4 @@ function agenda() {
   });
 }
 
-module.exports = { agenda, sincronizar, sincronizarEscola, lerCache, SessaoExpirada, PerfilEscola };
+module.exports = { verificarFrequencia, agenda, sincronizar, sincronizarEscola, lerCache, SessaoExpirada, PerfilEscola };

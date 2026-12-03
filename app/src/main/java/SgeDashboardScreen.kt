@@ -204,7 +204,7 @@ fun TelaCartoes(
     fonte: FontePainel, painel: PainelSge, coord: CoordPainel, docentes: PainelDocentes,
     conhecidas: List<Pair<String, String>>, por: Agrupamento, aoAgrupar: (Agrupamento) -> Unit,
     aoAbrir: (GrupoPendencias) -> Unit, aoSincronizar: () -> Unit, aoCarregarTurmas: () -> Unit,
-    aoAtualizarDocentes: () -> Unit, aoAbrirSge: () -> Unit, aoAjuda: () -> Unit, selecionada: String? = null, filtroAvancado: FiltroAvancado = FiltroAvancado(), organizacao: Map<String,DadosTurma> = emptyMap(), aoFiltros: ()->Unit = {}, aoMapa: ()->Unit = {}, aoLote: ()->Unit = {}, aoSemana: ()->Unit = {},
+    aoAtualizarDocentes: () -> Unit, aoAbrirSge: () -> Unit, aoAjuda: () -> Unit, selecionada: String? = null, filtroAvancado: FiltroAvancado = FiltroAvancado(), organizacao: Map<String,DadosTurma> = emptyMap(), aoFiltros: ()->Unit = {}, aoMapa: ()->Unit = {}, aoLote: ()->Unit = {}, aoSemana: ()->Unit = {}, aoFrequencia: ()->Unit = {}, aoFila: ()->Unit = {}, aoHorario: ()->Unit = {},
     filtrosSalvos: List<FiltroSalvo> = emptyList(), aoAplicarFiltro: (FiltroAvancado)->Unit = {}, aoSalvarFiltro: (FiltroSalvo)->Unit = {}, aoExcluirFiltro: (String)->Unit = {},
     filaCoord: FilaCoord? = null, aoPausarFila: ()->Unit = {}, aoRetomarFila: ()->Unit = {}, aoTentarFalhas: ()->Unit = {}, pausaDiario: PausaPessoal? = null, aoPausarDiario: ()->Unit = {}, aoRetomarDiario: ()->Unit = {}, perfil: PerfilSge? = null,
     aoLembrete: (() -> Unit)? = null, aoHistorico: (() -> Unit)? = null, aoMatriz: (() -> Unit)? = null
@@ -397,9 +397,13 @@ fun TelaCartoes(
                     OutlinedButton(onClick = aoMapa, modifier = Modifier.weight(1f)) { Text("Mapa da escola") }
                     OutlinedButton(onClick = aoLote, modifier = Modifier.weight(1f)) { Text("Relatórios em lote") }
                 }
-                if (escola) OutlinedButton(onClick = aoSemana, modifier = Modifier.fillMaxWidth()) { Text("Conferência semanal") }
+                if (escola) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = aoSemana, modifier = Modifier.weight(1f)) { Text("Conferência semanal") }
+                    OutlinedButton(onClick = aoFrequencia, modifier = Modifier.weight(1f)) { Text("Frequência entre componentes") }
+                }
+                if (escola) OutlinedButton(onClick = aoFila, modifier = Modifier.fillMaxWidth()) { Text("Fila por conteúdos faltantes") }
                 // Issue #23: atalhos para o histórico da semana e o lembrete do dia no "Meu diário".
-                if (!escola) AtalhosDiario(aoHistorico, aoLembrete, aoMatriz)
+                if (!escola) AtalhosDiario(aoHistorico, aoLembrete, aoMatriz, aoHorario)
             }
         }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -693,9 +697,10 @@ private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: I
 
 /** Atalhos em grade (ícone + rótulo), no lugar dos botões contornados. */
 @Composable
-private fun AtalhosDiario(aoHistorico: (() -> Unit)?, aoLembrete: (() -> Unit)?, aoMatriz: (() -> Unit)?) {
+private fun AtalhosDiario(aoHistorico: (() -> Unit)?, aoLembrete: (() -> Unit)?, aoMatriz: (() -> Unit)?, aoHorario: (() -> Unit)? = null) {
     val itens = listOfNotNull(
         aoMatriz?.let { Triple(SgeIcons.Book, "Conteúdo", it) },
+        aoHorario?.let { Triple(SgeIcons.Cards, "Horário", it) },
         aoHistorico?.let { Triple(SgeIcons.Calendar, "Histórico", it) },
         aoLembrete?.let { Triple(SgeIcons.Clock, "Lembrete", it) },
     )

@@ -5,6 +5,7 @@ import Painel from '../components/Painel';
 import GraficoBarras from '../components/GraficoBarras';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import { mensagensEmLote } from '../lib/mensagens.mjs';
+import { FilaFaltantes, FrequenciaEntreComponentes } from './Complementos';
 import { visaoPeriodo, porProfessor, porTurma, porComponente, casaBusca, resumoDatas } from '../../electron/escolaVisao.mjs';
 
 const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -38,10 +39,11 @@ export function Escola({ secao, busca, perfilEscola, sincronizando, aoAbrirSge, 
   if (!e.painel) return <PrimeiraLeitura turmasEscola={e.dados.turmasEscola} perfilEscola={perfilEscola} sincronizando={sincronizando} aoAbrirSge={aoAbrirSge} />;
   const { visao, painel, periodo } = e;
 
-  const Secao = { visao: VisaoGeral, professores: Professores, 'turmas-escola': Turmas, componentes: Componentes, historico: HistoricoEscola, relatorios: RelatoriosEscola, direcao: Direcao }[secao] ?? VisaoGeral;
+  if (secao === 'frequencia') return <FrequenciaEntreComponentes sincronizando={sincronizando} />;
+  const Secao = { fila: FilaFaltantes, visao: VisaoGeral, professores: Professores, 'turmas-escola': Turmas, componentes: Componentes, historico: HistoricoEscola, relatorios: RelatoriosEscola, direcao: Direcao }[secao] ?? VisaoGeral;
   return (
     <>
-      <Barra e={e} sincronizando={sincronizando} aoCobranca={() => setCobranca(true)} mostrarAcoes={secao !== 'relatorios' && secao !== 'historico' && secao !== 'direcao'} />
+      <Barra e={e} sincronizando={sincronizando} aoCobranca={() => setCobranca(true)} mostrarAcoes={!['relatorios', 'historico', 'direcao', 'frequencia', 'fila'].includes(secao)} />
       <Secao e={e} busca={busca} aoAbrir={(tipo, chave) => setDetalhe({ tipo, chave })} aoIr={(tipo, chave) => setDetalhe({ tipo, chave })} />
       {detalhe && <Detalhe visao={visao} {...detalhe} periodo={periodo} aoFechar={() => setDetalhe(null)} />}
       {cobranca && <Cobranca professores={visao.professores} aoFechar={() => setCobranca(false)} />}

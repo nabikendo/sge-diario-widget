@@ -145,6 +145,21 @@ function frequencia(html, ate, desde = null) {
     const d = dataIso($(el).attr('title') || '');
     if (d <= ate && (!desde || d >= desde)) datas.add(d);
   });
+  // Dia cuja única célula vazia é de estudante que não está "Cursando" (transferido): não é pendência do professor.
+  const vazias = new Map(); let comDia = false;
+  tabela.find('tbody tr').each((_, tr) => {
+    const situacao = $(tr).find('td.statusaluno').text().trim();
+    const cursando = !situacao || /cursando/i.test(situacao);
+    $(tr).find('td.cellFrequencia').each((__, c) => {
+      let d; try { d = dataIso($(c).attr('data-dia') || ''); } catch { return; }
+      comDia = true;
+      if ($(c).find('font').text().trim()) return;
+      const v = vazias.get(d) ?? { cursando: 0, outros: 0 };
+      if (cursando) v.cursando++; else v.outros++;
+      vazias.set(d, v);
+    });
+  });
+  if (comDia) for (const [d, v] of vazias) if (v.cursando === 0 && v.outros > 0) datas.delete(d);
   return [...datas].sort();
 }
 
