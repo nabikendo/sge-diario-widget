@@ -1,4 +1,4 @@
-import { Clock, ListChecks, ListOrdered, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
+import { PenLine, Clock, ListChecks, ListOrdered, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
 
 /** Perfil Servidor (professor). */
@@ -7,6 +7,7 @@ export const SECOES_PROFESSOR = [
   { id: 'semana', rotulo: 'Semana', icone: CalendarDays },
   { id: 'turmas', rotulo: 'Turmas', icone: Users },
   { id: 'horario', rotulo: 'Horário', icone: Clock },
+  { id: 'lancar', rotulo: 'Lançar', icone: PenLine },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];

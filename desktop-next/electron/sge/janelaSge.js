@@ -173,4 +173,20 @@ async function trocarPerfil(alvo) {
   return 'nao';
 }
 
-module.exports = { abrir, configurar, jsAtalho, trocarPerfil };
+/** Roda um script na janela do SGE já carregada e logada (abre a janela se preciso). */
+async function executar(js, tempoMs = 30000) {
+  if (!janela || janela.isDestroyed()) abrir(null); // abre uma vez; não rouba o foco a cada chamada
+  const limite = Date.now() + tempoMs;
+  while (Date.now() < limite) {
+    await new Promise((r) => setTimeout(r, 400));
+    if (!janela || janela.isDestroyed()) throw new Error('A janela do SGE foi fechada.');
+    const wc = janela.webContents;
+    const url = wc.getURL();
+    if (naTelaDeLogin(url)) throw Object.assign(new Error('Entre no SGE na janela que abriu e tente de novo.'), { codigo: 'login' });
+    if (wc.isLoading() || !url.startsWith(SGE)) continue;
+    return wc.executeJavaScript(js, true);
+  }
+  throw new Error('O SGE demorou para abrir.');
+}
+
+module.exports = { abrir, configurar, jsAtalho, trocarPerfil, executar };

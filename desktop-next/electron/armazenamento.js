@@ -103,11 +103,14 @@ async function registrarHistoricoCoordenacao(painel) {
 const lerEstado = () => ler('estado.json', {});
 async function gravarEstado(parcial) { await gravar('estado.json', { ...(await lerEstado()), ...parcial }); }
 
+const lerLancamentos = () => ler('lancamentos.json', { conteudos: [], chamadas: [], alunos: {} });
+const gravarLancamentos = (d) => gravar('lancamentos.json', d);
+
 async function lerConsistencia() { return ler('consistencia.json', null); }
 async function gravarConsistencia(dados) { await gravar('consistencia.json', dados); }
 
 async function apagarDados() {
-  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json'].map((n) => fs.rm(arquivo(n), { force: true })));
+  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json', 'lancamentos.json'].map((n) => fs.rm(arquivo(n), { force: true })));
 }
 
 /** Grava o resultado da fusão com a cópia da nuvem (painéis e históricos). */
@@ -118,4 +121,4 @@ async function restaurarCopia({ painel, coordenacao, historico, historicoCoorden
   await gravar('historico-coordenacao.json', (historicoCoordenacao ?? []).slice(-120));
 }
 
-module.exports = { lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, CONFIG_PADRAO };
+module.exports = { lerLancamentos, gravarLancamentos, lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, CONFIG_PADRAO };
