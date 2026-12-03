@@ -61,3 +61,17 @@ test('frequência ignora dia em que só transferido está sem marcação', () =>
     <tr><td class="statusaluno">Transferido De Turma</td>${c('23/11/2026', '')}${c('24/11/2026', '')}</tr></tbody></table>`;
   assert.deepEqual(P.frequencia(html, '2026-11-30'), ['2026-11-24']);
 });
+
+test('resumo de um componente usa só a seção Por componente', () => {
+  const C = require('../electron/sge/complementos');
+  const html = `<div class="card color-previstos"><div class="card-section"><h4>Total:</h4><p><strong>1127 conteúdos</strong></p></div>
+    <div class="card-section"><h4>Por componente:</h4><ul><li><span>MATEMÁTICA:</span><span> 159</span></li><li><span>PROJETO INTEGRADOR I:</span><span> 178</span></li></ul></div></div>
+    <div class="card color-registrados"><div class="card-section"><h4>Total:</h4><p><strong>900</strong></p></div>
+    <div class="card-section"><h4>Por componente:</h4><ul><li><span>MATEMÁTICA:</span><span> 150</span></li></ul></div></div>
+    <div class="card color-faltantes"><div class="card-section"><h4>Total:</h4><p><strong>200 conteúdos</strong></p></div>
+    <div class="card-section"><h4>Por componente:</h4><ul><li><span>MATEMÁTICA:</span><span> 3</span></li><li><span>PROJETO INTEGRADOR I:</span><span> 162</span></li></ul></div></div>`;
+  const r = C.resumoRegistros(html);
+  assert.equal(r.faltantes, 200);
+  assert.deepEqual(C.resumoDoComponente(r, 'Matemática'), { previstos: 159, registrados: 150, faltantes: 3 });
+  assert.equal(C.resumoDoComponente(r, 'QUÍMICA'), null);
+});

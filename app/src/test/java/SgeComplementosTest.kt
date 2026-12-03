@@ -8,12 +8,13 @@ import org.junit.Test
 class SgeComplementosTest {
     private val resumoHtml = """
         <div class="card color-previstos"><div class="card-section"><h4>Total:</h4><p><strong>80 conteúdos aplicados</strong></p></div>
-          <div class="card-section"><h4>Por período:</h4><ul><li>1º Bimestre: 18</li><li>4º Bimestre: 19</li></ul></div></div>
+          <div class="card-section"><h4>Por período:</h4><ul><li>1º Bimestre: 18</li><li>4º Bimestre: 19</li></ul></div>
+          <div class="card-section"><h4>Por componente:</h4><ul><li><span>QUÍMICA:</span><span> 80</span></li><li><span>PROJETO INTEGRADOR I:</span><span> 178</span></li></ul></div></div>
         <div class="card color-registrados"><div class="card-section"><h4>Total:</h4><p><strong>71 conteúdos aplicados</strong></p></div>
           <div class="card-section"><h4>Por período:</h4><ul><li>1º Bimestre: 18 / 18 (100%)</li><li>4º Bimestre: 10 / 19 (52,63%)</li></ul></div></div>
         <div class="card color-faltantes"><div class="card-section"><h4>Total:</h4><p><strong>4 conteúdos aplicados</strong></p></div>
           <div class="card-section"><h4>Por período:</h4><ul><li>1º Bimestre: 0</li><li>4º Bimestre: 4</li></ul></div>
-          <div class="card-section"><h4>Por componente:</h4><ul><li><span>QUÍMICA:</span> <span>4</span></li><li><span>ARTES:</span> <span>0</span></li></ul></div></div>
+          <div class="card-section"><h4>Por componente:</h4><ul><li><span>QUÍMICA:</span> <span>4</span></li><li><span>ARTES:</span> <span>0</span></li><li><span>PROJETO INTEGRADOR I:</span> <span>162</span></li></ul></div></div>
         <table><tbody>
           <tr><td>02/02/2026</td><td>Componente Curricular: QUÍMICA OBJETO DE CONHECIMENTO x</td><td><p>Situação: <b class="td-situacao">Aprovado</b></p></td></tr>
           <tr><td>03/02/2026</td><td>Componente Curricular: QUÍMICA OBJETO DE CONHECIMENTO y</td><td><p>Situação: <b class="td-situacao">Reprovado</b></p></td></tr>
@@ -25,6 +26,13 @@ class SgeComplementosTest {
         assertEquals(80, r.previstos); assertEquals(71, r.registrados); assertEquals(4, r.faltantes)
         assertEquals(19, r.previstosPorBimestre[4]); assertEquals(10, r.registradosPorBimestre[4]); assertEquals(4, r.faltantesPorBimestre[4])
         assertEquals(4, r.faltantesPorComponente["QUÍMICA"])
+    }
+
+    @Test fun resumoDoComponenteNaoUsaOTotalDaTurma() {
+        val r = SgeComplementos.resumo(resumoHtml)!!
+        assertEquals(Triple(80, null, 4), r.doComponente("Química"))
+        assertEquals(162, r.doComponente("PROJETO INTEGRADOR I")!!.third)
+        assertNull(r.doComponente("MATEMÁTICA"))
     }
 
     @Test fun contaSituacaoDoComponente() {

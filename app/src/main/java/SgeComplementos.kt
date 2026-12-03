@@ -19,9 +19,22 @@ data class ResumoRegistros(
     val previstosPorBimestre: Map<Int, Int> = emptyMap(),
     val registradosPorBimestre: Map<Int, Int> = emptyMap(),
     val faltantesPorBimestre: Map<Int, Int> = emptyMap(),
-    val faltantesPorComponente: Map<String, Int> = emptyMap()
+    val faltantesPorComponente: Map<String, Int> = emptyMap(),
+    val previstosPorComponente: Map<String, Int> = emptyMap(),
+    val registradosPorComponente: Map<String, Int> = emptyMap(),
 ) {
     val vazio get() = previstos == null && registrados == null && faltantes == null
+
+    /**
+     * Números de um componente. Os totais e os números por bimestre do Resumo de Registros são da TURMA
+     * inteira (todos os componentes); só a seção "Por componente" vale para um componente.
+     */
+    fun doComponente(componente: String): Triple<Int?, Int?, Int?>? {
+        val alvo = normalizarSge(componente)
+        fun de(m: Map<String, Int>) = m.entries.firstOrNull { normalizarSge(it.key) == alvo }?.value
+        val f = de(faltantesPorComponente); val p = de(previstosPorComponente); val r = de(registradosPorComponente)
+        return if (f == null && p == null && r == null) null else Triple(p, r, f)
+    }
 }
 
 data class SituacaoConteudos(val naoEnviados: Int = 0, val aguardando: Int = 0, val aprovados: Int = 0, val reprovados: Int = 0) {
@@ -79,7 +92,7 @@ object SgeComplementos {
                 val v = inteiro(t.substringAfter(':', "")) ?: return@mapNotNull null
                 n to v
             }?.toMap().orEmpty()
-        val porComponente = falt?.select(".card-section")
+        fun porComponente(c: org.jsoup.nodes.Element?): Map<String, Int> = c?.select(".card-section")
             ?.firstOrNull { it.selectFirst("h4")?.text()?.contains("componente", true) == true }
             ?.select("li")?.mapNotNull { li ->
                 val spans = li.select("span")
@@ -87,7 +100,8 @@ object SgeComplementos {
                 val v = inteiro(spans.getOrNull(1)?.text() ?: li.text().substringAfterLast(':')) ?: return@mapNotNull null
                 if (nome.isBlank()) null else nome to v
             }?.toMap().orEmpty()
-        return ResumoRegistros(total(prev), total(reg), total(falt), porBimestre(prev), porBimestre(reg), porBimestre(falt), porComponente)
+        return ResumoRegistros(total(prev), total(reg), total(falt), porBimestre(prev), porBimestre(reg), porBimestre(falt),
+            porComponente(falt), porComponente(prev), porComponente(reg))
     }
 
     /** Aba "Listagem de Registros": situação de cada conteúdo do componente (B.td-situacao). */
@@ -185,7 +199,8 @@ object SgeComplementosStore {
     private fun json(c: ComplementoTurma) = JSONObject().put("chave", c.chave).put("id", c.turmaId).put("turma", c.turma).put("comp", c.componente)
         .put("resumo", c.resumo?.let { r -> JSONObject().put("p", r.previstos ?: JSONObject.NULL).put("r", r.registrados ?: JSONObject.NULL)
             .put("f", r.faltantes ?: JSONObject.NULL).put("pb", mapa(r.previstosPorBimestre)).put("rb", mapa(r.registradosPorBimestre))
-            .put("fb", mapa(r.faltantesPorBimestre)).put("fc", mapa(r.faltantesPorComponente)) })
+            .put("fb", mapa(r.faltantesPorBimestre)).put("fc", mapa(r.faltantesPorComponente))
+            .put("pc", mapa(r.previstosPorComponente)).put("rc", mapa(r.registradosPorComponente)) })
         .put("sit", c.situacao?.let { JSONObject().put("ne", it.naoEnviados).put("ag", it.aguardando).put("ap", it.aprovados).put("rp", it.reprovados) })
         .put("notas", c.notasSemLancamento?.let { mapa(it) }).put("bim", c.bimestreAtual ?: JSONObject.NULL)
         .put("per", JSONObject(c.periodicidade)).put("fora", JSONArray(c.foraDoCalendario.map(LocalDate::toString)))
@@ -195,7 +210,8 @@ object SgeComplementosStore {
         fun int(j: JSONObject, k: String) = if (j.isNull(k)) null else j.optInt(k)
         return ComplementoTurma(o.getString("chave"), o.getString("id"), o.optString("turma"), o.optString("comp"),
             o.optJSONObject("resumo")?.let { r -> ResumoRegistros(int(r, "p"), int(r, "r"), int(r, "f"), lerMapaInt(r.optJSONObject("pb")),
-                lerMapaInt(r.optJSONObject("rb")), lerMapaInt(r.optJSONObject("fb")), lerMapa(r.optJSONObject("fc"))) },
+                lerMapaInt(r.optJSONObject("rb")), lerMapaInt(r.optJSONObject("fb")), lerMapa(r.optJSONObject("fc")),
+                lerMapa(r.optJSONObject("pc")), lerMapa(r.optJSONObject("rc"))) },
             o.optJSONObject("sit")?.let { SituacaoConteudos(it.optInt("ne"), it.optInt("ag"), it.optInt("ap"), it.optInt("rp")) },
             o.optJSONObject("notas")?.let(::lerMapa), int(o, "bim"),
             o.optJSONObject("per")?.let { p -> p.keys().asSequence().associateWith { p.getString(it) } }.orEmpty(),

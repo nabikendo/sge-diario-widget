@@ -308,7 +308,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     const dias = await diasLetivosEscola();
     const pendentes = [...new Set([...(m.conteudo?.pendentes ?? []), ...(m.frequencia?.datas ?? [])])];
     return {
-      resumo, situacao, notas, bimestre: bimestreNumero ?? null, notasAtrasadas: C.notasAtrasadas(notas, bimestreNumero),
+      resumo, resumoComponente: C.resumoDoComponente(resumo, t.disciplina), situacao, notas, bimestre: bimestreNumero ?? null, notasAtrasadas: C.notasAtrasadas(notas, bimestreNumero),
       periodicidade: periodicidades.get(`${t.id}/${t.disciplina}`) ?? {},
       foraDoCalendario: dias ? pendentes.filter((d) => !dias.has(d)).sort() : [], calendarioLido: Boolean(dias),
     };

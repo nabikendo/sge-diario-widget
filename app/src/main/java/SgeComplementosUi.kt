@@ -28,11 +28,9 @@ fun CartaoComplemento(c: ComplementoTurma, professores: List<String> = emptyList
             if (professores.isNotEmpty()) Text(professores.joinToString(" · ") { if (SgeUi.privacidade) SgePrivacidade.iniciais(it) else it },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val bim = c.bimestreAtual
-            c.resumo?.takeIf { !it.vazio }?.let { r ->
-                val texto = if (bim != null && r.previstosPorBimestre[bim] != null)
-                    "Resumo do SGE (${bim}º bimestre): ${r.registradosPorBimestre[bim] ?: 0} de ${r.previstosPorBimestre[bim]} conteúdos registrados, ${r.faltantesPorBimestre[bim] ?: 0} faltando."
-                else "Resumo do SGE: ${r.registrados ?: 0} de ${r.previstos ?: 0} conteúdos registrados, ${r.faltantes ?: 0} faltando."
-                Text(texto, style = MaterialTheme.typography.bodyMedium)
+            c.resumo?.doComponente(c.componente)?.let { (p, r, f) ->
+                Text("Resumo do SGE (ano letivo, até hoje): ${r ?: 0} de ${p ?: 0} conteúdos registrados, ${f ?: 0} faltando.",
+                    style = MaterialTheme.typography.bodyMedium)
             }
             c.situacao?.takeIf { it.total > 0 }?.let { s ->
                 val partes = buildList {
@@ -73,7 +71,7 @@ private fun rotuloTipo(t: String) = when {
     else -> "plano de aula"
 }
 
-/** Coordenação: turmas ordenadas pelos conteúdos faltantes do bimestre atual (Resumo de Registros do SGE). */
+/** Coordenação: turmas ordenadas pelos conteúdos faltantes no ano letivo até hoje (Resumo de Registros do SGE, por componente). */
 @Composable
 fun TelaFilaFaltantes(docentes: PainelDocentes) {
     val ctx = LocalContext.current
@@ -81,7 +79,8 @@ fun TelaFilaFaltantes(docentes: PainelDocentes) {
     val coord = remember { SgeCoordStore.ler(ctx) }
     val chavesCoord = remember(coord) { coord.turmas.flatMap { t -> t.disciplinas.map(::chaveResultado) }.toSet() }
     val itens = remember(todos, chavesCoord) { todos.filter { it.chave in chavesCoord && it.resumo?.vazio == false } }
-    fun faltantes(c: ComplementoTurma) = c.bimestreAtual?.let { c.resumo?.faltantesPorBimestre?.get(it) } ?: c.resumo?.faltantes ?: 0
+    // Só a seção "Por componente" do Resumo vale para um componente; o total é da turma inteira.
+    fun faltantes(c: ComplementoTurma) = c.resumo?.doComponente(c.componente)?.third ?: 0
     val porTurma = remember(itens) {
         itens.groupBy { it.turmaId }.map { (_, cs) -> cs.first().turma to cs.sortedByDescending(::faltantes) }
             .sortedByDescending { (_, cs) -> cs.sumOf(::faltantes) }
@@ -91,7 +90,7 @@ fun TelaFilaFaltantes(docentes: PainelDocentes) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Fila por conteúdos faltantes", style = MaterialTheme.typography.headlineSmall)
-                Text("Usa o Resumo de Registros do próprio SGE (aba do Conteúdo Aplicado), no bimestre em andamento. Atualiza a cada verificação das turmas.",
+                Text("Usa o Resumo de Registros do próprio SGE (aba do Conteúdo Aplicado), por componente, no ano letivo até hoje (o SGE não separa o bimestre por componente). Atualiza a cada verificação das turmas.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = soComFaltas, onClick = { soComFaltas = true }, label = { Text("Com faltantes") })

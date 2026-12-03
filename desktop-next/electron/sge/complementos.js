@@ -18,6 +18,18 @@ function numeroBimestreTexto(texto = '') {
 const inteiro = (t) => { const m = /\d+/.exec(String(t ?? '').replace(/\./g, '')); return m ? Number(m[0]) : null; };
 
 /** Aba "Resumo de Registros" do Conteúdo Aplicado. */
+/**
+ * Números de um componente no Resumo de Registros. Totais e números por bimestre são da TURMA inteira
+ * (todos os componentes); só a seção "Por componente" vale para um componente. Null se ele não aparece.
+ */
+function resumoDoComponente(r, componente) {
+  if (!r) return null;
+  const alvo = normalizarSge(componente);
+  const de = (m) => Object.entries(m ?? {}).find(([k]) => normalizarSge(k) === alvo)?.[1] ?? null;
+  const f = de(r.faltantesPorComponente); const p = de(r.previstosPorComponente); const g = de(r.registradosPorComponente);
+  return f === null && p === null && g === null ? null : { previstos: p, registrados: g, faltantes: f };
+}
+
 function resumoRegistros(html) {
   const $ = cheerio.load(html);
   const cartao = (c) => $(`.card.${c}`).first();
@@ -30,16 +42,20 @@ function resumoRegistros(html) {
     s?.find('li').each((_, li) => { const t = $(li).text(); const n = numeroBimestreTexto(t.split(':')[0]); const v = inteiro(t.split(':').slice(1).join(':')); if (n && v !== null) r[n] = v; });
     return r;
   };
-  const porComponente = {};
-  secao(falt, 'componente')?.find('li').each((_, li) => {
-    const spans = $(li).find('span');
-    const nome = (spans.eq(0).text() || $(li).text().split(':')[0]).replace(/:\s*$/, '').trim();
-    const v = inteiro(spans.eq(1).text() || $(li).text().split(':').pop());
-    if (nome && v !== null) porComponente[nome] = v;
-  });
+  const porComponente = (c) => {
+    const r = {};
+    secao(c, 'componente')?.find('li').each((_, li) => {
+      const spans = $(li).find('span');
+      const nome = (spans.eq(0).text() || $(li).text().split(':')[0]).replace(/:\s*$/, '').trim();
+      const v = inteiro(spans.eq(1).text() || $(li).text().split(':').pop());
+      if (nome && v !== null) r[nome] = v;
+    });
+    return r;
+  };
   return {
     previstos: total(prev), registrados: total(reg), faltantes: total(falt),
-    previstosPorBimestre: porBimestre(prev), registradosPorBimestre: porBimestre(reg), faltantesPorBimestre: porBimestre(falt), faltantesPorComponente: porComponente,
+    previstosPorBimestre: porBimestre(prev), registradosPorBimestre: porBimestre(reg), faltantesPorBimestre: porBimestre(falt),
+    faltantesPorComponente: porComponente(falt), previstosPorComponente: porComponente(prev), registradosPorComponente: porComponente(reg),
   };
 }
 
@@ -183,6 +199,6 @@ function janelaConsistencia(periodo, hoje, bimestre) {
 }
 
 module.exports = {
-  resumoRegistros, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
+  resumoRegistros, resumoDoComponente, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
   periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
 };
