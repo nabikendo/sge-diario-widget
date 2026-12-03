@@ -138,12 +138,33 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
 
     let horario = anterior?.horario ?? [];
     if (!consulta) { try { horario = await leitor.horarioSemana(); } catch (e) { if (e instanceof SessaoExpirada) throw e; } }
+    if (!consulta) await guardarAlunos(leitor, turmas);
     const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, horario, ...(consulta ? { periodo } : {}), incluiu: [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])], turmas: resultado };
     if (consulta) return painel;
     await armazenamento.gravarPainel(painel);
     await armazenamento.registrarHistorico(painel);
     return painel;
   });
+}
+
+/**
+ * Lista de estudantes de cada turma para a chamada offline, guardada neste computador a cada sincronização
+ * do perfil Servidor. Reaproveita o Diário já lido; consulta extra só quando a lista falta ou tem mais de 3 dias.
+ */
+async function guardarAlunos(leitor, turmas) {
+  try {
+    const d = await armazenamento.lerLancamentos();
+    const listas = { ...(d.alunos ?? {}) };
+    let mudou = false;
+    for (const t of [...new Map(turmas.map((x) => [x.id, x])).values()]) {
+      const velha = !listas[t.id]?.em || Date.now() - Date.parse(listas[t.id].em) > 3 * 86400000;
+      let lidos = [];
+      try { lidos = await leitor.alunosDaTurma(t, velha); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
+      const alunos = lidos.filter((a) => a.cursando).map(({ id, numero, nome }) => ({ id, numero, nome }));
+      if (alunos.length) { listas[t.id] = { em: new Date().toISOString(), alunos }; mudou = true; }
+    }
+    if (mudou) await armazenamento.gravarLancamentos({ ...(await armazenamento.lerLancamentos()), alunos: listas });
+  } catch (e) { if (e instanceof SessaoExpirada) throw e; }
 }
 
 /**

@@ -42,26 +42,64 @@ private fun JSONArray?.strings(): List<String> =
 
 // ───────────────────────── Modelos ─────────────────────────
 
-enum class Componente(val rotulo: String) {
-    QUIMICA("Química"), FISICA("Física"), BIOLOGIA("Biologia");
+/**
+ * Componente curricular, identificado pelo nome sem acento em maiúsculas ("QUIMICA", "LINGUA PORTUGUESA").
+ * Aceita qualquer componente do SGE; a Matriz cobre os das Matrizes de Recomposição 2026 (EF e EM).
+ */
+data class Componente(val name: String) {
+    val rotulo: String get() = ROTULOS[name] ?: name.lowercase().split(' ').joinToString(" ") { p ->
+        if (p in setOf("de", "da", "do", "e")) p else p.replaceFirstChar { it.uppercase() } }
+
+    override fun toString() = name
 
     companion object {
-        /** "QUÍMICA" (texto do SGE) -> QUIMICA */
-        fun deTexto(texto: String?): Componente? =
-            texto?.normalizarSge()?.uppercase()?.let { t -> entries.firstOrNull { it.name == t } }
+        private val ROTULOS = linkedMapOf(
+            "LINGUA PORTUGUESA" to "Língua Portuguesa", "MATEMATICA" to "Matemática", "CIENCIAS" to "Ciências",
+            "HISTORIA" to "História", "GEOGRAFIA" to "Geografia", "ARTE" to "Arte", "EDUCACAO FISICA" to "Educação Física",
+            "LINGUA INGLESA" to "Língua Inglesa", "ENSINO RELIGIOSO" to "Ensino Religioso", "QUIMICA" to "Química",
+            "FISICA" to "Física", "BIOLOGIA" to "Biologia", "FILOSOFIA" to "Filosofia", "SOCIOLOGIA" to "Sociologia",
+            "REDACAO" to "Redação",
+        )
+        val QUIMICA = Componente("QUIMICA")
+        val FISICA = Componente("FISICA")
+        val BIOLOGIA = Componente("BIOLOGIA")
+
+        /** Componentes que têm habilidades na Matriz. */
+        val entries: List<Componente> = ROTULOS.keys.map(::Componente)
+
+        /** "QUÍMICA", "Língua Portuguesa", "INGLÊS" (texto do SGE) -> chave da Matriz. */
+        fun deTexto(texto: String?): Componente? {
+            val t = texto?.normalizarSge()?.uppercase()?.replace(Regex("[^A-Z ]"), " ")?.replace(Regex("\\s+"), " ")?.trim()
+            if (t.isNullOrEmpty()) return null
+            val chave = when {
+                t in ROTULOS -> t
+                "INGLES" in t -> "LINGUA INGLESA"
+                "PORTUGUES" in t -> "LINGUA PORTUGUESA"
+                "REDACAO" in t || "PRODUCAO TEXTUAL" in t || "PRODUCAO DE TEXTO" in t -> "REDACAO"
+                "EDUCACAO FISICA" in t -> "EDUCACAO FISICA"
+                "RELIGIOSO" in t -> "ENSINO RELIGIOSO"
+                t.startsWith("ARTE") -> "ARTE"
+                t.startsWith("MATEMATICA") -> "MATEMATICA"
+                t.startsWith("CIENCIAS") && "HUMANAS" !in t -> "CIENCIAS"
+                else -> t
+            }
+            return Componente(chave)
+        }
     }
 }
 
 data class Habilidade(
     val id: String,                    // ex.: 1-EM13CNT301-2 (o PDF repete códigos)
-    val serie: String,
+    val serie: String,                 // "1ª" (Ensino Médio) ou "6º ano" (Ensino Fundamental)
     val codigo: String,
     val unidadeTematica: String,
     val texto: String,
     val observacao: String?,
     val objetos: Map<Componente, List<String>>,
+    val area: String = "",
+    val bimestre: Int? = null,
 ) {
-    /** Texto para ItemDoAgrupador_2521. */
+    /** Texto para o campo Habilidades do SGE. */
     val textoSge get() = "($codigo) $texto"
 
     /** No seletor: código + 1º objeto do componente (diferencia códigos repetidos). */
@@ -73,9 +111,25 @@ data class TurmaAutomacao(
     val descricao: String,
     val grades: Map<Componente, String>,   // componente -> GradeEscolarId
 ) {
-    /** 13.02 -> "1ª"; null quando não dá para deduzir (EJA, multisseriada…). */
-    val serieDeduzida: String?
-        get() = Regex("^\\s*([123])\\d\\.").find(descricao)?.groupValues?.get(1)?.let { "${it}ª" }
+    /**
+     * 13.02/EM… -> "1ª"; 61.01/EF… -> "6º ano". O segundo dígito 3 indica Ensino Médio; 1 e 2, Fundamental.
+     * null quando não dá para deduzir (EJA, multisseriada…): o professor escolhe.
+     */
+    val serieDeduzida: String? get() = serieDe(descricao)
+
+    companion object {
+        fun serieDe(descricao: String): String? {
+            val m = Regex("^\\s*(\\d)(\\d)\\.\\d").find(descricao) ?: return null
+            val (a, b) = m.destructured
+            val resto = descricao.uppercase()
+            val medio = Regex("\\bEM\\b|M[ÉE]DIO").containsMatchIn(resto) || (b == "3" && !Regex("\\bEF\\b|FUNDAMENTAL").containsMatchIn(resto))
+            return when {
+                medio && a in setOf("1", "2", "3") -> "${a}ª"
+                !medio && a.toInt() in 1..9 -> "${a}º ano"
+                else -> null
+            }
+        }
+    }
 }
 
 object StatusLancamento {
@@ -126,14 +180,14 @@ data class LancamentoMatriz(
     }
 }
 
-// ───────────────────────── Matriz (assets/matriz_cn.json) ─────────────────────────
+// ───────────────────────── Matriz (assets/matriz.json) ─────────────────────────
 
 object SgeMatriz {
     @Volatile private var cache: List<Habilidade>? = null
 
     fun todas(ctx: Context): List<Habilidade> = cache ?: synchronized(this) {
         cache ?: runCatching {
-            val raiz = JSONObject(ctx.assets.open("matriz_cn.json").bufferedReader().use { it.readText() })
+            val raiz = JSONObject(ctx.assets.open("matriz.json").bufferedReader().use { it.readText() })
             val arr = raiz.getJSONArray("habilidades")
             (0 until arr.length()).map { i ->
                 val h = arr.getJSONObject(i)
@@ -142,14 +196,26 @@ object SgeMatriz {
                     id = h.getString("id"), serie = h.getString("serie"), codigo = h.getString("codigo"),
                     unidadeTematica = h.optString("unidadeTematica"), texto = h.optString("texto"),
                     observacao = h.optString("observacao").takeIf { !h.isNull("observacao") && it.isNotBlank() },
-                    objetos = Componente.entries.associateWith { obj.optJSONArray(it.name).strings() }
+                    objetos = obj.keys().asSequence().associate { Componente(it) to obj.optJSONArray(it).strings() }
                         .filterValues { it.isNotEmpty() },
+                    area = h.optString("area"),
+                    bimestre = h.optInt("bimestre", 0).takeIf { it > 0 },
                 )
             }
         }.getOrDefault(emptyList()).also { cache = it }
     }
 
     fun daSerie(ctx: Context, serie: String) = todas(ctx).filter { it.serie == serie }
+
+    /** Habilidades da série que trazem objetos do componente (as da área toda quando o componente não aparece). */
+    fun para(ctx: Context, serie: String, c: Componente): List<Habilidade> {
+        val daSerie = daSerie(ctx, serie)
+        return daSerie.filter { c in it.objetos }.ifEmpty { daSerie }
+    }
+
+    /** Séries que existem na Matriz, na ordem (1º ano … 9º ano, 1ª … 3ª). */
+    fun series(ctx: Context): List<String> = todas(ctx).map { it.serie }.distinct()
+        .sortedWith(compareBy({ it.endsWith("ª") }, { it.first() }))
     fun porId(ctx: Context, id: String) = todas(ctx).firstOrNull { it.id == id }
 }
 

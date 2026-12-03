@@ -19,7 +19,7 @@ const { criarLeitor } = require('./sge/leitor');
 const SCRIPT = fs.readFileSync(path.join(__dirname, 'dados', 'sge_automacao.js'), 'utf8');
 let matriz = null;
 function lerMatriz() {
-  if (!matriz) matriz = JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'matriz_cn.json'), 'utf8')).habilidades;
+  if (!matriz) matriz = JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'matriz.json'), 'utf8')).habilidades;
   return matriz;
 }
 

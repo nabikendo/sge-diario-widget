@@ -69,6 +69,11 @@ object SgeChamadasStore {
         (0 until a.length()).map { a.getJSONObject(it) }.map { AlunoChamada(it.getString("id"), it.optString("numero"), it.optString("nome")) }
     }.getOrDefault(emptyList())
 
+    fun alunosAtualizadosMs(ctx: Context, turmaId: String): Long = runCatching {
+        JSONObject(prefs(ctx).getString(ALUNOS, "{}")).optJSONObject(turmaId)?.optLong("ms") ?: 0L
+    }.getOrDefault(0L)
+
+    @Synchronized
     fun salvarAlunos(ctx: Context, turmaId: String, alunos: List<AlunoChamada>) {
         val o = runCatching { JSONObject(prefs(ctx).getString(ALUNOS, "{}")) }.getOrDefault(JSONObject())
         o.put(turmaId, JSONObject().put("ms", System.currentTimeMillis()).put("alunos", JSONArray().also { a ->

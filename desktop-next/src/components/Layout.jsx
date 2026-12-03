@@ -7,7 +7,7 @@ export const SECOES_PROFESSOR = [
   { id: 'semana', rotulo: 'Semana', icone: CalendarDays },
   { id: 'turmas', rotulo: 'Turmas', icone: Users },
   { id: 'horario', rotulo: 'Horário', icone: Clock },
-  { id: 'lancar', rotulo: 'Lançar', icone: PenLine },
+  { id: 'lancar', rotulo: 'Lançar aula', icone: PenLine },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];

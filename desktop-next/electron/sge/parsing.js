@@ -136,6 +136,27 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
 /* Frequência, planos e coordenação (porta de SgeParsing / SgeDocentesParsing) */
 
 /** Dias com frequência não concluída (filtro oficial do SGE), dentro da janela. */
+/** Estudantes do Diário de Classe (#gridFrequencia), na ordem do SGE. `id` é o AlunoTurmaId da Frequência Diária. */
+function alunos(html) {
+  if (!String(html || '').trim()) return [];
+  const $ = cheerio.load(html);
+  const vistos = new Set();
+  const r = [];
+  $('#gridFrequencia tbody tr').each((_, tr) => {
+    const c = $(tr).find('td.cellFrequencia[data-alunoturmaid]').first();
+    const id = (c.attr('data-alunoturmaid') || '').trim();
+    if (!id || vistos.has(id)) return;
+    const bruto = (c.attr('data-aluno') || '').trim();
+    const nome = /\p{L}/u.test(bruto) ? bruto : (c.attr('title') || '').split(' - ').slice(1).join(' - ').trim();
+    if (!nome) return;
+    vistos.add(id);
+    const situacao = $(tr).find('td.statusaluno').text().trim();
+    const numero = $(tr).find('td:not(.cellFrequencia)').toArray().map((td) => $(td).text().trim()).find((t) => /^\d{1,3}$/.test(t));
+    r.push({ id, numero: numero ?? '', nome, cursando: !situacao || /cursando/i.test(situacao) });
+  });
+  return r.map((a, i) => (a.numero ? a : { ...a, numero: String(i + 1) }));
+}
+
 function frequencia(html, ate, desde = null) {
   const $ = cheerio.load(html);
   const tabela = $('#gridFrequencia');
@@ -360,4 +381,4 @@ function aulasDoQuadro(quadroHtml, iso = null) {
   return aulas;
 }
 
-module.exports = { aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

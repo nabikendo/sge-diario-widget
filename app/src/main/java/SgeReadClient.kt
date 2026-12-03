@@ -22,6 +22,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     }.toMap().toMutableMap()
     private val grades = mutableMapOf<String, String>()
     private val conteudosHtml = mutableMapOf<String, String>()
+    private val frequenciaHtml = mutableMapOf<String, String>()
     val historico = mutableListOf<String>()
     private val base = "https://sge.seduc.to.pontoid.com.br"
     /** As consultas só leem dados; repetir é seguro. Cobre DNS/rede instáveis de madrugada ("Unable to resolve host"). */
@@ -328,7 +329,25 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             error("O SGE respondeu sem a tabela de frequência (campos: ${response.keys().asSequence().joinToString(",")}" +
                 (msg?.let { "; mensagem: ${it.take(120)}" } ?: "") + ")")
         }
+        frequenciaHtml[t.id] = htmlFreq
         SgeParsing.frequencia(htmlFreq, fimJanela, ini)
+    }
+
+    /**
+     * Lista de estudantes da turma (para a chamada offline). Usa o Diário de Classe já lido na sincronização;
+     * se ele não trouxer células (nada pendente), consulta os últimos 30 dias sem o filtro. Só leitura.
+     */
+    /** Só o que já veio na sincronização (nenhuma consulta nova). */
+    fun alunosDoCache(t: TurmaMonitorada): List<AlunoDaTurma> = frequenciaHtml[t.id]?.let { SgeParsing.alunos(it) }.orEmpty()
+
+    fun alunosDaTurma(t: TurmaMonitorada): List<AlunoDaTurma> {
+        frequenciaHtml[t.id]?.let { SgeParsing.alunos(it) }?.takeIf { it.isNotEmpty() }?.let { return it }
+        val format = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        val fim = LocalDate.now()
+        val r = JSONObject(request("/NotasFaltas/ListarFrequencia", mapOf(
+            "turmaId" to t.id, "gradeEscolarId" to grade(t), "bimestre" to "", "mes" to "",
+            "dataInicial" to fim.minusDays(30).format(format), "dataFinal" to fim.format(format), "frequenciaNaoConcluida" to "false"), true))
+        return SgeParsing.alunos(r.optString("html"))
     }
     fun planos(t: TurmaMonitorada, tipoNome: String): ResultadoModulo = consulta {
         val page = Jsoup.parse(request("/planejamentoturma", mapOf("turmaId" to t.id)))
@@ -458,7 +477,27 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     }
 }
 
+/** Estudante da turma como aparece no Diário de Classe. [id] é o AlunoTurmaId usado na Frequência Diária. */
+data class AlunoDaTurma(val id: String, val numero: String, val nome: String, val cursando: Boolean)
+
 object SgeParsing {
+    /** Estudantes do Diário de Classe (#gridFrequencia), na ordem do SGE. */
+    fun alunos(html: String): List<AlunoDaTurma> {
+        if (html.isBlank()) return emptyList()
+        val table = Jsoup.parse(html).selectFirst("#gridFrequencia") ?: return emptyList()
+        val vistos = mutableSetOf<String>()
+        return table.select("tbody tr").mapNotNull { tr ->
+            val c = tr.selectFirst("td.cellFrequencia[data-alunoturmaid]") ?: return@mapNotNull null
+            val id = c.attr("data-alunoturmaid").trim().takeIf { it.isNotEmpty() && vistos.add(it) } ?: return@mapNotNull null
+            val nome = c.attr("data-aluno").trim().takeIf { n -> n.any { it.isLetter() } }
+                ?: c.attr("title").substringAfter(" - ", "").trim().takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val situacao = tr.selectFirst("td.statusaluno")?.text()?.trim().orEmpty()
+            val numero = tr.select("td:not(.cellFrequencia)").firstOrNull { it.text().trim().matches(Regex("\\d{1,3}")) }?.text()?.trim()
+            AlunoDaTurma(id, numero ?: "", nome, situacao.isBlank() || situacao.contains("cursando", true))
+        }.mapIndexed { i, a -> if (a.numero.isEmpty()) a.copy(numero = (i + 1).toString()) else a }
+    }
+
     private val dateRegex = Regex("\\d{2}/\\d{2}/\\d{4}")
     private val format = DateTimeFormatter.ofPattern("dd/MM/uuuu")
     private fun date(title: String) = LocalDate.parse(dateRegex.find(title)?.value ?: error("Data ausente"), format)

@@ -219,13 +219,13 @@ fun TelaLancamentoMatriz(aoAbrirSge: () -> Unit) {
                 }
                 CampoData("Data da aula", data) { data = it }
 
-                ChipsGrupo("Série", listOf("1ª", "2ª", "3ª"), serie, { "$it série" }) { serie = it; limparHabilidade() }
+                ChipsGrupo("Série", SgeMatriz.series(ctx), serie, { if (it.endsWith("ª")) "$it série" else it }) { serie = it; limparHabilidade() }
                 if (turma != null && turma?.serieDeduzida == null) {
                     Text("Não deu para saber a série pelo nome da turma. Escolha acima qual parte da Matriz usar.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                ChipsGrupo("Componente", Componente.entries, componente, { it.rotulo },
+                ChipsGrupo("Componente", (turma?.grades?.keys?.toList() ?: emptyList()).ifEmpty { listOf(componente) }, componente, { it.rotulo },
                     habilitado = { t -> turma == null || turma!!.grades.containsKey(t) }) { componente = it; objetoUm = null; objetoDois = null }
                 if (turma != null && gradeEscolarId == null) {
                     Text("O app ainda não conhece ${componente.rotulo} nessa turma. Sincronize o diário para ele aparecer.",
@@ -359,5 +359,5 @@ fun ItensMenuAutomacao(fechar: () -> Unit, aoAbrirTela: () -> Unit) {
     DropdownMenuItem(text = { Text("Capturar opções do Conteúdo") }, onClick = {
         fechar(); SgeAutomacaoHost.executar(ctx) { SgeLancamentoSync.capturarOpcoes(ctx, it) }
     })
-    DropdownMenuItem(text = { Text("Conteúdo com a Matriz") }, onClick = { fechar(); aoAbrirTela() })
+    DropdownMenuItem(text = { Text("Lançar aula") }, onClick = { fechar(); aoAbrirTela() })
 }

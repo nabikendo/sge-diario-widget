@@ -699,7 +699,7 @@ private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: I
 @Composable
 private fun AtalhosDiario(aoHistorico: (() -> Unit)?, aoLembrete: (() -> Unit)?, aoMatriz: (() -> Unit)?, aoHorario: (() -> Unit)? = null) {
     val itens = listOfNotNull(
-        aoMatriz?.let { Triple(SgeIcons.Book, "Conteúdo", it) },
+        aoMatriz?.let { Triple(SgeIcons.Book, "Lançar aula", it) },
         aoHorario?.let { Triple(SgeIcons.Cards, "Horário", it) },
         aoHistorico?.let { Triple(SgeIcons.Calendar, "Histórico", it) },
         aoLembrete?.let { Triple(SgeIcons.Clock, "Lembrete", it) },
