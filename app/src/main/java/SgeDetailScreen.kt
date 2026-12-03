@@ -44,6 +44,7 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
     aoAtualizar: () -> Unit, aoAbrirSge: () -> Unit, aoVincular: (ResultadoTurma) -> Unit, aoCompartilhar: () -> Unit, aoPdf: () -> Unit = {}, aoPdfContato: () -> Unit = {}, moduloInicial: Int = -1,
     mudancas: List<MudancaModulo> = emptyList(), aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> }) {
     var menuCompartilhar by remember { mutableStateOf(false) }
+    val ctxDetalhe = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CabecalhoMenta(grupo) }
@@ -58,7 +59,18 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
             MensagemVazia("Turma ainda sem consulta", "Verifique esta turma para mostrar conteúdos, frequência e planejamentos.", "Verificar turma", aoAtualizar)
         } else {
             item { Text("PENDÊNCIAS POR MÓDULO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(grupo.modulos.sortedBy { if (it.indice == moduloInicial) -1 else it.indice }, key = { it.indice }) { modulo -> CartaoModulo(grupo, modulo, moduloInicial, mudancas, aoAbrirSge, aoAtalhoSge) }
+            items(grupo.modulos.sortedBy { if (it.indice == moduloInicial) -1 else it.indice }, key = { it.indice }) { modulo ->
+                CartaoModulo(grupo, modulo, moduloInicial, mudancas, aoAbrirSge, aoAtalhoSge,
+                    professores = if (fonte == FontePainel.COORDENACAO) { r -> SgeComplementos.professores(r.turma.id, r.turma.disciplina, docentes) } else null)
+            }
+            val complementos = SgeComplementosStore.todos(ctxDetalhe)
+            val desteGrupo = grupo.resultados.mapNotNull { complementos[chaveResultado(it)] }
+            if (desteGrupo.isNotEmpty()) {
+                item { Text("MAIS DO SGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(desteGrupo, key = { "comp:${it.chave}" }) { c ->
+                    CartaoComplemento(c, if (fonte == FontePainel.COORDENACAO) SgeComplementos.professores(c.turmaId, c.componente, docentes) else emptyList())
+                }
+            }
         }
         if (fonte == FontePainel.COORDENACAO && grupo.resultados.isNotEmpty()) {
             item {
@@ -212,7 +224,8 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
     SgeIdade.Faixa.ANTIGA -> MaterialTheme.colorScheme.error
 }
 
-@Composable private fun CartaoModulo(grupo: GrupoPendencias, resumo: ResumoModulo, moduloInicial: Int = -1, mudancas: List<MudancaModulo> = emptyList(), aoAbrirSge: () -> Unit = {}, aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> }) {
+@Composable private fun CartaoModulo(grupo: GrupoPendencias, resumo: ResumoModulo, moduloInicial: Int = -1, mudancas: List<MudancaModulo> = emptyList(), aoAbrirSge: () -> Unit = {}, aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> },
+    professores: ((ResultadoTurma) -> List<String>)? = null) {
     var escolherTurma by remember { mutableStateOf(false) }
     val candidatos = remember(grupo, resumo) { grupo.resultados.filter { (it.modulos.getOrNull(resumo.indice)?.quantidade ?: 0) > 0 }.ifEmpty { grupo.resultados } }
     var aberto by rememberSaveable(grupo.chave, resumo.indice, moduloInicial) { mutableStateOf(resumo.indice == moduloInicial || (resumo.quantidade ?: 0) > 0) }
@@ -296,6 +309,10 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
                         val m = r.modulos.getOrNull(resumo.indice) ?: ResultadoModulo()
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("${r.turma.nome.substringBefore('/')} · ${r.turma.disciplina}", style = MaterialTheme.typography.titleSmall)
+                            professores?.invoke(r)?.let { ps ->
+                                Text(if (ps.isEmpty()) "Professor não identificado" else "Professor: " + ps.joinToString(" / ") { if (SgeUi.privacidade) SgePrivacidade.iniciais(it) else it },
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             val rotuloConsulta = when {
                                 m.naoConfigurado -> "Não configurado"
                                 m.quantidade == null -> "Não verificado"

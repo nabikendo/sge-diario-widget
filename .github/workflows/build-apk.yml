@@ -70,7 +70,7 @@ jobs:
           gh release delete teste-frequencia-componentes --cleanup-tag --yes || true
           gh release create teste-frequencia-componentes SGE-Diario-teste-frequencia.apk --prerelease --target "$GITHUB_SHA" \
             --title "Teste: frequência entre componentes" \
-            --notes "APK de teste da coordenação: Frequência entre componentes (semana por padrão; mês e bimestre em Ajustes > Sincronização)."
+            --notes "APK de teste: frequência entre componentes, notas não lançadas, resumo de registros, situação dos conteúdos, meu horário, calendário da escola, transferidos fora da contagem, fila por faltantes, troca de perfil, periodicidade e professor em cada pendência."
 
       - name: Publicar teste do branch de diagnóstico
         if: github.ref == 'refs/heads/feat/diagnostico-lancamento'

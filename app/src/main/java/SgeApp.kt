@@ -154,7 +154,7 @@ fun AppDiario(
         }
     }
     val autorizado = !bloqueioCoord || coordDesbloqueada
-    val protegida = !autorizado && ((pagina == null && (aba == 1 || aba == 2 || (detalhe != null && fonteDetalhe == FontePainel.COORDENACAO))) || pagina in setOf("mapa", "lote", "organizacao", "backup", "semana", "frequencia"))
+    val protegida = !autorizado && ((pagina == null && (aba == 1 || aba == 2 || (detalhe != null && fonteDetalhe == FontePainel.COORDENACAO))) || pagina in setOf("mapa", "lote", "organizacao", "backup", "semana", "frequencia", "fila"))
     LaunchedEffect(pedidoHandoff) {
         val contexto = pedidoHandoff?.contexto ?: return@LaunchedEffect
         if (contexto.aba !in visiveis) return@LaunchedEffect
@@ -188,7 +188,7 @@ fun AppDiario(
     }
     val titulo = when {
         pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" -> "Lançamentos offline"; pagina == "lancamento" -> "Conteúdo com a Matriz"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
-        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
+        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "fila" -> "Fila por faltantes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
     }
     val cabecalhoNaTela = pagina == null && detalhe == null && aba != 2
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -305,7 +305,7 @@ fun AppDiario(
                                         aoCarregarTurmas, aoAtualizarDocentes, { aba = 2 }, { pagina = "ajuda" },
                                         selecionada = if (largo) rota.grupo?.chave else null,
                                         filtroAvancado = if (rota.aba == 1) filtroCoord else filtroPessoal, organizacao = recursos.organizacao,
-                                        aoFiltros = { filtrosAbertos = true }, aoMapa = { pagina = "mapa" }, aoLote = { pagina = "lote" }, aoSemana = { pagina = "semana" }, aoFrequencia = { pagina = "frequencia" },
+                                        aoFiltros = { filtrosAbertos = true }, aoMapa = { pagina = "mapa" }, aoLote = { pagina = "lote" }, aoSemana = { pagina = "semana" }, aoFrequencia = { pagina = "frequencia" }, aoFila = { pagina = "fila" }, aoHorario = { pagina = "horario" },
                                         filtrosSalvos = recursos.filtrosSalvos[fonte].orEmpty(),
                                         aoAplicarFiltro = { f -> if (rota.aba == 1) filtroCoord = f else filtroPessoal = f; recursos.aoFiltro(fonte, f) },
                                         aoSalvarFiltro = { recursos.aoSalvarFiltro(fonte, it) },
@@ -390,6 +390,8 @@ fun AppDiario(
                         "backup" -> TelaBackup(recursos.aoBackup, recursos.aoRestaurar, recursos.aoBackupNuvem, recursos.aoRestaurarNuvem)
                         "semana" -> TelaConferenciaSemanal(coord, conhecidas, docentes, semana, aoSemana)
                         "frequencia" -> TelaConsistenciaFrequencia(docentes)
+                        "fila" -> TelaFilaFaltantes(docentes)
+                        "horario" -> TelaMeuHorario()
                         "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear, docentes = docentes)
                         "rascunhos" -> TelaRascunhos({ pagina = null; detalhe = null; aba = 2 }, { abrirPagina("lancamento") })
                         "lancamento" -> TelaLancamentoMatriz { pagina = null; detalhe = null; aba = 2 }

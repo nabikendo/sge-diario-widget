@@ -91,6 +91,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             val turmas = withTimeout(90_000L) {
                 withContext(Dispatchers.IO) { client.turmas(SgeEscopo.incluidas(ctx)) }
             }
+            SgeComplementosStore.salvarHorario(ctx, client.quadroHorario)
             val todosIds = turmas.map { chaveVinculo(it.id, it.disciplina) }.toSet()
             // Continuar segue de onde parou; qualquer outra consulta recomeça do zero.
             SgePausaPessoal.definirEscopo(ctx, todosIds, bimestre)
@@ -290,6 +291,12 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             status(SgePainelStore.NOMES_MODULOS[indice])
             resultados.add(withContext(Dispatchers.IO) { etapa() })
         }
+        // Leituras complementares (resumo de registros, situação, notas, periodicidade, calendário). Falha aqui não derruba os módulos.
+        currentCoroutineContext().ensureActive()
+        status("Notas e resumo")
+        try {
+            SgeComplementosStore.salvar(ctx, listOf(withContext(Dispatchers.IO) { client.complementos(turma, resultados) }))
+        } catch (e: SessaoExpirada) { throw e } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         return resultados
     }
 

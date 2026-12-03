@@ -524,7 +524,13 @@ class MainActivity : FragmentActivity() {
     /** Tenta clicar em "Trocar/Alterar perfil" na página do SGE; se não achar, orienta o usuário. */
     private fun trocarPerfil() {
         if (!::web.isInitialized) return
-        web.evaluateJavascript("""(function(){var r=/(trocar|alterar|mudar).{0,12}perfil|perfil.{0,12}(trocar|alterar)/i;
+        // O SGE lista os perfis em a.alteraPerfil (data-caracteristicaid); o clique abre a confirmação do próprio SGE
+        // e chama /usuario/alterarperfillogado/{id}. Escolhe o perfil que não está ativo.
+        val alvo = if (SgeSessaoStore.perfil(this) == PerfilSge.COORDENACAO) "servidor" else "unidade"
+        web.evaluateJavascript("""(function(){var ps=Array.prototype.slice.call(document.querySelectorAll('a.alteraPerfil'));
+            for(var k=0;k<ps.length;k++){var tx=(ps[k].textContent||'').toLowerCase();if(tx.indexOf('$alvo')>=0){ps[k].click();return 'ok';}}
+            if(ps.length==1){ps[0].click();return 'ok';}
+            var r=/(trocar|alterar|mudar).{0,12}perfil|perfil.{0,12}(trocar|alterar)/i;
             var els=Array.prototype.slice.call(document.querySelectorAll('a,button,li,span'));
             for(var i=0;i<els.length;i++){var t=(els[i].textContent||'').replace(/\s+/g,' ').trim();if(t.length<60&&r.test(t)){els[i].click();return 'ok';}}
             return 'nao';})()""") { raw ->

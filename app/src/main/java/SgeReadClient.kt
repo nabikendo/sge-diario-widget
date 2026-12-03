@@ -114,6 +114,56 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         try { janelaDoFiltro(turmaId) } finally { bimestreFiltro = anterior }
     }.getOrNull()
 
+    private fun htmlDe(resposta: String) = runCatching { JSONObject(resposta) }.getOrNull()?.optString("html")?.takeIf { it.isNotBlank() } ?: resposta
+
+    /** Quadro de horário do professor lido na última chamada a [turmas]. */
+    var quadroHorario: List<AulaHorario> = emptyList()
+        private set
+    /** "turmaId/componente" -> tipo de planejamento -> periodicidade lida dos períodos do SGE. */
+    private val periodicidades = mutableMapOf<String, MutableMap<String, String>>()
+    private var periodicidadeLida: String? = null
+    private var letivosLidos = false
+    private var letivos: Set<LocalDate>? = null
+
+    /** Dias letivos do calendário da escola (não o "padrão"). Null se o SGE não devolver o calendário. */
+    fun diasLetivosEscola(): Set<LocalDate>? {
+        if (letivosLidos) return letivos
+        letivosLidos = true
+        letivos = try {
+            val pagina = Jsoup.parse(htmlDe(request("/calendarioescolar/calendarioescolar")))
+            SgeComplementos.calendarioDaEscola(pagina)?.let { id ->
+                val j = JSONObject(request("/CalendarioEscolar/GetCalculaMesCalendarioEscolar", mapOf("calendarioId" to id)))
+                SgeComplementos.diasLetivos(j.optString("html")).takeIf { it.isNotEmpty() }
+            }
+        } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+        return letivos
+    }
+
+    /** Número do bimestre em andamento (o último que já começou), pelas datas do SGE. */
+    fun numeroBimestreAtual(turmaId: String): Int? = try {
+        val hoje = LocalDate.now()
+        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
+        (1..4).filter { n ->
+            janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }?.let { !hoje.isBefore(it.first) } == true
+        }.maxOrNull()
+    } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+
+    /** Leituras complementares do componente. Reaproveita o Conteúdo Aplicado já lido; só a tela de Notas é nova. */
+    fun complementos(t: TurmaMonitorada, modulos: List<ResultadoModulo>): ComplementoTurma {
+        val html = conteudosHtml[t.id + "/" + t.disciplina]
+        val resumo = html?.let { runCatching { SgeComplementos.resumo(it) }.getOrNull() }
+        val situacao = html?.let { runCatching { SgeComplementos.situacao(it, t.disciplina) }.getOrNull() }
+        val notas = try {
+            SgeComplementos.notasSemLancamento(htmlDe(request("/notasfaltas/porgradeescolar",
+                mapOf("turmaId" to t.id, "gradeEscolarId" to grade(t), "disciplinaNome" to t.disciplina))))
+        } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+        val calendario = diasLetivosEscola()
+        val pendentes = modulos.take(2).flatMap { it.datas?.pendentes.orEmpty() }.distinct()
+        val fora = calendario?.let { l -> pendentes.filter { it !in l } }.orEmpty().sorted()
+        return ComplementoTurma(chaveVinculo(t.id, t.disciplina), t.id, t.nome, t.disciplina, resumo, situacao, notas,
+            numeroBimestreAtual(t.id), periodicidades[t.id + "/" + t.disciplina].orEmpty(), fora, calendario != null, System.currentTimeMillis())
+    }
+
     private fun horarioHtml(): String {
         val resposta = request("/horariodeauladoprofessor")
         val json = runCatching { JSONObject(resposta) }.getOrNull()
@@ -175,6 +225,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             "dataReferencia" to LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/uuuu")),
             "tipo" to tipo, "colaboradorId" to professor, "escolaId" to "", "turno" to "", "somenteConflitos" to "false")))
         val doc = Jsoup.parse(json.getString("html"))
+        quadroHorario = runCatching { SgeComplementos.quadroHorario(json.getString("html")) }.getOrDefault(emptyList())
         fun norm(x: String) = x.replace('\u00a0', ' ').trim().replace(Regex("\\s+"), " ").lowercase()
         data class Op(val valor: String, val desc: String, val escola: String, val tipo: String)
         val doHtml = home.select("#TurmaContextoId option").asSequence().filter { it.attr("value").isNotBlank() }.map {
@@ -291,9 +342,11 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         val html = response.getString("html")
         val existentes = SgeParsing.planos(html)
         try {
+            periodicidadeLida = null
             val (cobertura, semDatas) = ausentes(t, tipo, Jsoup.parse(html))
+            val periodicidade = periodicidadeLida?.also { periodicidades.getOrPut(t.id + "/" + t.disciplina) { mutableMapOf() }[tipoNome] = it }
             existentes.copy(quantidade = existentes.quantidade!! + cobertura,
-                detalhe = "$cobertura documentos ausentes; ${existentes.quantidade} não enviados/reprovados; " +
+                detalhe = (periodicidade?.let { "Periodicidade no SGE: $it. " } ?: "") + "$cobertura documentos ausentes; ${existentes.quantidade} não enviados/reprovados; " +
                     "${existentes.aguardando} aguardando avaliação; ${existentes.aprovados} aprovados. " +
                     (if (semDatas.isEmpty()) "Cobertura dos períodos iniciados, conforme configuração e elegibilidade do SGE."
                      else "Períodos sem datas identificadas e não contados: ${semDatas.take(4).joinToString(", ")}. Valor parcial."),
@@ -319,6 +372,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         val periodoJson = JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
             "GradeEscolarId" to gradeId, "Periodicidade" to "", "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo)))
         val periodos = periodoJson.getJSONArray("periodos")
+        periodicidadeLida = SgeComplementos.periodicidade((0 until periodos.length()).map { periodos.getJSONObject(it).optString("Descricao") })
         val calendario = Jsoup.parse(conteudosHtml[t.id + "/" + t.disciplina] ?: error("Calendário de aulas não verificado"))
         val mesesComAula = SgeParsing.mesesComAula(calendario)
         val limites = JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to t.id, "bimestre" to "", "mes" to "")))
@@ -531,11 +585,37 @@ object SgeParsing {
 
     fun frequencia(html: String, ate: LocalDate, desde: LocalDate? = null): ResultadoModulo {
         val table = Jsoup.parse(html).selectFirst("#gridFrequencia") ?: error("Grade de frequência ausente")
-        val dates = table.select("thead .cabecalhoMes").map { date(it.attr("title")) }
+        val todas = table.select("thead .cabecalhoMes").map { date(it.attr("title")) }
             .filter { !it.isAfter(ate) && (desde == null || !it.isBefore(desde)) }.distinct().sorted()
+        // Dia cuja única célula sem marcação é de estudante que não está "Cursando" (transferido, remanejado):
+        // não é pendência do professor. Sem as células com data-dia, mantém o cabeçalho como antes.
+        val soTransferidos = diasSoTransferidos(table, todas.toSet())
+        val dates = todas - soTransferidos
+        val nota = if (soTransferidos.isEmpty()) "" else " (${soTransferidos.size} dia(s) desconsiderado(s): só estudantes que não estão cursando sem marcação)"
         return ResultadoModulo(dates.size,
-            "Dias do filtro oficial Somente Frequência Não Concluída até ${ate.format(format)}" + listaDatas(dates), coberturaCompleta = true,
+            "Dias do filtro oficial Somente Frequência Não Concluída$nota até ${ate.format(format)}" + listaDatas(dates), coberturaCompleta = true,
             datas = DatasModulo(desde, ate, dates))
+    }
+
+    /** Datas em que as células vazias pertencem só a estudantes cuja situação não é "Cursando". */
+    fun diasSoTransferidos(table: org.jsoup.nodes.Element, datas: Set<LocalDate>): Set<LocalDate> {
+        val vazias = mutableMapOf<LocalDate, Pair<Int, Int>>() // data -> (cursando, outros)
+        var comDia = false
+        table.select("tbody tr").forEach { tr ->
+            val situacao = tr.selectFirst("td.statusaluno")?.text()?.trim().orEmpty()
+            val cursando = situacao.isBlank() || situacao.contains("cursando", true)
+            tr.select("td.cellFrequencia").forEach { c ->
+                val dia = dateRegex.find(c.attr("data-dia"))?.value ?: return@forEach
+                comDia = true
+                val marca = c.selectFirst("font")?.text()?.trim().orEmpty()
+                if (marca.isNotEmpty()) return@forEach
+                val d = LocalDate.parse(dia, format)
+                val (a, b) = vazias[d] ?: (0 to 0)
+                vazias[d] = if (cursando) (a + 1) to b else a to (b + 1)
+            }
+        }
+        if (!comDia) return emptySet()
+        return datas.filter { d -> vazias[d]?.let { it.first == 0 && it.second > 0 } == true }.toSet()
     }
     fun planos(html: String): ResultadoModulo {
         val table = Jsoup.parse(html).selectFirst("#tabela_planejamentos") ?: error("Grade de planos ausente")
