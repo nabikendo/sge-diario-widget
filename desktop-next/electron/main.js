@@ -380,7 +380,11 @@ app.on('before-quit', () => { saindo = true; }); // atualização e Sair precisa
 if (unico) app.whenReady().then(async () => {
   const config = configAtual = await armazenamento.lerConfig();
   app.setAppUserModelId('br.to.seduc.sgediariowidget.desktop');
-  Menu.setApplicationMenu(null); // sem a barra "File, Edit, View…" do Electron
+  // Windows e Linux: sem a barra "File, Edit, View…" do Electron. No Mac o menu é obrigatório
+  // (Cmd+C, Cmd+V, Cmd+Q e Cmd+, dependem dele), então usamos o padrão do sistema.
+  Menu.setApplicationMenu(process.platform === 'darwin'
+    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }])
+    : null);
   nativeTheme.themeSource = TEMAS[config.tema] ?? 'system';
   criarBandeja();
   criarVitrine(config);

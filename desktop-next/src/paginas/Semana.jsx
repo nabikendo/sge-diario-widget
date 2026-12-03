@@ -60,8 +60,8 @@ function Aula({ aula, dia, hoje, turma, aoAbrir }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">Turma {aula.turma} <span className="font-normal text-tinta-suave">· {aula.disciplina}</span></p>
         {!turma ? <p className="text-sm text-tinta-suave">Turma não lida na última sincronização.</p>
-          : turma.status === 'erro' ? <p className="text-sm text-alerta">Não foi possível ler esta turma.</p>
-          : falta.length === 0 ? <p className="flex items-center gap-1.5 text-sm text-emdia"><CheckCircle2 size={15} aria-hidden /> Nada pendente</p>
+          : turma.status === 'erro' ? <p className="text-sm text-alerta-texto">Não foi possível ler esta turma.</p>
+          : falta.length === 0 ? <p className="flex items-center gap-1.5 text-sm text-emdia-texto"><CheckCircle2 size={15} aria-hidden /> Nada pendente</p>
           : <div className="mt-1 flex flex-wrap gap-1.5">{falta.map((f) => <span key={f.texto} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${f.forte ? 'bg-pendente-forte text-[#fff]' : 'bg-rose-50 text-pendente-forte'}`}>{f.texto}</span>)}</div>}
       </div>
       {turma && (

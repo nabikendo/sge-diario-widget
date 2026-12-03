@@ -62,7 +62,7 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
           value={busca}
           onChange={(e) => aoBuscar(e.target.value)}
           placeholder={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'}
-          className="w-full bg-transparent text-[15px] text-tinta outline-none placeholder:text-tinta-suave/70"
+          className="w-full bg-transparent text-[15px] text-tinta outline-none placeholder:text-tinta-suave"
         />
         <kbd className="hidden rounded-md bg-tinta/5 px-1.5 py-0.5 text-xs xl:inline">/</kbd>
       </label>

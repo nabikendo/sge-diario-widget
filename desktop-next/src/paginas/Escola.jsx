@@ -111,7 +111,7 @@ function VisaoGeral({ e, aoIr }) {
           <h2 className="text-[15px] font-semibold">Desde a semana passada <span className="font-normal text-tinta-suave">· comparado com {new Date(semana.ref.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span></h2>
           <p className="mt-1 text-sm text-tinta-suave">Total de {semana.totalAntes} para <b className="text-tinta">{semana.totalAgora}</b> pendências.</p>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
-            <Variacao icone={TrendingDown} cor="text-emdia" titulo="Melhoraram" vazio="Ninguém reduziu as pendências." itens={semana.melhoraram} />
+            <Variacao icone={TrendingDown} cor="text-emdia-texto" titulo="Melhoraram" vazio="Ninguém reduziu as pendências." itens={semana.melhoraram} />
             <Variacao icone={TrendingUp} cor="text-pendente" titulo="Pioraram" vazio="Ninguém piorou." itens={semana.pioraram} />
           </div>
         </section>
@@ -121,7 +121,7 @@ function VisaoGeral({ e, aoIr }) {
         <Ranking titulo="Professores com mais pendências" itens={prof.filter((p) => p.id).slice(0, 6)} aoAbrir={(g) => aoIr('professor', g.chave)} detalhe={(g) => plural(g.turmas.length, 'turma', 'turmas')} />
         <Ranking titulo="Turmas com mais pendências" itens={turmas.slice(0, 6)} aoAbrir={(g) => aoIr('turma', g.chave)} detalhe={(g) => plural(g.componentes.length, 'componente', 'componentes')} />
       </div>
-      {visao.semPendencia?.length > 0 && <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia">Em dia:</b> {visao.semPendencia.join(', ')}.</p>}
+      {visao.semPendencia?.length > 0 && <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia-texto">Em dia:</b> {visao.semPendencia.join(', ')}.</p>}
     </>
   );
 }
@@ -210,7 +210,7 @@ function Grade({ children, vazio }) {
 }
 
 function EmDia({ nomes, rotulo }) {
-  return <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia">{rotulo}:</b> {nomes.join(', ')}.</p>;
+  return <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia-texto">{rotulo}:</b> {nomes.join(', ')}.</p>;
 }
 
 /** Cartão no mesmo estilo dos cartões de turma do professor. */
@@ -298,7 +298,7 @@ function LinhaItem({ item, rotulo }) {
         <div className="mt-2 flex flex-wrap gap-1">
           {item.datas.map((d) => <Etiqueta key={`c${d}`}>Conteúdo {brData(d)}</Etiqueta>)}
           {item.chamada?.map((d) => <Etiqueta key={`f${d}`}>Chamada {brData(d)}</Etiqueta>)}
-          {item.erroChamada && <span className="text-xs text-alerta" title={item.erroChamada}>Chamada não lida</span>}
+          {item.erroChamada && <span className="text-xs text-alerta-texto" title={item.erroChamada}>Chamada não lida</span>}
         </div>
       )}
     </div>
@@ -392,7 +392,7 @@ function Direcao({ e }) {
         <Indicador valor={`${turmas.length}/${visao.turmas.length}`} rotulo="turmas com pendência" />
         <Indicador valor={comps.length} rotulo="componentes com pendência" />
       </div>
-      {antes != null && <p className="mt-4 text-sm">Desde {new Date(ref.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: de <b>{antes}</b> para <b className={total <= antes ? 'text-emdia' : 'text-pendente-forte'}>{total}</b> pendências ({total <= antes ? 'queda' : 'alta'} de {Math.abs(total - antes)}).</p>}
+      {antes != null && <p className="mt-4 text-sm">Desde {new Date(ref.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: de <b>{antes}</b> para <b className={total <= antes ? 'text-emdia-texto' : 'text-pendente-forte'}>{total}</b> pendências ({total <= antes ? 'queda' : 'alta'} de {Math.abs(total - antes)}).</p>}
       <div className="mt-5 grid grid-cols-2 gap-4">
         <Lista titulo="Professores com mais pendências" itens={prof} detalhe={(g) => plural(g.turmas.length, 'turma', 'turmas')} />
         <Lista titulo="Turmas com mais pendências" itens={turmas} detalhe={(g) => plural(g.componentes.length, 'componente', 'componentes')} />
