@@ -61,3 +61,15 @@ test('frequência ignora dia em que só transferido está sem marcação', () =>
     <tr><td class="statusaluno">Transferido De Turma</td>${c('23/11/2026', '')}${c('24/11/2026', '')}</tr></tbody></table>`;
   assert.deepEqual(P.frequencia(html, '2026-11-30'), ['2026-11-24']);
 });
+
+test('pendências do calendário são conciliadas com o faltantes do Resumo', () => {
+  const dias = (disc, ...ds) => ds.map((data) => ({ data, disciplina: disc, hora: '1ª' }));
+  const pend = [...dias('MATEMÁTICA', '2026-02-03', '2026-10-01', '2026-11-30', '2026-12-01', '2026-12-02'), ...dias('QUÍMICA', '2026-12-01'), ...dias('ARTES', '2026-11-01', '2026-11-02')];
+  const resumo = { faltantesPorComponente: { 'Matemática': 3, 'QUÍMICA': 0, 'LÍNGUA INGLESA': 5 } };
+  const r = C.conciliarComResumo(pend, resumo);
+  assert.deepEqual(r.filter((p) => p.disciplina === 'MATEMÁTICA').map((p) => p.data), ['2026-11-30', '2026-12-01', '2026-12-02']);
+  assert.equal(r.some((p) => p.disciplina === 'QUÍMICA'), false);
+  assert.equal(r.filter((p) => p.disciplina === 'ARTES').length, 2); // fora do Resumo: mantém
+  assert.equal(C.conciliarComResumo(pend, null), pend);
+  assert.equal(C.conciliarComResumo(pend, { faltantesPorComponente: {} }), pend);
+});

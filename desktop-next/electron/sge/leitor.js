@@ -279,7 +279,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       TurmaId: turmaId, TipoDeTurma: tipo || '0', GradeEscolarId: '', StatusConteudoAplicado: '', DataInicio: '', DataFinal: '',
     });
     let resumo = null; try { resumo = C.resumoRegistros(j.html); } catch { /* sem resumo */ }
-    return { pendencias: P.pendenciasCoordenacao(j.html, P.hojeIso()), resumo };
+    return { pendencias: C.conciliarComResumo(P.pendenciasCoordenacao(j.html, P.hojeIso()), resumo), resumo };
   }
 
   /* ---------- Leituras complementares ---------- */

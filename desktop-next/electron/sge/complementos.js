@@ -17,6 +17,29 @@ function numeroBimestreTexto(texto = '') {
 }
 const inteiro = (t) => { const m = /\d+/.exec(String(t ?? '').replace(/\./g, '')); return m ? Number(m[0]) : null; };
 
+/**
+ * Concilia as pendências lidas do calendário (dias vermelhos sem lápis) com o "faltantes" por componente do Resumo de Registros,
+ * que é a contagem oficial do SGE. Se o calendário lista mais dias que o Resumo, o excedente é descartado, mantendo os dias mais
+ * recentes (o atraso real costuma ser o mais novo). Componente ausente do Resumo fica como está.
+ */
+function conciliarComResumo(pendencias, resumo) {
+  const oficial = resumo?.faltantesPorComponente;
+  if (!oficial || !Object.keys(oficial).length) return pendencias;
+  const limite = new Map(Object.entries(oficial).map(([nome, n]) => [normalizarSge(nome), n]));
+  const diasPor = new Map();
+  for (const p of pendencias) {
+    const k = normalizarSge(p.disciplina);
+    if (!diasPor.has(k)) diasPor.set(k, new Set());
+    diasPor.get(k).add(p.data);
+  }
+  const manter = new Map();
+  for (const [k, dias] of diasPor) {
+    const n = limite.get(k);
+    manter.set(k, n === undefined || dias.size <= n ? null : new Set([...dias].sort().slice(dias.size - n)));
+  }
+  return pendencias.filter((p) => { const m = manter.get(normalizarSge(p.disciplina)); return !m || m.has(p.data); });
+}
+
 /** Aba "Resumo de Registros" do Conteúdo Aplicado. */
 function resumoRegistros(html) {
   const $ = cheerio.load(html);
@@ -183,6 +206,7 @@ function janelaConsistencia(periodo, hoje, bimestre) {
 }
 
 module.exports = {
+  conciliarComResumo,
   resumoRegistros, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
   periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
 };
