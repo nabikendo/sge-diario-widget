@@ -89,6 +89,31 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         return (0 until a.length()).map { a.getJSONObject(it).optString("Descricao").trim() }.filter { it.isNotEmpty() }.distinct().sorted()
     }
 
+    /** Componentes do Diário de Classe da turma (id da grade escolar e nome). No perfil Unidade escolar vêm todos. */
+    fun componentesDoDiario(turmaId: String): List<Pair<String, String>> {
+        val resposta = request("/notasfaltas/frequencia/$turmaId")
+        val html = runCatching { JSONObject(resposta) }.getOrNull()?.optString("html")?.takeIf { it.isNotBlank() } ?: resposta
+        return Jsoup.parse(html).select("#DisciplinaId option").mapNotNull { o ->
+            o.attr("value").trim().takeIf { it.isNotEmpty() }?.let { it to o.text().trim() }
+        }.distinctBy { it.first }
+    }
+
+    /** Diário de Classe completo (todas as marcações) de um componente no intervalo. Consulta de leitura (POST de busca). */
+    fun diarioDoPeriodo(turmaId: String, gradeEscolarId: String, inicio: LocalDate, fim: LocalDate): String {
+        val f = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        val r = JSONObject(request("/NotasFaltas/ListarFrequencia", mapOf(
+            "turmaId" to turmaId, "gradeEscolarId" to gradeEscolarId, "bimestre" to "", "mes" to "",
+            "dataInicial" to inicio.format(f), "dataFinal" to fim.format(f), "frequenciaNaoConcluida" to "false"), true))
+        return r.optString("html")
+    }
+
+    /** Datas do bimestre que contém [hoje], lidas do SGE para a turma. */
+    fun bimestreAtual(turmaId: String): Pair<LocalDate, LocalDate>? = runCatching {
+        val anterior = bimestreFiltro
+        bimestreFiltro = 0
+        try { janelaDoFiltro(turmaId) } finally { bimestreFiltro = anterior }
+    }.getOrNull()
+
     private fun horarioHtml(): String {
         val resposta = request("/horariodeauladoprofessor")
         val json = runCatching { JSONObject(resposta) }.getOrNull()

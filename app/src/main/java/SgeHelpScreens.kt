@@ -377,6 +377,21 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         }
                     }
                 }
+                GrupoAjustes("Frequência entre componentes") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        var periodoConsistencia by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.PeriodoConsistencia.ler(ctxUi)) }
+                        Text("Coordenação: período comparado ao procurar presença numa aula e falta em outra no mesmo dia. Semana é o padrão; mês e bimestre demoram mais.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            br.to.seduc.sgediariowidget.data.PeriodoConsistencia.entries.forEach { p ->
+                                FilterChip(selected = periodoConsistencia == p, onClick = {
+                                    periodoConsistencia = p
+                                    br.to.seduc.sgediariowidget.data.PeriodoConsistencia.salvar(ctxUi, p)
+                                }, label = { Text("${p.titulo} · ${p.resumo}") })
+                            }
+                        }
+                    }
+                }
             }
 
             CategoriaAjustes.DIARIO -> {
