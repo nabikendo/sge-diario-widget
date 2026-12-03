@@ -25,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap
 /*
  * Lançamento de Conteúdo Aplicado a partir da Matriz de Recomposição (SEDUC-TO 2026).
  * O rascunho fica no aparelho; na sincronização o app preenche a janela do SGE via JavaScript
- * (assets/sge_automacao.js) e NUNCA toca em Salvar — o professor confere e salva.
+ * (assets/sge_automacao.js). Só toca em Salvar quando o professor pede "Enviar ao SGE" e confirma;
+ * sem isso, preenche e o professor confere e salva.
  * Persistência segue o padrão do app: SharedPreferences + org.json.
  */
 
@@ -154,7 +155,7 @@ object SgeMatriz {
 
 // ───────────────────────── Armazenamento local ─────────────────────────
 
-private const val PREFS = "sge_lancamento_matriz"
+internal const val PREFS = "sge_lancamento_matriz"
 
 object SgeLancamentosStore {
     private const val CHAVE = "lancamentos_v1"
@@ -314,13 +315,17 @@ class SgeInjetor(private val web: WebView, ctx: Context) {
     }
 
     suspend fun preencherConteudo(payload: JSONObject) =
-        chamar(payload.getString("requestId"), "preencherConteudo($payload)")
+        chamar(payload.getString("requestId"), "preencherConteudo($payload)", 90_000)
 
-    suspend fun marcarFaltas(horarioId: String, dataIso: String?, alunoIds: List<String>): ResultadoSge {
-        val id = novoId("faltas")
-        val p = JSONObject().put("requestId", id).put("horarioId", horarioId)
-            .put("dataIso", dataIso ?: JSONObject.NULL).put("alunoIds", JSONArray(alunoIds))
-        return chamar(id, "marcarFaltas($p)")
+    /** Abre a Frequência Diária da turma na data, marca as faltas e (se pedido) salva. */
+    suspend fun lancarFrequencia(payload: JSONObject) =
+        chamar(payload.getString("requestId"), "lancarFrequencia($payload)", 90_000)
+
+    /** Lê a lista de alunos da turma (Frequência Diária) na data indicada. Só leitura. */
+    suspend fun listarAlunos(turmaId: String, dataIso: String): ResultadoSge {
+        val id = novoId("alunos")
+        val p = JSONObject().put("requestId", id).put("turmaId", turmaId).put("dataIso", dataIso)
+        return chamar(id, "listarAlunos($p)", 90_000)
     }
 
     suspend fun exportarOpcoes(): ResultadoSge { val id = novoId("opcoes"); return chamar(id, "exportarOpcoes(${JSONObject.quote(id)})") }
@@ -348,11 +353,12 @@ class SgeInjetor(private val web: WebView, ctx: Context) {
 // ───────────────────────── Sincronização ─────────────────────────
 
 object SgeLancamentoSync {
-    const val CAMPO_OBJETO_1 = "ItemDoAgrupador_2516"
-    const val CAMPO_OBJETO_2 = "ItemDoAgrupador_2525"
+    /** Chaves das opções capturadas (os ids ItemDoAgrupador_* mudam por série; o script acha os campos pelo rótulo). */
+    const val CAMPO_OBJETOS = "objetos"
+    const val CAMPO_HABILIDADES = "habilidades"
     private const val PREFIXO = "conteudo-"
 
-    fun payload(ctx: Context, l: LancamentoMatriz): JSONObject {
+    fun payload(ctx: Context, l: LancamentoMatriz, salvar: Boolean = false): JSONObject {
         val hab = SgeMatriz.porId(ctx, l.habilidadeId)
         fun item(campo: String, texto: String?): Any = texto?.takeIf { it.isNotBlank() }?.let {
             JSONObject().put("texto", it)
@@ -364,17 +370,22 @@ object SgeLancamentoSync {
             .put("gradeEscolarId", l.gradeEscolarId)
             .put("componente", l.componente.rotulo)
             .put("dataIso", l.dataIso)
+            .put("habilidadeCodigo", hab?.codigo ?: JSONObject.NULL)
             .put("habilidadeTexto", hab?.textoSge ?: JSONObject.NULL)
-            .put("objetoUm", item(CAMPO_OBJETO_1, l.objetoUm))
-            .put("objetoDois", item(CAMPO_OBJETO_2, l.objetoDois))
+            .put("objetoUm", item(CAMPO_OBJETOS, l.objetoUm))
+            .put("objetoDois", item(CAMPO_OBJETOS, l.objetoDois))
+            .put("navegar", true)
+            .put("salvar", salvar)
             .put("outros", l.outros ?: JSONObject.NULL)
             .put("atividadesObs", l.atividadesObs)
     }
 
-    /** Preenche UM lançamento na janela do SGE. Não salva. */
-    suspend fun preencher(ctx: Context, inj: SgeInjetor, l: LancamentoMatriz): ResultadoSge {
-        val r = inj.preencherConteudo(payload(ctx, l))
+    /** Preenche UM lançamento na janela do SGE. Com [salvar], também salva (só depois da confirmação do professor). */
+    suspend fun preencher(ctx: Context, inj: SgeInjetor, l: LancamentoMatriz, salvar: Boolean = false): ResultadoSge {
+        val r = inj.preencherConteudo(payload(ctx, l, salvar))
         when (r.status) {
+            "salvo" -> SgeLancamentosStore.atualizarStatus(ctx, l.id, StatusLancamento.ENVIADO, null)
+            "nao_salvo" -> SgeLancamentosStore.atualizarStatus(ctx, l.id, StatusLancamento.ERRO, r.mensagem ?: "O SGE não aceitou o conteúdo.")
             "ok" -> SgeLancamentosStore.atualizarStatus(ctx, l.id, StatusLancamento.PREENCHIDO, null)
             "parcial" -> SgeLancamentosStore.atualizarStatus(ctx, l.id, StatusLancamento.PREENCHIDO,
                 "Escolha no SGE: " + r.naoEncontrados.joinToString())
@@ -423,12 +434,12 @@ object SgeLancamentoSync {
         val grade = d.optString("gradeEscolarId").takeIf { it.isNotBlank() }
             ?: return "Escolha o componente na janela antes de capturar."
         val campos = d.optJSONObject("campos") ?: JSONObject()
-        val mapa = listOf(CAMPO_OBJETO_1, CAMPO_OBJETO_2).associateWith { c ->
+        val mapa = listOf(CAMPO_OBJETOS, CAMPO_HABILIDADES).associateWith { c ->
             val arr = campos.optJSONArray(c) ?: JSONArray()
             (0 until arr.length()).map { arr.getJSONObject(it) }.map { it.optString("value") to it.optString("texto") }
         }
         SgeOpcoesStore.salvar(ctx, grade, mapa)
-        return "Opções capturadas: ${mapa[CAMPO_OBJETO_1]?.size ?: 0} + ${mapa[CAMPO_OBJETO_2]?.size ?: 0} (componente $grade)."
+        return "Opções capturadas: ${mapa[CAMPO_OBJETOS]?.size ?: 0} objetos e ${mapa[CAMPO_HABILIDADES]?.size ?: 0} habilidades (componente $grade)."
     }
 }
 
