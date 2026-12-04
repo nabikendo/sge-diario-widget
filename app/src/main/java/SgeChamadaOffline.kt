@@ -1,5 +1,7 @@
 package br.to.seduc.sgediariowidget
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -199,7 +201,7 @@ fun TelaChamadaOffline(aoAbrirSge: () -> Unit) {
             items(alunos, key = { "a" + it.id }) { a ->
                 val falta = a.id in faltas
                 Surface(shape = MaterialTheme.shapes.medium, color = if (falta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { faltas = if (falta) faltas - a.id else faltas + a.id }) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = falta, role = Role.Checkbox, onValueChange = { faltas = if (falta) faltas - a.id else faltas + a.id })) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(a.numero, Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall)
                         Text(nome(a.nome), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

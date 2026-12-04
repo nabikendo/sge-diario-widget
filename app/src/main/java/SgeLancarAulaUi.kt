@@ -1,5 +1,7 @@
 package br.to.seduc.sgediariowidget
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -167,7 +169,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                 Surface(shape = FormaAula,
                                     color = if (falta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .clickable { faltas = if (falta) faltas - a.id else faltas + a.id }) {
+                                        .toggleable(value = falta, role = Role.Checkbox, onValueChange = { faltas = if (falta) faltas - a.id else faltas + a.id })) {
                                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(a.numero, Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -224,9 +226,9 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                     val marcado = o in objetos
                                     Surface(shape = FormaAula,
                                         color = if (marcado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.fillMaxWidth().clickable {
+                                        modifier = Modifier.fillMaxWidth().toggleable(value = marcado, role = Role.Checkbox, onValueChange = {
                                             objetos = when { marcado -> objetos - o; objetos.size < 2 -> objetos + o; else -> listOf(objetos.last(), o) }
-                                        }) {
+                                        })) {
                                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(if (marcado) "✓" else "○", Modifier.width(22.dp),
                                                 color = if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)

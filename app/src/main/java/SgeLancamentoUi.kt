@@ -1,5 +1,6 @@
 package br.to.seduc.sgediariowidget
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,7 +140,7 @@ fun CampoData(rotulo: String, data: LocalDate?, modifier: Modifier = Modifier, o
     Box(modifier.fillMaxWidth()) {
         OutlinedTextField(value = data?.format(formato).orEmpty(), onValueChange = {}, readOnly = true,
             label = { Text(rotulo) }, shape = FormaCampo, modifier = Modifier.fillMaxWidth())
-        Box(Modifier.matchParentSize().clickable { aberto = true })
+        Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Escolher $rotulo") { aberto = true })
     }
     if (aberto) {
         val estado = rememberDatePickerState(
