@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { RefreshCw, Copy, Check } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { RefreshCw, Copy, Check, ChevronDown } from 'lucide-react';
+import { agruparConsistencia } from '../lib/consistencia.mjs';
 import { sge, tempoRelativo } from '../lib/sge';
 
 const brData = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
@@ -9,7 +10,10 @@ const TIPOS = {
   PRESENCA_ISOLADA: { titulo: 'Presença isolada', explicacao: 'Com falta nas outras aulas do dia e presença em uma só.' },
   MISTO: { titulo: 'Presença e falta no mesmo dia', explicacao: 'Pode ser atraso ou saída antecipada.' },
 };
-const PERIODOS = { semana: 'Semana (últimos 7 dias)', mes: 'Mês atual', bimestre: 'Bimestre atual' };
+const PERIODOS = { semana: 'Semana', mes: 'Mês', bimestre: 'Bimestre' };
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeMes = (ym) => { const n = MESES[Number(ym.slice(5, 7)) - 1] ?? ym; return n[0].toUpperCase() + n.slice(1); };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const rotuloAula = (a) => (a.aula > 0 ? `${a.componente} (${a.aula}ª aula)` : a.componente);
 
 function Pilula({ ativo, onClick, children }) {
@@ -76,95 +80,112 @@ export function MeuHorario({ painel }) {
   );
 }
 
-/** Coordenação: turmas ordenadas pelos conteúdos faltantes da turma inteira, todos os componentes (Resumo de Registros do SGE). */
-export function FilaFaltantes({ e }) {
-  const [so, setSo] = useState(true);
-  const fila = e.painel?.fila ?? [];
-  const n = (t) => t.faltantesBimestre ?? t.faltantes;
-  const lista = so ? fila.filter((t) => n(t) > 0) : fila;
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-tinta-suave">Usa o Resumo de Registros do próprio SGE. O número da turma é do bimestre em andamento; o de cada componente, do ano. Atualiza a cada sincronização da Coordenação.</p>
-      <div className="flex gap-2"><Pilula ativo={so} onClick={() => setSo(true)}>Com faltantes</Pilula><Pilula ativo={!so} onClick={() => setSo(false)}>Todas</Pilula></div>
-      {!fila.length && <p className="vidro rounded-3xl p-6 text-tinta-suave">Sincronize a Coordenação para montar a fila.</p>}
-      {lista.map((t) => (
-        <section key={t.id} className="surgir vidro rounded-3xl p-5">
-          <h2 className="text-lg font-semibold">{t.nome.split('/')[0]} · {n(t)} faltando{t.faltantesBimestre != null ? ` no ${t.bimestre}º bimestre` : ''}</h2>
-          <ul className="mt-2 space-y-1 text-sm">
-            {t.componentes.filter((c) => !so || c.faltantes > 0).map((c) => (
-              <li key={c.componente} className={c.faltantes > 0 ? 'text-alerta-texto' : 'text-tinta-suave'}>
-                {c.componente}: {c.faltantes} · {c.professor ?? 'professor não identificado'}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/** Coordenação: estudantes com presença numa aula e falta em outra no mesmo dia. */
+/** Coordenação: estudantes com presença numa aula e falta em outra no mesmo dia, por bimestre > mês > turma. */
 export function FrequenciaEntreComponentes({ sincronizando }) {
   const [dados, setDados] = useState(null);
   const [config, setConfig] = useState(null);
   const [tipo, setTipo] = useState(null);
-  const [turma, setTurma] = useState(null);
+  const [abertos, setAbertos] = useState(() => new Set());
   const [lendo, setLendo] = useState(false);
   const [copiado, setCopiado] = useState(false);
   useEffect(() => { sge.obterFrequencia().then(setDados); sge.obterConfig().then(setConfig); }, []);
   const verificar = async () => { setLendo(true); const r = await sge.verificarFrequencia(); if (r) setDados(r); setLendo(false); };
   const mudarPeriodo = async (p) => setConfig(await sge.salvarConfig({ periodoConsistencia: p }));
   const itens = (dados?.turmas ?? []).flatMap((t) => t.itens);
-  const visiveis = itens.filter((i) => (!tipo || i.tipo === tipo) && (!turma || i.turmaId === turma));
+  const visiveis = itens.filter((i) => !tipo || i.tipo === tipo);
+  const grupos = useMemo(() => agruparConsistencia(visiveis, dados?.bimestres ?? []), [visiveis, dados?.bimestres]);
   const incompletas = (dados?.turmas ?? []).filter((t) => t.erro || t.falhas?.length);
+  const alternar = (k) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const texto = () => [
     `Frequência entre componentes · ${brData(dados.inicio)} a ${brData(dados.fim)}`,
-    ...visiveis.map((i) => `• ${i.turma.split('/')[0]} · ${brData(i.data)} · ${i.aluno} · ${TIPOS[i.tipo].titulo}: ${i.destoantes.map((a) => rotuloAula(a) + (a.professor ? ` – ${a.professor}` : '')).join(', ')}`),
+    ...grupos.flatMap((b) => [``, b.numero ? `${b.numero}º bimestre` : 'Fora dos bimestres', ...b.meses.flatMap((m) => [
+      `  ${nomeMes(m.mes)}`, ...m.turmas.flatMap((t) => [`    ${t.nome.split('/')[0]}`, ...t.alunos.map((a) => `      • ${a.aluno}: ${a.dias.map((i) => `${brData(i.data)} ${i.tipo === 'PRESENCA_ISOLADA' ? 'presença só em' : 'falta em'} ${i.destoantes.map(rotuloAula).join(', ')}`).join('; ')}`)])])]),
     '', 'Itens a conferir, não erros confirmados. Justificadas e abonos não entram na comparação.',
   ].join('\n');
   const copiar = async () => { try { await navigator.clipboard.writeText(texto()); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sem área de transferência */ } };
   const ocupado = lendo || sincronizando;
+  const nAlunos = new Set(visiveis.map((i) => `${i.turmaId}|${i.alunoId}`)).size;
+  const nTurmas = new Set(visiveis.map((i) => i.turmaId)).size;
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <section className="vidro rounded-3xl p-5">
-        <p className="text-sm text-tinta-suave">Compara as marcações de todas as aulas da turma no mesmo dia. São itens a conferir: atraso, saída antecipada e atividade externa explicam parte deles. Só lê o Diário de Classe.</p>
+        <p className="text-sm text-tinta-suave">Estudante com presença numa aula e falta em outra no mesmo dia. São itens a conferir: atraso, saída antecipada e atividade externa explicam parte deles.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {Object.entries(PERIODOS).map(([id, rotulo]) => <Pilula key={id} ativo={(config?.periodoConsistencia ?? 'semana') === id} onClick={() => !ocupado && mudarPeriodo(id)}>{rotulo}</Pilula>)}
+          <div role="radiogroup" aria-label="Período" className="flex rounded-full bg-white/60 p-1 ring-1 ring-white">
+            {Object.entries(PERIODOS).map(([id, rotulo]) => {
+              const ativo = (config?.periodoConsistencia ?? 'semana') === id;
+              return <button key={id} type="button" role="radio" aria-checked={ativo} disabled={ocupado} onClick={() => mudarPeriodo(id)}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${ativo ? 'bg-tinta text-white' : 'text-tinta-suave hover:text-tinta'}`}>{rotulo}</button>;
+            })}
+          </div>
           <div className="flex-1" />
+          <button type="button" onClick={copiar} disabled={!visiveis.length} className="flex items-center gap-2 rounded-full bg-white/70 px-4 py-2 text-sm font-semibold ring-1 ring-white disabled:opacity-40">
+            {copiado ? <Check size={16} /> : <Copy size={16} />} {copiado ? 'Copiado' : 'Copiar'}
+          </button>
           <button type="button" onClick={verificar} disabled={ocupado} className="flex items-center gap-2 rounded-full bg-tinta px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
             <RefreshCw size={16} className={ocupado ? 'animate-spin' : ''} /> {ocupado ? 'Verificando…' : 'Verificar'}
           </button>
-          <button type="button" onClick={copiar} disabled={!visiveis.length} className="flex items-center gap-2 rounded-full bg-white/70 px-5 py-2 text-sm font-semibold ring-1 ring-white disabled:opacity-40">
-            {copiado ? <Check size={16} /> : <Copy size={16} />} {copiado ? 'Copiado' : 'Copiar lista'}
-          </button>
         </div>
-        {dados && <p className="mt-3 text-xs text-tinta-suave">Consultado {tempoRelativo(dados.geradoEm)}: {brData(dados.inicio)} a {brData(dados.fim)} · {PERIODOS[dados.periodo]}. Mês e bimestre demoram mais.</p>}
+        {dados && <p className="mt-3 text-xs text-tinta-suave">Consultado {tempoRelativo(dados.geradoEm)}: {brData(dados.inicio)} a {brData(dados.fim)}. Mês e bimestre demoram mais.</p>}
       </section>
 
       {itens.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <Pilula ativo={!tipo} onClick={() => setTipo(null)}>Todos ({itens.length})</Pilula>
-          {Object.entries(TIPOS).map(([id, t]) => <Pilula key={id} ativo={tipo === id} onClick={() => setTipo(id)}>{t.titulo} ({itens.filter((i) => i.tipo === id).length})</Pilula>)}
-          <select aria-label="Turma" value={turma ?? ''} onChange={(ev) => setTurma(ev.target.value || null)} className="rounded-full bg-white/70 px-4 py-2 text-sm ring-1 ring-white">
-            <option value="">Todas as turmas</option>
-            {(dados?.turmas ?? []).filter((t) => t.itens.length).map((t) => <option key={t.id} value={t.id}>{t.nome.split('/')[0]} ({t.itens.length})</option>)}
-          </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-2 text-base font-semibold">{plural(visiveis.length, 'dia a conferir', 'dias a conferir')} · {plural(nAlunos, 'estudante', 'estudantes')} · {plural(nTurmas, 'turma', 'turmas')}</p>
+          <Pilula ativo={!tipo} onClick={() => setTipo(null)}>Todos</Pilula>
+          {Object.entries(TIPOS).map(([id, t]) => { const n = itens.filter((i) => i.tipo === id).length; return n ? <Pilula key={id} ativo={tipo === id} onClick={() => setTipo(tipo === id ? null : id)}>{t.titulo} ({n})</Pilula> : null; })}
         </div>
       )}
 
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
-        {visiveis.map((i) => (
-          <section key={`${i.turmaId}|${i.alunoId}|${i.data}`} className="surgir vidro rounded-3xl p-5">
-            <p className="text-sm text-tinta-suave">{i.turma.split('/')[0]} · {brData(i.data)}</p>
-            <h3 className="font-semibold">{i.aluno}</h3>
-            <p className="mt-1 text-sm">{TIPOS[i.tipo].titulo}: {TIPOS[i.tipo].explicacao}</p>
-            <p className="mt-2 text-sm font-medium">{i.tipo === 'PRESENCA_ISOLADA' ? 'Presença em' : 'Falta em'}:</p>
-            <ul className="text-sm">{i.destoantes.map((a) => <li key={`${a.componente}|${a.aula}`}>• {rotuloAula(a)}{a.professor ? ` – ${a.professor}` : ''}</li>)}</ul>
-            <p className="mt-2 text-xs text-tinta-suave">Presenças: {i.presencas.map(rotuloAula).join(', ')}</p>
-            <p className="text-xs text-tinta-suave">Faltas: {i.faltas.map(rotuloAula).join(', ')}</p>
-          </section>
-        ))}
-      </div>
+      {grupos.map((b) => (
+        <section key={b.numero ?? 'fora'} className="space-y-3">
+          <header className="flex items-baseline justify-between border-b border-tinta/10 pb-1">
+            <h2 className="text-xl font-semibold">{b.numero ? `${b.numero}º bimestre` : 'Fora do calendário de bimestres'}</h2>
+            {b.inicio && <span className="text-xs text-tinta-suave">{brData(b.inicio)} a {brData(b.fim)}</span>}
+          </header>
+          {b.meses.map((m) => (
+            <div key={m.mes} className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-tinta-suave">{nomeMes(m.mes)} · {plural(m.ocorrencias, 'dia', 'dias')}</h3>
+              <div className="grid items-start gap-2 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+                {m.turmas.map((t) => {
+                  const k = `${m.mes}|${t.id}`; const aberto = abertos.has(k);
+                  return (
+                    <article key={k} className="vidro overflow-hidden rounded-2xl">
+                      <button type="button" aria-expanded={aberto} onClick={() => alternar(k)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-white/40">
+                        <span className="flex-1"><span className="block font-semibold">{t.nome.split('/')[0]}</span>
+                          <span className="text-xs text-tinta-suave">{plural(t.alunos.length, 'estudante', 'estudantes')} · {plural(t.ocorrencias, 'dia', 'dias')}</span></span>
+                        <ChevronDown size={18} className={`text-tinta-suave transition ${aberto ? 'rotate-180' : ''}`} aria-hidden />
+                      </button>
+                      {aberto && (
+                        <ul className="divide-y divide-tinta/5 border-t border-tinta/10">
+                          {t.alunos.map((a) => {
+                            const ka = `${k}|${a.alunoId}`; const det = abertos.has(ka);
+                            return (
+                              <li key={a.alunoId}>
+                                <button type="button" aria-expanded={det} onClick={() => alternar(ka)} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-white/40">
+                                  <span className="min-w-0 flex-1 truncate">{a.aluno}</span>
+                                  <span className="rounded-full bg-tinta/5 px-2 py-0.5 text-xs font-semibold tabular-nums">{a.dias.length}</span>
+                                </button>
+                                {det && (
+                                  <ul className="space-y-1 px-4 pb-3 text-xs text-tinta-suave">
+                                    {a.dias.map((i) => (
+                                      <li key={i.data}><b className="text-tinta">{brData(i.data)}</b> · {i.tipo === 'PRESENCA_ISOLADA' ? 'Presença só em' : 'Falta em'} {i.destoantes.map((x) => rotuloAula(x) + (x.professor ? ` (${x.professor})` : '')).join(', ')}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
       {dados && !itens.length && !ocupado && <p className="vidro rounded-3xl p-6 text-tinta-suave">Nenhuma diferença encontrada no período.</p>}
       {incompletas.length > 0 && (
         <section className="vidro rounded-3xl p-5 text-sm">
@@ -172,6 +193,7 @@ export function FrequenciaEntreComponentes({ sincronizando }) {
           <ul className="mt-1">{incompletas.map((t) => <li key={t.id}>• {t.nome.split('/')[0]}: {t.erro ?? `componentes não lidos: ${t.falhas.join(', ')}`}</li>)}</ul>
         </section>
       )}
+      <p className="text-xs text-tinta-suave">Justificadas (J) e abonos (A) não entram na comparação. O app só lê o Diário de Classe; correções são feitas pelo professor no SGE.</p>
     </div>
   );
 }

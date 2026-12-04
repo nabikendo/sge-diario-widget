@@ -140,6 +140,14 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         return letivos
     }
 
+    /** Datas dos quatro bimestres da turma, lidas do SGE (os que ele não informar ficam de fora). */
+    fun bimestres(turmaId: String): List<Triple<Int, LocalDate, LocalDate>> = try {
+        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
+        (1..4).mapNotNull { n ->
+            janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }?.let { Triple(n, it.first, it.second) }
+        }
+    } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { emptyList() }
+
     /** Número do bimestre em andamento (o último que já começou), pelas datas do SGE. */
     fun numeroBimestreAtual(turmaId: String): Int? = try {
         val hoje = LocalDate.now()

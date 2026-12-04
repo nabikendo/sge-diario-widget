@@ -71,50 +71,6 @@ private fun rotuloTipo(t: String) = when {
     else -> "plano de aula"
 }
 
-/** Coordenação: turmas ordenadas pelos conteúdos faltantes no ano letivo até hoje (Resumo de Registros do SGE, por componente). */
-@Composable
-fun TelaFilaFaltantes(docentes: PainelDocentes) {
-    val ctx = LocalContext.current
-    val todos = remember { SgeComplementosStore.todos(ctx).values.toList() }
-    val coord = remember { SgeCoordStore.ler(ctx) }
-    val chavesCoord = remember(coord) { coord.turmas.flatMap { t -> t.disciplinas.map(::chaveResultado) }.toSet() }
-    val itens = remember(todos, chavesCoord) { todos.filter { it.chave in chavesCoord && it.resumo?.vazio == false } }
-    // Só a seção "Por componente" do Resumo vale para um componente; o total é da turma inteira.
-    fun faltantes(c: ComplementoTurma) = c.resumo?.doComponente(c.componente)?.third ?: 0
-    val porTurma = remember(itens) {
-        itens.groupBy { it.turmaId }.map { (_, cs) -> cs.first().turma to cs.sortedByDescending(::faltantes) }
-            .sortedByDescending { (_, cs) -> cs.sumOf(::faltantes) }
-    }
-    var soComFaltas by remember { mutableStateOf(true) }
-    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Fila por conteúdos faltantes", style = MaterialTheme.typography.headlineSmall)
-                Text("Usa o Resumo de Registros do próprio SGE (aba do Conteúdo Aplicado), por componente, no ano letivo até hoje (o SGE não separa o bimestre por componente). Atualiza a cada verificação das turmas.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = soComFaltas, onClick = { soComFaltas = true }, label = { Text("Com faltantes") })
-                    FilterChip(selected = !soComFaltas, onClick = { soComFaltas = false }, label = { Text("Todos") })
-                }
-                if (porTurma.isEmpty()) Text("Verifique as turmas na Coordenação para montar a fila.", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        items(porTurma.filter { (_, cs) -> !soComFaltas || cs.any { faltantes(it) > 0 } }, key = { it.second.first().turmaId }) { (turma, cs) ->
-            Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${turma.substringBefore('/')} · ${cs.sumOf(::faltantes)} faltando", style = MaterialTheme.typography.titleMedium)
-                    cs.filter { !soComFaltas || faltantes(it) > 0 }.forEach { c ->
-                        val profs = SgeComplementos.professores(c.turmaId, c.componente, docentes)
-                            .map { if (SgeUi.privacidade) SgePrivacidade.iniciais(it) else it }
-                        Text("• ${c.componente}: ${faltantes(c)}" + if (profs.isEmpty()) " · professor não identificado" else " · " + profs.joinToString(" / "),
-                            style = MaterialTheme.typography.bodyMedium, color = if (faltantes(c) > 0) corAlerta() else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** Professor: quadro de horário completo lido do SGE na última sincronização. */
 @Composable
 fun TelaMeuHorario() {

@@ -290,20 +290,6 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const painel = {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos) },
       turmas: turmas.map((t) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
-      // Fila por conteúdos faltantes (Resumo de Registros do SGE), com o professor de cada componente.
-      fila: turmas.filter((t) => t.resumo).map((t) => {
-        // Sem o Projeto Integrador, o total da turma é a soma dos componentes que ficam (o SGE não separa o bimestre por componente).
-        const ocultos = Object.keys(t.resumo.faltantesPorComponente ?? {}).some((c) => !permitido(c));
-        const visiveis = Object.entries(t.resumo.faltantesPorComponente ?? {}).filter(([c]) => permitido(c));
-        return ({
-        id: t.id, nome: t.nome,
-        bimestre: bimestre?.numero ?? null,
-        faltantesBimestre: bimestre && !ocultos ? t.resumo.faltantesPorBimestre?.[bimestre.numero] ?? null : null,
-        faltantes: ocultos ? visiveis.reduce((s, [, n]) => s + n, 0) : t.resumo.faltantes ?? 0,
-        componentes: visiveis.map(([componente, n]) => ({
-          componente, faltantes: n, professor: vinculos.get(P.chaveVinculo(t.id, componente))?.professor?.nome ?? null,
-        })).sort((a, b) => b.faltantes - a.faltantes || a.componente.localeCompare(b.componente)),
-      }); }).sort((a, b) => (b.faltantesBimestre ?? b.faltantes) - (a.faltantesBimestre ?? a.faltantes) || a.nome.localeCompare(b.nome)),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),
     };
@@ -327,8 +313,10 @@ function verificarFrequencia(aoProgresso = () => {}) {
     if (!turmasEscola.length) throw new Error('Ainda não conheço as turmas da escola. Sincronize a Coordenação primeiro.');
     const periodo = ['semana', 'mes', 'bimestre'].includes(config.periodoConsistencia) ? config.periodoConsistencia : 'semana';
     const hoje = P.hojeIso();
-    let bimestre = null;
-    if (periodo === 'bimestre') { try { bimestre = (await leitor.bimestres(turmasEscola[0].v)).find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null; } catch (e) { if (e instanceof SessaoExpirada) throw e; } }
+    // Datas dos bimestres: servem para o recorte "bimestre" e para a tela agrupar por bimestre e mês.
+    let bimestres = [];
+    try { bimestres = (await leitor.bimestres(turmasEscola[0].v)).map(({ numero, inicio, fim }) => ({ numero, inicio, fim })); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
+    const bimestre = periodo === 'bimestre' ? bimestres.find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null : null;
     const janela = C.janelaConsistencia(periodo, hoje, bimestre);
     // Professor de cada (turma, componente), do último painel da coordenação.
     const coord = await armazenamento.lerCoordenacao();
@@ -354,7 +342,7 @@ function verificarFrequencia(aoProgresso = () => {}) {
       aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas: ++feitas, total });
       return r;
     });
-    const resultado = { geradoEm: new Date().toISOString(), periodo, inicio: janela.inicio, fim: janela.fim, turmas };
+    const resultado = { geradoEm: new Date().toISOString(), periodo, inicio: janela.inicio, fim: janela.fim, bimestres, turmas };
     await armazenamento.gravarConsistencia(resultado);
     return resultado;
   });

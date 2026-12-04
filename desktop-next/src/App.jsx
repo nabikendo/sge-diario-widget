@@ -18,7 +18,6 @@ const SUBTITULOS = {
   turmas: 'Todas as suas turmas e componentes',
   horario: 'Seu quadro de horário no SGE',
   lancar: 'Conteúdo e chamada feitos aqui, enviados ao SGE quando você pedir',
-  fila: 'Turmas com mais conteúdos faltando primeiro',
   frequencia: 'Presença numa aula e falta em outra no mesmo dia',
   visao: 'Pendências da escola, só consulta',
   direcao: 'Uma página com os indicadores, para imprimir',

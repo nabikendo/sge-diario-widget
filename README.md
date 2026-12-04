@@ -34,7 +34,7 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 **Professor (perfil Servidor)**
 - Pendências por turma: conteúdos, chamada, plano de aula, plano de curso e PEI.
 - Notas não lançadas, com destaque para bimestre já encerrado.
-- Resumo do próprio SGE: conteúdos previstos, registrados e faltando no bimestre.
+- Resumo do próprio SGE: conteúdos previstos, registrados e faltando do seu componente.
 - Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
 - Seu quadro de horário da semana.
 - **Lançar aula**, mesmo sem internet: marque as faltas (a lista de estudantes fica no aparelho sozinha) e registre o conteúdo com a Matriz de Recomposição 2026 (todas as áreas, Fundamental e Médio). Depois, **Enviar ao SGE** lança tudo de uma vez.
@@ -42,11 +42,16 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 
 **Coordenação (perfil Unidade escolar), só consulta**
 - Pendências da escola por turma, componente ou professor, com o nome do professor em cada item.
-- Fila de turmas pelos conteúdos faltantes.
-- Frequência entre componentes: estudante com presença numa aula e falta em outra no mesmo dia. Por padrão compara a semana; mês e bimestre ficam nas configurações.
+- Frequência entre componentes: estudante com presença numa aula e falta em outra no mesmo dia, organizada por bimestre, mês e turma. Por padrão compara a semana; mês e bimestre ficam nas configurações.
 - Conferência semanal e relatórios em texto ou PDF.
 
-Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE.
+Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE. O Projeto Integrador fica fora da contagem; ative nas configurações para verificá-lo.
+
+## Próximas ideias
+
+- **Habilidades do plano de aula x conteúdos:** conferir se a habilidade registrada no conteúdo é a mesma do plano de aula do período.
+- **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
+- **Campo de atividades/descrição:** apontar conteúdos lançados com o campo de atividade ou descrição vazio.
 
 ## Como ler os números
 

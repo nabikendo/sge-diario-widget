@@ -60,12 +60,42 @@ data class PainelConsistencia(
     val inicio: LocalDate? = null, val fim: LocalDate? = null,
     val turmas: List<ConsistenciaTurma> = emptyList(),
     val sincronizando: Boolean = false, val inicioMs: Long = 0L, val total: Int = 0,
-    val mensagem: String = "Toque em Verificar para comparar a frequência entre os componentes de cada turma."
+    val mensagem: String = "Toque em Verificar para comparar a frequência entre os componentes de cada turma.",
+    val bimestres: List<JanelaBimestre> = emptyList()
 ) {
     val itens: List<Inconsistencia> get() = turmas.flatMap { it.itens }
 }
 
+data class JanelaBimestre(val numero: Int, val inicio: LocalDate, val fim: LocalDate)
+
+/** Organização da tela: bimestre > mês > turma > estudante (cada estudante com os dias a conferir). */
+data class GrupoAluno(val alunoId: String, val aluno: String, val dias: List<Inconsistencia>)
+data class GrupoTurma(val id: String, val nome: String, val alunos: List<GrupoAluno>) {
+    val ocorrencias get() = alunos.sumOf { it.dias.size }
+}
+data class GrupoMes(val mes: java.time.YearMonth, val turmas: List<GrupoTurma>) {
+    val ocorrencias get() = turmas.sumOf { it.ocorrencias }
+}
+/** [numero] null = dia fora das datas de bimestre informadas pelo SGE. */
+data class GrupoBimestre(val numero: Int?, val inicio: LocalDate?, val fim: LocalDate?, val meses: List<GrupoMes>) {
+    val ocorrencias get() = meses.sumOf { it.ocorrencias }
+}
+
 object SgeConsistencia {
+    /** Mais recente primeiro; turmas pelo nome; estudantes com mais dias primeiro. */
+    fun agrupar(itens: List<Inconsistencia>, bimestres: List<JanelaBimestre>): List<GrupoBimestre> =
+        itens.groupBy { i -> bimestres.firstOrNull { !i.data.isBefore(it.inicio) && !i.data.isAfter(it.fim) } }
+            .map { (b, doBim) ->
+                GrupoBimestre(b?.numero, b?.inicio, b?.fim, doBim.groupBy { java.time.YearMonth.from(it.data) }.toSortedMap(compareByDescending { it })
+                    .map { (mes, doMes) ->
+                        GrupoMes(mes, doMes.groupBy { it.turmaId }.map { (id, daTurma) ->
+                            GrupoTurma(id, daTurma.first().turma, daTurma.groupBy { it.alunoId }.map { (aid, dias) ->
+                                GrupoAluno(aid, dias.first().aluno, dias.sortedBy { it.data })
+                            }.sortedWith(compareByDescending<GrupoAluno> { it.dias.size }.thenBy { normalizarSge(it.aluno) }))
+                        }.sortedBy { normalizarSge(it.nome) })
+                    })
+            }.sortedWith(compareByDescending<GrupoBimestre> { it.numero ?: 0 })
+
     private val formato = DateTimeFormatter.ofPattern("dd/MM/uuuu")
     private val dataRegex = Regex("\\d{2}/\\d{2}/\\d{4}")
 
@@ -140,6 +170,7 @@ object SgeConsistenciaStore {
     fun salvar(ctx: Context, p: PainelConsistencia) {
         val j = JSONObject().put("periodo", p.periodo.name).put("inicio", p.inicio?.toString()).put("fim", p.fim?.toString())
             .put("sinc", p.sincronizando).put("inicioMs", p.inicioMs).put("total", p.total).put("msg", p.mensagem)
+            .put("bims", JSONArray().also { a -> p.bimestres.forEach { b -> a.put(JSONObject().put("n", b.numero).put("i", b.inicio.toString()).put("f", b.fim.toString())) } })
             .put("turmas", JSONArray().also { a -> p.turmas.forEach { t ->
                 a.put(JSONObject().put("id", t.id).put("nome", t.nome).put("comp", t.componentes).put("erro", t.erro ?: JSONObject.NULL)
                     .put("ms", t.atualizadoMs).put("falhas", JSONArray(t.falhas))
@@ -170,7 +201,9 @@ object SgeConsistenciaStore {
                 }, o.optInt("comp"), o.optJSONArray("falhas")?.let { f -> (0 until f.length()).map { f.getString(it) } }.orEmpty(),
                     if (o.isNull("erro")) null else o.getString("erro"), o.optLong("ms"))
             },
-            j.optBoolean("sinc"), j.optLong("inicioMs"), j.optInt("total"), j.optString("msg"))
+            j.optBoolean("sinc"), j.optLong("inicioMs"), j.optInt("total"), j.optString("msg"),
+            j.optJSONArray("bims")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { b ->
+                JanelaBimestre(b.getInt("n"), LocalDate.parse(b.getString("i")), LocalDate.parse(b.getString("f"))) } } }.orEmpty())
         if (p.sincronizando && System.currentTimeMillis() - p.inicioMs > 40 * 60 * 1000L)
             p.copy(sincronizando = false, mensagem = "A verificação foi interrompida. Toque em Verificar novamente.") else p
     }.getOrElse { PainelConsistencia() }

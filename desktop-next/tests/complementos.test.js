@@ -75,3 +75,18 @@ test('resumo de um componente usa só a seção Por componente', () => {
   assert.deepEqual(C.resumoDoComponente(r, 'Matemática'), { previstos: 159, registrados: 150, faltantes: 3 });
   assert.equal(C.resumoDoComponente(r, 'QUÍMICA'), null);
 });
+
+test('frequência entre componentes: bimestre > mês > turma > estudante', async () => {
+  const { agruparConsistencia } = await import('../src/lib/consistencia.mjs');
+  const it = (turmaId, turma, alunoId, aluno, data) => ({ turmaId, turma, alunoId, aluno, data, tipo: 'FALTA_ISOLADA', destoantes: [], faltas: [], presencas: [] });
+  const g = agruparConsistencia([
+    it('2', '23.01/EM', 'a', 'Aluno A', '2026-11-05'), it('2', '23.01/EM', 'a', 'Aluno A', '2026-11-12'),
+    it('1', '13.01/EM', 'b', 'Aluno B', '2026-11-06'), it('1', '13.01/EM', 'c', 'Aluno C', '2026-10-20'),
+    it('1', '13.01/EM', 'd', 'Aluno D', '2026-09-01'),
+  ], [{ numero: 3, inicio: '2026-08-03', fim: '2026-10-08' }, { numero: 4, inicio: '2026-10-19', fim: '2026-12-18' }]);
+  assert.deepEqual(g.map((b) => b.numero), [4, 3]);
+  assert.deepEqual(g[0].meses.map((m) => m.mes), ['2026-11', '2026-10']);
+  assert.deepEqual(g[0].meses[0].turmas.map((t) => t.nome), ['13.01/EM', '23.01/EM']);
+  assert.equal(g[0].meses[0].turmas[1].alunos[0].dias.length, 2);
+  assert.equal(g[0].ocorrencias, 4);
+});
