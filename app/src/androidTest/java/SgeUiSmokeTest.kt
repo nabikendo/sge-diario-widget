@@ -396,7 +396,7 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Lançar aula").assertIsDisplayed()
         compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
         compose.onNodeWithText("Faltou").assertIsDisplayed()
-        compose.onNodeWithText("1 presentes · 1 faltas").assertIsDisplayed()
+        compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
         foto("lancar-aula")
     }
 }
