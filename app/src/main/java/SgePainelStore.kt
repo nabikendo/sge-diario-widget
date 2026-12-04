@@ -68,7 +68,8 @@ object SgePainelStore {
             ?: return@runCatching PainelSge()
         val j = JSONObject(raw)
         val a = j.getJSONArray("turmas")
-        val carregado = PainelSge((0 until a.length()).map { ResultadoTurma.ler(a.getJSONObject(it)) },
+        val carregado = PainelSge((0 until a.length()).map { ResultadoTurma.ler(a.getJSONObject(it)) }
+                .filter { SgeEscopo.componentePermitido(context, it.turma.disciplina) },
             j.optString("mensagem"), j.optBoolean("sincronizando"), j.optBoolean("sessaoAtiva"),
             j.optLong("inicioConsulta"), j.optJSONArray("mudancas")?.let { SgeComparacao.ler(it) }.orEmpty())
         val expirou = carregado.sincronizando && (carregado.inicioConsulta <= 0L ||

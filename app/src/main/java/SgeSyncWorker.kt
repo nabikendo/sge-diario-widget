@@ -92,7 +92,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             }
             val turmas = withTimeout(90_000L) {
                 withContext(Dispatchers.IO) { client.turmas(SgeEscopo.incluidas(ctx)) }
-            }
+            }.filter { SgeEscopo.componentePermitido(ctx, it.disciplina) }
             SgeComplementosStore.salvarHorario(ctx, client.quadroHorario)
             val todosIds = turmas.map { chaveVinculo(it.id, it.disciplina) }.toSet()
             // Continuar segue de onde parou; qualquer outra consulta recomeça do zero.
@@ -242,6 +242,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             JSONArray(s).let { a -> (0 until a.length()).map { normalizarSge(a.getString(it)) }.toSet() }
         }
         val todas = withTimeout(60_000L) { withContext(Dispatchers.IO) { client.disciplinasDaTurma(alvo) } }
+            .filter { SgeEscopo.componentePermitido(ctx, it) }
         val nomes = if (escolhidos == null) todas else todas.filter { normalizarSge(it) in escolhidos }
         val mantidas = if (escolhidos == null) emptyList() else anterior.disciplinas.filter { normalizarSge(it.turma.disciplina) !in escolhidos }
         if (nomes.isEmpty()) {
@@ -351,7 +352,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         val conhecidas = antigo.turmas.map { it.turma }.filter { chaveVinculo(it.id, it.disciplina) in alvos || it.id in alvos }
         val turmas = conhecidas.ifEmpty {
             withTimeout(90_000L) { withContext(Dispatchers.IO) { client.turmas(SgeEscopo.incluidas(ctx)) } }
-                .filter { chaveVinculo(it.id, it.disciplina) in alvos || it.id in alvos }
+                .filter { (chaveVinculo(it.id, it.disciplina) in alvos || it.id in alvos) && SgeEscopo.componentePermitido(ctx, it.disciplina) }
         }
         if (turmas.isEmpty()) {
             mostrar(antigo.copy(sincronizando = false, inicioConsulta = 0L, mensagem = "Essa turma não está no seu horário atual."))

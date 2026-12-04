@@ -58,6 +58,13 @@ async function prepararSessao(aoProgresso) {
   return { leitor, config, inicial };
 }
 
+/**
+ * Projeto Integrador fica oculto por padrão: na maioria das turmas ninguém lança chamada nem conteúdo nele,
+ * e ele inflava as pendências de quem aparece vinculado. Liga em Configurações.
+ */
+const ehProjetoIntegrador = (componente) => P.normalizarSge(componente || '').startsWith('projeto integrador');
+const componentePermitido = (config) => (componente) => Boolean(config.incluirProjetoIntegrador) || !ehProjetoIntegrador(componente);
+
 // Duas chamadas do mesmo tipo viram uma só; tipos diferentes esperam a vez (a janela oculta é uma só).
 const emAndamento = new Map();
 let fila = Promise.resolve();
@@ -80,7 +87,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
     if ((await leitor.perfil()) === 'escola') throw new PerfilEscola();
 
     aoProgresso({ etapa: 'Lendo suas turmas', feitas: 0, total: null });
-    const { turmas } = await leitor.turmas(inicial.opcoesTurma);
+    const turmas = (await leitor.turmas(inicial.opcoesTurma)).turmas.filter((t) => componentePermitido(config)(t.disciplina));
     if (!turmas.length) throw new Error('Nenhuma turma sua foi encontrada no horário do SGE. Confira se o perfil ativo é Servidor (professor).');
     const atual = await leitor.bimestreAtual(turmas[0].id);
     // Outro bimestre (1º a 4º): leitura só de consulta; não substitui o painel salvo, o histórico nem os avisos.
@@ -190,13 +197,14 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const passo = (etapa) => aoProgresso({ etapa, feitas: ++feitas, total });
 
     const vinculos = new Map();
+    const permitido = componentePermitido(config);
     const diagnosticos = [];
     const comHorario = new Set(); // quem tem aulas no horário de hoje; o SGE também lista professores que já saíram da escola
     await emParalelo(professores, 2, async (p) => {
       try {
         const r = await leitor.vinculosDocente(p, turmasEscola);
         if (r.vinculos.length || r.diagnosticos.length) comHorario.add(p.id);
-        r.vinculos.forEach((v) => vinculos.set(P.chaveVinculo(v.turmaId, v.componente), v));
+        r.vinculos.filter((v) => permitido(v.componente)).forEach((v) => vinculos.set(P.chaveVinculo(v.turmaId, v.componente), v));
         diagnosticos.push(...r.diagnosticos);
       } catch (e) { if (e instanceof SessaoExpirada) throw e; comHorario.add(p.id); diagnosticos.push({ professor: p.nome, tipo: 'erro', erro: e.message }); }
       passo('Lendo o horário de cada professor');
@@ -204,7 +212,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
 
     const turmas = await emParalelo(turmasEscola, 2, async (t) => {
       let item;
-      try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias, resumo: c.resumo }; }
+      try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), resumo: c.resumo }; }
       catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], erro: e.message }; }
       passo('Lendo o Conteúdo Aplicado das turmas');
       return item;
@@ -283,15 +291,19 @@ function sincronizarEscola(aoProgresso = () => {}) {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos) },
       turmas: turmas.map((t) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
       // Fila por conteúdos faltantes (Resumo de Registros do SGE), com o professor de cada componente.
-      fila: turmas.filter((t) => t.resumo).map((t) => ({
+      fila: turmas.filter((t) => t.resumo).map((t) => {
+        // Sem o Projeto Integrador, o total da turma é a soma dos componentes que ficam (o SGE não separa o bimestre por componente).
+        const ocultos = Object.keys(t.resumo.faltantesPorComponente ?? {}).some((c) => !permitido(c));
+        const visiveis = Object.entries(t.resumo.faltantesPorComponente ?? {}).filter(([c]) => permitido(c));
+        return ({
         id: t.id, nome: t.nome,
         bimestre: bimestre?.numero ?? null,
-        faltantesBimestre: bimestre ? t.resumo.faltantesPorBimestre?.[bimestre.numero] ?? null : null,
-        faltantes: t.resumo.faltantes ?? 0,
-        componentes: Object.entries(t.resumo.faltantesPorComponente ?? {}).map(([componente, n]) => ({
+        faltantesBimestre: bimestre && !ocultos ? t.resumo.faltantesPorBimestre?.[bimestre.numero] ?? null : null,
+        faltantes: ocultos ? visiveis.reduce((s, [, n]) => s + n, 0) : t.resumo.faltantes ?? 0,
+        componentes: visiveis.map(([componente, n]) => ({
           componente, faltantes: n, professor: vinculos.get(P.chaveVinculo(t.id, componente))?.professor?.nome ?? null,
         })).sort((a, b) => b.faltantes - a.faltantes || a.componente.localeCompare(b.componente)),
-      })).sort((a, b) => (b.faltantesBimestre ?? b.faltantes) - (a.faltantesBimestre ?? a.faltantes) || a.nome.localeCompare(b.nome)),
+      }); }).sort((a, b) => (b.faltantesBimestre ?? b.faltantes) - (a.faltantesBimestre ?? a.faltantes) || a.nome.localeCompare(b.nome)),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),
     };
