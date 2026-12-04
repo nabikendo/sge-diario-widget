@@ -365,4 +365,38 @@ class SgeUiSmokeTest {
         } finally { prefs.edit().clear().commit() }
     }
 
+
+    @Test fun frequenciaEntreComponentesAgrupaPorBimestreMesETurma() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        fun it(tid: String, t: String, aid: String, a: String, d: String, tipo: TipoInconsistencia = TipoInconsistencia.FALTA_ISOLADA) =
+            Inconsistencia(tid, t, aid, a, LocalDate.parse(d), tipo, listOf(AulaMarcada("QUÍMICA", 2)), listOf(AulaMarcada("FÍSICA", 1), AulaMarcada("BIOLOGIA", 3)))
+        val itens13 = listOf(it("t1", "13.01/EM", "a1", "Aluno A", "2026-11-05"), it("t1", "13.01/EM", "a1", "Aluno A", "2026-11-12"),
+            it("t1", "13.01/EM", "a2", "Aluno B", "2026-10-21", TipoInconsistencia.MISTO))
+        val itens23 = listOf(it("t2", "23.01/EM", "a3", "Aluno C", "2026-11-06"))
+        SgeConsistenciaStore.salvar(ctx, PainelConsistencia(PeriodoConsistencia.BIMESTRE, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 3),
+            listOf(ConsistenciaTurma("t1", "13.01/EM", itens13, 8), ConsistenciaTurma("t2", "23.01/EM", itens23, 8)), mensagem = "Duas turmas verificadas. Dados ilustrativos.",
+            bimestres = listOf(JanelaBimestre(4, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 18)))))
+        content { TelaConsistenciaFrequencia(PainelDocentes()) }
+        compose.onNodeWithText("4º bimestre").assertIsDisplayed()
+        compose.onNodeWithText("Novembro", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Outubro", substring = true).assertExists()
+        compose.onNodeWithText("Aluno A").assertDoesNotExist()
+        foto("frequencia-componentes-fechada")
+        compose.onAllNodesWithText("13.01")[0].performClick()
+        compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
+        compose.onNodeWithText("05/11", substring = true).assertIsDisplayed()
+        foto("frequencia-componentes-aberta")
+    }
+
+    @Test fun lancarAulaMostraListaGuardadaEMarcaFalta() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        SgePainelStore.salvar(ctx, PainelSge(listOf(resultado("13.01", "QUÍMICA", 2))))
+        SgeChamadasStore.salvarAlunos(ctx, "13.01", listOf(AlunoChamada("901", "1", "Aluno A"), AlunoChamada("902", "2", "Aluno B")))
+        content { TelaLancarAula {} }
+        compose.onNodeWithText("Lançar aula").assertIsDisplayed()
+        compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Faltou").assertIsDisplayed()
+        compose.onNodeWithText("1 presentes · 1 faltas").assertIsDisplayed()
+        foto("lancar-aula")
+    }
 }
