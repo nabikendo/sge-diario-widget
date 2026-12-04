@@ -26,12 +26,9 @@ export function MaisDoSge({ c }) {
   if (!c) return null;
   const linhas = [];
   const bim = c.bimestre;
-  const r = c.resumo;
-  if (r && (r.previstos != null || r.registrados != null)) {
-    linhas.push(bim && r.previstosPorBimestre?.[bim] != null
-      ? { t: `Resumo do SGE (${bim}º bimestre): ${r.registradosPorBimestre?.[bim] ?? 0} de ${r.previstosPorBimestre[bim]} conteúdos registrados, ${r.faltantesPorBimestre?.[bim] ?? 0} faltando.` }
-      : { t: `Resumo do SGE: ${r.registrados ?? 0} de ${r.previstos ?? 0} conteúdos registrados, ${r.faltantes ?? 0} faltando.` });
-  }
+  // Totais e bimestres do Resumo são da turma inteira; só "Por componente" vale para este componente.
+  const r = c.resumoComponente;
+  if (r) linhas.push({ t: `Resumo do SGE (ano letivo, até hoje): ${r.registrados ?? 0} de ${r.previstos ?? 0} conteúdos registrados, ${r.faltantes ?? 0} faltando.` });
   const s = c.situacao;
   if (s && s.naoEnviados + s.aguardando + s.aprovados + s.reprovados > 0) {
     const partes = [s.naoEnviados && `${s.naoEnviados} não enviado(s)`, s.reprovados && `${s.reprovados} reprovado(s)`, s.aguardando && `${s.aguardando} aguardando avaliação`, `${s.aprovados} aprovado(s)`].filter(Boolean);
@@ -79,7 +76,7 @@ export function MeuHorario({ painel }) {
   );
 }
 
-/** Coordenação: turmas ordenadas pelos conteúdos faltantes (Resumo de Registros do SGE). */
+/** Coordenação: turmas ordenadas pelos conteúdos faltantes da turma inteira, todos os componentes (Resumo de Registros do SGE). */
 export function FilaFaltantes({ e }) {
   const [so, setSo] = useState(true);
   const fila = e.painel?.fila ?? [];
