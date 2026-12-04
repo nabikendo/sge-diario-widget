@@ -103,11 +103,42 @@ function turmasDoQuadro(quadroHtml, opcoes, incluir = new Set()) {
  * Porta direta de `SgeParsing.conteudos`.
  * @returns {{quantidade:number, pendentes:string[], registradas:string[], ate:string}}
  */
+/** Linha do mapa com o botão "Adicionar" do SGE: aula sem conteúdo registrado. */
+const semConteudo = ($, tr) => $(tr).find('i.fa-plus-circle, i.fa-plus, [onclick*="AdicionarViaMapa"], button[title="Adicionar"]').length > 0;
+/** Linha do mapa de aula com conteúdo (botão Visualizar/Editar, mesmo sem permissão de editar). */
+const comConteudo = ($, tr) => !semConteudo($, tr)
+  && $(tr).find('i.fa-edit, i.fa-eye, i.fa-search, [onclick*="carregarPaginaEditarConteudo"], [onclick*="Visualizar"]').length > 0;
+
+/** Aba "Listagem de Registros": quantos conteúdos registrados por "AAAA-MM-DD|componente normalizado". */
+function registrosPorDia($) {
+  const r = new Map();
+  $('table tbody tr').each((_, tr) => {
+    if (!$(tr).find('b.td-situacao').length) return;
+    const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec($(tr).find('td').first().text());
+    const c = /componente curricular:\s*(.+?)\s*(objeto|unidade|habilidade|situacao|$)/.exec(normalizarSge($(tr).text()));
+    if (!m || !c) return;
+    const k = `${m[3]}-${m[2]}-${m[1]}|${c[1].trim()}`;
+    r.set(k, (r.get(k) ?? 0) + 1);
+  });
+  return r;
+}
+
+/**
+ * Aula pendente? 1) botão Adicionar (+) = sim; 2) botão Visualizar/Editar = não; 3) linha sem botão (o login não pode
+ * lançar nem editar): a i-ésima aula do componente no dia está pendente se a Listagem tem menos de i+1 registros dele.
+ */
+function pendente(p$, tr, i, data, disciplina, regs) {
+  if (semConteudo(p$, tr)) return true;
+  if (comConteudo(p$, tr)) return false;
+  return (regs.get(`${data}|${normalizarSge(disciplina)}`) ?? 0) <= i;
+}
+
 function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
   const ate = janela && janela.fim < hoje ? janela.fim : hoje;
   const desde = janela?.inicio ?? '0000-01-01';
   const $ = cheerio.load(html);
   if (!$('.calendario .semana').length) throw new Error('Calendário ausente');
+  const regs = registrosPorDia($);
   const mesmaDisciplina = (linha$, linha) => linha$(linha).find('td').first().text().trim().toLowerCase() === disciplina.toLowerCase();
   const tituloDia = (el) => $(el).attr('data-original-title') || $(el).attr('title') || '';
 
@@ -118,7 +149,9 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
     if (!popup('tr td:first-child').length) throw new Error('Componente ausente no detalhe');
     const linhas = popup('tr').toArray().filter((tr) => mesmaDisciplina(popup, tr));
     if (d > ate || d < desde || !linhas.length) return;
-    if (linhas.some((tr) => !popup(tr).find('i.fa-edit').length)) pendentes.add(d);
+    // Só o botão "Adicionar" (+) do SGE marca aula sem conteúdo (antes: qualquer linha sem o ícone de editar,
+    // o que contava como pendente a aula já registrada quando o login só pode visualizar).
+    if (linhas.some((tr, i) => pendente(popup, tr, i, d, disciplina, regs))) pendentes.add(d);
   });
 
   const registradas = new Set();
@@ -126,7 +159,7 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
     let d; try { d = dataIso(tituloDia(dia)); } catch { return; }
     if (d < desde || d > ate) return;
     const popup = cheerio.load($(dia).attr('data-content') || '');
-    if (popup('tr').toArray().some((tr) => mesmaDisciplina(popup, tr) && popup(tr).find('i.fa-edit').length)) registradas.add(d);
+    if (popup('tr').toArray().some((tr) => mesmaDisciplina(popup, tr) && comConteudo(popup, tr))) registradas.add(d);
   });
 
   return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate };
@@ -282,21 +315,25 @@ function janelaOuNull(descricao, codigo, ano) {
 
 /**
  * Coordenação: dias vermelhos, em todos os componentes da turma. No perfil Unidade escolar o detalhe do dia lista cada aula
- * com um lápis (fa-edit) quando há conteúdo registrado; a linha sem lápis é a pendência (confirmado no SGE real).
+ * com um lápis (fa-edit) quando há conteúdo registrado e um + (Adicionar) quando falta; só o + é pendência.
  */
 function pendenciasCoordenacao(html, hoje = hojeIso()) {
   const $ = cheerio.load(html);
   if (!$('.calendario .semana').length) throw new Error('Calendário ausente');
+  const regs = registrosPorDia($);
   const vistos = new Set();
   const lista = [];
   $('.calendario .semana .vermelho').each((_, dia) => {
     const d = dataIso($(dia).attr('data-original-title') || $(dia).attr('title') || '');
     if (d > hoje) return;
     const popup = cheerio.load($(dia).attr('data-content') || '');
+    const posicao = new Map();
     popup('tr').each((__, tr) => {
       const tds = popup(tr).find('td');
       const disciplina = tds.first().text().trim();
-      if (!disciplina || popup(tr).find('i.fa-edit').length) return;
+      const i = posicao.get(disciplina.toLowerCase()) ?? 0;
+      posicao.set(disciplina.toLowerCase(), i + 1);
+      if (!disciplina || !pendente(popup, tr, i, d, disciplina, regs)) return;
       const item = { data: d, disciplina, hora: tds.eq(1).text().trim() };
       const k = `${item.data}|${item.disciplina}|${item.hora}`;
       if (!vistos.has(k)) { vistos.add(k); lista.push(item); }
