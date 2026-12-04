@@ -206,6 +206,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Linha titulo="Incluir turmas de AEE" texto="Turmas com 4 dígitos.">
             <Chave ligada={c.incluirAee} aoMudar={(v) => mudar({ incluirAee: v })} />
           </Linha>
+          <Linha titulo="Verificar o Projeto Integrador" texto="Oculto por padrão. Ative para contar chamada, conteúdo e planos dele também. Vale a partir da próxima sincronização.">
+            <Chave ligada={Boolean(c.incluirProjetoIntegrador)} aoMudar={(v) => mudar({ incluirProjetoIntegrador: v })} />
+          </Linha>
         </Grupo>
         <Grupo titulo="Janela">
           <Linha titulo="Abrir maximizado"><Chave ligada={c.abrirMaximizado} aoMudar={(v) => mudar({ abrirMaximizado: v })} /></Linha>

@@ -711,6 +711,19 @@ object SgeEscopo {
         val c = categoriaTurma(nome)
         return c == "ESCOLARIZACAO" || c in incluidas(context)
     }
+    /**
+     * Projeto Integrador fica oculto por padrão: na maioria das turmas ninguém lança chamada nem conteúdo nele,
+     * e ele inflava as pendências de quem aparece vinculado. Liga em Ajustes > Turmas e bimestre.
+     */
+    const val CHAVE_PROJETO_INTEGRADOR = "incluir_projeto_integrador"
+    fun ehProjetoIntegrador(disciplina: String) = normalizarSge(disciplina).startsWith("projeto integrador")
+    fun incluiProjetoIntegrador(context: android.content.Context) = prefs(context).getBoolean(CHAVE_PROJETO_INTEGRADOR, false)
+    fun salvarProjetoIntegrador(context: android.content.Context, valor: Boolean) =
+        prefs(context).edit().putBoolean(CHAVE_PROJETO_INTEGRADOR, valor).apply()
+    /** Componente entra nas consultas e no painel? */
+    fun componentePermitido(context: android.content.Context, disciplina: String) =
+        !ehProjetoIntegrador(disciplina) || incluiProjetoIntegrador(context)
+
     fun salvar(context: android.content.Context, categoria: String, valor: Boolean) {
         val chave = if (categoria == "AEE") CHAVE_AEE else CHAVE_DIVERSIFICADA
         prefs(context).edit().putBoolean(chave, valor).apply()

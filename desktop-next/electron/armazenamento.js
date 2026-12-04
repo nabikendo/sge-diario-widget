@@ -19,6 +19,7 @@ async function gravar(nome, dados) {
 const CONFIG_PADRAO = Object.freeze({
   intervaloMin: 30,          // 0 = só manual
   incluirDiversificada: false,
+  incluirProjetoIntegrador: false,
   incluirAee: false,
   abrirComWindows: false,    // abrir junto com o sistema (nome antigo mantido para não perder a escolha)
   abrirMaximizado: true,

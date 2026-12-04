@@ -365,6 +365,22 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                 Switch(checked = ativa, onCheckedChange = null)
                             }
                         }
+                        run {
+                            var pi by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeEscopo.incluiProjetoIntegrador(ctxTurmas)) }
+                            val mudarPi: (Boolean) -> Unit = {
+                                pi = it
+                                br.to.seduc.sgediariowidget.data.SgeEscopo.salvarProjetoIntegrador(ctxTurmas, it)
+                                br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctxTurmas)
+                            }
+                            Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(pi, aoMudar = mudarPi), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Projeto Integrador", style = MaterialTheme.typography.bodyMedium)
+                                    Text("Oculto por padrão. Ative para verificar chamada, conteúdo e planos dele também.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = pi, onCheckedChange = null)
+                            }
+                        }
                         HorizontalDivider()
                         Text("Bimestre do painel", style = MaterialTheme.typography.titleSmall)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

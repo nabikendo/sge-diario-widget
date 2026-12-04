@@ -35,6 +35,12 @@ class SgeComplementosTest {
         assertNull(r.doComponente("MATEMÁTICA"))
     }
 
+    @Test fun projetoIntegradorFicaOcultoPorPadrao() {
+        assertTrue(SgeEscopo.ehProjetoIntegrador("PROJETO INTEGRADOR I"))
+        assertTrue(SgeEscopo.ehProjetoIntegrador("Projeto Integrador II"))
+        assertFalse(SgeEscopo.ehProjetoIntegrador("MATEMÁTICA"))
+    }
+
     @Test fun contaSituacaoDoComponente() {
         val q = SgeComplementos.situacao(resumoHtml, "QUÍMICA")!!
         assertEquals(1, q.aprovados); assertEquals(1, q.reprovados); assertEquals(0, q.naoEnviados)
