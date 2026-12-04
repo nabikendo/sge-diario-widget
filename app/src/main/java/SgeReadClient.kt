@@ -140,6 +140,14 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         return letivos
     }
 
+    /** Datas dos quatro bimestres da turma, lidas do SGE (os que ele não informar ficam de fora). */
+    fun bimestres(turmaId: String): List<Triple<Int, LocalDate, LocalDate>> = try {
+        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
+        (1..4).mapNotNull { n ->
+            janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }?.let { Triple(n, it.first, it.second) }
+        }
+    } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { emptyList() }
+
     /** Número do bimestre em andamento (o último que já começou), pelas datas do SGE. */
     fun numeroBimestreAtual(turmaId: String): Int? = try {
         val hoje = LocalDate.now()
@@ -583,6 +591,7 @@ object SgeParsing {
         val desde = janela?.first ?: LocalDate.MIN
         val doc = Jsoup.parse(html)
         check(doc.select(".calendario .semana").isNotEmpty()) { "Calendário ausente" }
+        val regs = registrosPorDia(doc)
         val pendentes = doc.select(".calendario .semana .vermelho").mapNotNull { day ->
             val d = date(day.attr("data-original-title").ifBlank { day.attr("title") })
             val popup = Jsoup.parse(day.attr("data-content"))
@@ -590,9 +599,10 @@ object SgeParsing {
             val linhas = popup.select("tr").asSequence()
                 .filter { it.selectFirst("td")?.text()?.trim().equals(disciplina, true) }.toList()
             if (d.isAfter(hoje) || d.isBefore(desde) || linhas.isEmpty()) null else {
-                // Janela do dia: ícone de editar = aula já lançada. Com o filtro do componente, dia vermelho
-                // com alguma aula da disciplina sem esse ícone = conteúdo ainda não registrado.
-                if (linhas.any { it.select("i.fa-edit").isEmpty() }) d else null
+                // Só o botão "Adicionar" (+) do próprio SGE marca aula sem conteúdo. Antes, qualquer linha sem o
+                // ícone de editar contava: com um login que só pode visualizar o conteúdo dos outros, aulas já
+                // registradas viravam pendência (ex.: 73 em vez de 3 numa turma).
+                if (linhas.indices.any { i -> pendente(linhas[i], i, d, disciplina, regs) }) d else null
             }
         }.distinct().sorted()
         val registradas = doc.select(".calendario .semana [data-content]").flatMap { day ->
@@ -600,7 +610,7 @@ object SgeParsing {
             val d = runCatching { date(titulo) }.getOrNull()
             if (d == null || d.isBefore(desde) || d.isAfter(hoje)) return@flatMap emptyList()
             Jsoup.parse(day.attr("data-content")).select("tr").mapNotNull { linha ->
-                if (!linha.selectFirst("td")?.text()?.trim().equals(disciplina, true) || linha.select("i.fa-edit").isEmpty()) return@mapNotNull null
+                if (!linha.selectFirst("td")?.text()?.trim().equals(disciplina, true) || !comConteudo(linha)) return@mapNotNull null
                 d
             }
         }.distinct().sorted()
@@ -608,15 +618,53 @@ object SgeParsing {
             "Dias pendentes no mapa do SGE até ${hoje.format(format)}" + listaDatas(pendentes), coberturaCompleta = true,
             datas = DatasModulo(janela?.first, hoje, pendentes, registradas))
     }
+    /** Linha do mapa com o botão "Adicionar" do SGE: aula sem conteúdo registrado. */
+    fun semConteudo(tr: org.jsoup.nodes.Element) =
+        tr.select("i.fa-plus-circle, i.fa-plus, [onclick*=AdicionarViaMapa], button[title=Adicionar]").isNotEmpty()
+
+    /** Linha do mapa de aula com conteúdo (botão Visualizar/Editar, mesmo sem permissão de editar). */
+    fun comConteudo(tr: org.jsoup.nodes.Element) = !semConteudo(tr) &&
+        tr.select("i.fa-edit, i.fa-eye, i.fa-search, [onclick*=carregarPaginaEditarConteudo], [onclick*=Visualizar]").isNotEmpty()
+
+    /**
+     * Aula pendente? 1) botão Adicionar (+) = sim; 2) botão Visualizar/Editar = não; 3) linha sem botão (o login não
+     * pode lançar nem editar): compara com a aba "Listagem de Registros" — a [i]-ésima aula do componente no dia
+     * está pendente se o dia tem menos de i+1 registros desse componente.
+     */
+    fun pendente(tr: org.jsoup.nodes.Element, i: Int, d: LocalDate, disciplina: String, regs: Map<Pair<LocalDate, String>, Int>): Boolean = when {
+        semConteudo(tr) -> true
+        comConteudo(tr) -> false
+        else -> (regs[d to normalizarSge(disciplina)] ?: 0) <= i
+    }
+
+    /** Posição da linha entre as aulas do mesmo componente no detalhe do dia (0 = primeira). */
+    private fun indiceNoDia(tr: org.jsoup.nodes.Element): Int {
+        val disc = tr.selectFirst("td")?.text()?.trim().orEmpty()
+        return tr.previousElementSiblings().count { it.selectFirst("td")?.text()?.trim().equals(disc, true) }
+    }
+
+    /** Aba "Listagem de Registros": quantos conteúdos registrados por (dia, componente). */
+    fun registrosPorDia(doc: org.jsoup.nodes.Document): Map<Pair<LocalDate, String>, Int> {
+        val r = mutableMapOf<Pair<LocalDate, String>, Int>()
+        doc.select("table tbody tr").filter { it.selectFirst("b.td-situacao") != null }.forEach { tr ->
+            val d = dateRegex.find(tr.selectFirst("td")?.text().orEmpty())?.value?.let { LocalDate.parse(it, format) } ?: return@forEach
+            val comp = Regex("componente curricular:\\s*(.+?)\\s*(objeto|unidade|habilidade|situacao|$)").find(normalizarSge(tr.text()))
+                ?.groupValues?.get(1)?.trim() ?: return@forEach
+            r[d to comp] = (r[d to comp] ?: 0) + 1
+        }
+        return r
+    }
+
     fun pendenciasCoordenacao(html: String, hoje: LocalDate): List<PendenciaDia> {
         val doc = Jsoup.parse(html)
         check(doc.select(".calendario .semana").isNotEmpty()) { "Calendário ausente" }
+        val regs = registrosPorDia(doc)
         return doc.select(".calendario .semana .vermelho").flatMap { day ->
             val d = date(day.attr("data-original-title").ifBlank { day.attr("title") })
             if (d.isAfter(hoje)) emptyList() else Jsoup.parse(day.attr("data-content")).select("tr").mapNotNull { tr ->
                 val tds = tr.select("td")
                 val disc = tds.firstOrNull()?.text()?.trim().orEmpty()
-                if (disc.isNotEmpty() && tr.select("i.fa-plus-circle, i.fa-plus").isNotEmpty())
+                if (disc.isNotEmpty() && pendente(tr, indiceNoDia(tr), d, disc, regs))
                     PendenciaDia(d.toString(), disc, tds.getOrNull(1)?.text()?.trim().orEmpty()) else null
             }
         }.distinct().sortedWith(compareBy({ it.data }, { it.hora }))

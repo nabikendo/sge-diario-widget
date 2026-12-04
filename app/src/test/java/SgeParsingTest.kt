@@ -110,4 +110,20 @@ class SgeParsingTest {
             .forEach { (d, n) -> assertEquals(d, n, SgeParsing.numeroBimestre(d)) }
         assertEquals(null, SgeParsing.numeroBimestre("Período especial")); assertEquals(null, SgeParsing.numeroBimestre("5º Bimestre"))
     }
+
+    @Test
+    fun conteudoSoOMaisEhPendenciaELinhaSemBotaoConfereAListagem() {
+        fun esc(t: String) = t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+        fun dia(data: String, linhas: String) = "<td class=\"vermelho\" data-original-title=\"$data\" data-content=\"${esc("<table>$linhas</table>")}\"></td>"
+        val html = "<div class=\"calendario\"><table><tr class=\"semana\">" +
+            dia("03/11/2026", "<tr><td>MATEMÁTICA</td><td>07:00</td><td><i class=\"fa fa-eye\"></i></td></tr>") +
+            dia("05/11/2026", "<tr><td>MATEMÁTICA</td><td>07:00</td></tr><tr><td>MATEMÁTICA</td><td>07:50</td></tr>") +
+            dia("06/11/2026", "<tr><td>MATEMÁTICA</td><td>07:00</td><td><button title=\"Adicionar\"><i class=\"fa fa-plus-circle\"></i></button></td></tr>") +
+            "</tr></table></div><table><tbody><tr><td>05/11/2026</td><td>Componente Curricular: MATEMÁTICA OBJETO DE CONHECIMENTO x</td>" +
+            "<td><b class=\"td-situacao\">Aprovado</b></td></tr></tbody></table>"
+        val r = SgeParsing.conteudos(html, "MATEMÁTICA", LocalDate.of(2026, 11, 20))
+        assertEquals(listOf(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 6)), r.datas!!.pendentes)
+        val c = SgeParsing.pendenciasCoordenacao(html, LocalDate.of(2026, 11, 20))
+        assertEquals(listOf("2026-11-05 07:50", "2026-11-06 07:00"), c.map { "${it.data} ${it.hora}" })
+    }
 }

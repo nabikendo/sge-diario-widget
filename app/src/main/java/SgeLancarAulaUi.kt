@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.SgePrivacidade
 import br.to.seduc.sgediariowidget.data.TurmaMonitorada
+import br.to.seduc.sgediariowidget.data.contarSge
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -157,7 +158,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                         else -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Toque em quem faltou", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text("${alunos.size - faltas.size} presentes · ${faltas.size} faltas",
+                                Text("${contarSge(alunos.size - faltas.size, "presente", "presentes")} · ${contarSge(faltas.size, "falta", "faltas")}",
                                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                                     color = if (faltas.isEmpty()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error)
                             }

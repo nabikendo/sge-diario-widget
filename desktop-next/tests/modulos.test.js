@@ -58,3 +58,18 @@ test('coordenação: professores, perfil e vínculos pelo horário', () => {
   assert.equal(r.vinculos[0].turmaId, '15502');
   assert.equal(r.diagnosticos[0].tipo, 'sem_correspondencia');
 });
+
+test('conteúdo: só o + é pendência; linha sem botão confere a Listagem de Registros', () => {
+  const dia = (data, linhas) => `<td class="vermelho" data-original-title="${data}" data-content='<table>${linhas}</table>'></td>`;
+  const listagem = `<table><tbody>
+    <tr><td>05/11/2026</td><td>Componente Curricular: MATEMÁTICA OBJETO DE CONHECIMENTO x</td><td><b class="td-situacao">Aprovado</b></td></tr>
+  </tbody></table>`;
+  const html = `<div class="calendario"><table><tr class="semana">
+    ${dia('03/11/2026', '<tr><td>MATEMÁTICA</td><td>07:00</td><td><i class="fa fa-eye"></i></td></tr>')}
+    ${dia('05/11/2026', '<tr><td>MATEMÁTICA</td><td>07:00</td></tr><tr><td>MATEMÁTICA</td><td>07:50</td></tr>')}
+    ${dia('06/11/2026', '<tr><td>MATEMÁTICA</td><td>07:00</td><td><button title="Adicionar"><i class="fa fa-plus-circle"></i></button></td></tr>')}
+  </tr></table></div>${listagem}`;
+  // 03/11: só visualizar (registrada). 05/11: 2 aulas sem botão e 1 registro = a 2ª aula pendente. 06/11: +.
+  assert.deepEqual(P.pendenciasCoordenacao(html, '2026-11-20').map((p) => `${p.data} ${p.hora}`), ['2026-11-05 07:50', '2026-11-06 07:00']);
+  assert.deepEqual(P.conteudos(html, 'MATEMÁTICA', '2026-11-20').pendentes, ['2026-11-05', '2026-11-06']);
+});

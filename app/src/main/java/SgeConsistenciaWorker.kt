@@ -64,8 +64,11 @@ class SgeConsistenciaWorker(private val ctx: Context, params: WorkerParameters) 
         val bimestre = if (periodo == PeriodoConsistencia.BIMESTRE)
             withContext(Dispatchers.IO) { withTimeout(60_000L) { client.bimestreAtual(turmas.first().first) } } else null
         val (inicio, fim) = SgeConsistencia.janela(periodo, hoje, bimestre)
+        // Datas dos bimestres: a tela agrupa os itens por bimestre e mês.
+        val bimestres = withContext(Dispatchers.IO) { withTimeout(60_000L) { client.bimestres(turmas.first().first) } }
+            .map { (n, a, b) -> JanelaBimestre(n, a, b) }
         SgeConsistenciaStore.salvar(ctx, PainelConsistencia(periodo, inicio, fim, emptyList(), true, System.currentTimeMillis(), turmas.size,
-            "Verificando 0/${turmas.size} turmas…"))
+            "Verificando 0/${turmas.size} turmas…", bimestres))
         val reqs = turmas.mapIndexed { i, (id, nome) ->
             OneTimeWorkRequestBuilder<SgeConsistenciaWorker>().setConstraints(rede()).setInputData(workDataOf(
                 "turma_id" to id, "turma_nome" to nome, "inicio" to inicio.toString(), "fim" to fim.toString(),

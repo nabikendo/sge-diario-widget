@@ -49,4 +49,21 @@ class SgeConsistenciaTest {
         assertEquals(LocalDate.of(2026, 10, 5) to hoje,
             SgeConsistencia.janela(PeriodoConsistencia.BIMESTRE, hoje, LocalDate.of(2026, 10, 5) to LocalDate.of(2026, 12, 18)))
     }
+
+    @Test
+    fun agrupaPorBimestreMesTurmaEEstudante() {
+        fun it(tid: String, t: String, aid: String, a: String, d: String) =
+            Inconsistencia(tid, t, aid, a, java.time.LocalDate.parse(d), TipoInconsistencia.FALTA_ISOLADA, emptyList(), emptyList())
+        val bims = listOf(JanelaBimestre(3, java.time.LocalDate.of(2026, 8, 3), java.time.LocalDate.of(2026, 10, 8)),
+            JanelaBimestre(4, java.time.LocalDate.of(2026, 10, 19), java.time.LocalDate.of(2026, 12, 18)))
+        val g = SgeConsistencia.agrupar(listOf(
+            it("2", "23.01/EM", "a", "Aluno A", "2026-11-05"), it("2", "23.01/EM", "a", "Aluno A", "2026-11-12"),
+            it("1", "13.01/EM", "b", "Aluno B", "2026-11-06"), it("1", "13.01/EM", "c", "Aluno C", "2026-10-20"),
+            it("1", "13.01/EM", "d", "Aluno D", "2026-09-01")), bims)
+        org.junit.Assert.assertEquals(listOf(4, 3), g.map { it.numero })
+        org.junit.Assert.assertEquals(listOf(java.time.YearMonth.of(2026, 11), java.time.YearMonth.of(2026, 10)), g[0].meses.map { it.mes })
+        org.junit.Assert.assertEquals(listOf("13.01/EM", "23.01/EM"), g[0].meses[0].turmas.map { it.nome })
+        org.junit.Assert.assertEquals(2, g[0].meses[0].turmas[1].alunos[0].dias.size)
+        org.junit.Assert.assertEquals(4, g[0].ocorrencias)
+    }
 }

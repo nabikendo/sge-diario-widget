@@ -10,13 +10,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.to.seduc.sgediariowidget.data.*
 import br.to.seduc.sgediariowidget.worker.SgeConsistenciaWorker
 import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val ptBr: Locale = Locale.forLanguageTag("pt-BR")
 
 /** Coordenação: estudantes com presença numa aula e falta em outra no mesmo dia. */
 @Composable
@@ -25,7 +33,6 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
     var painel by remember { mutableStateOf(SgeConsistenciaStore.ler(ctx)) }
     var periodo by remember { mutableStateOf(PeriodoConsistencia.ler(ctx)) }
     var tipo by rememberSaveable { mutableStateOf<TipoInconsistencia?>(null) }
-    var turma by rememberSaveable { mutableStateOf<String?>(null) }
     var previa by remember { mutableStateOf<String?>(null) }
     val formato = remember { DateTimeFormatter.ofPattern("dd/MM/uuuu") }
     LaunchedEffect(Unit) {
@@ -35,23 +42,25 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
         }
     }
     fun nome(n: String) = if (SgeUi.privacidade) SgePrivacidade.iniciais(n) else n
-    val visiveis = painel.itens.filter { (tipo == null || it.tipo == tipo) && (turma == null || it.turmaId == turma) }
+    val visiveis = painel.itens.filter { tipo == null || it.tipo == tipo }
+    val grupos = remember(visiveis, painel.bimestres) { SgeConsistencia.agrupar(visiveis, painel.bimestres) }
+    val abertos = remember { mutableStateListOf<String>() }
+    val curto = remember { DateTimeFormatter.ofPattern("dd/MM") }
 
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Frequência entre componentes", style = MaterialTheme.typography.headlineSmall)
-                Text("Procura estudantes com presença numa aula e falta em outra no mesmo dia. São itens a conferir, não erros confirmados.",
+                Text("Estudante com presença numa aula e falta em outra no mesmo dia. São itens a conferir, não erros confirmados.",
                     style = MaterialTheme.typography.bodyMedium)
-                Text("Período", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PeriodoConsistencia.entries.forEach { p ->
                         FilterChip(selected = periodo == p, enabled = !painel.sincronizando, onClick = {
                             periodo = p; PeriodoConsistencia.salvar(ctx, p)
-                        }, label = { Text("${p.titulo} · ${p.resumo}") })
+                        }, label = { Text(p.titulo) })
                     }
                 }
-                Text("O padrão pode ser mudado em Ajustes → Sincronização. Mês e bimestre levam mais tempo.",
+                Text("${periodo.titulo}: ${periodo.resumo}. Mês e bimestre levam mais tempo.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (painel.sincronizando) OutlinedButton(onClick = { SgeConsistenciaWorker.cancelar(ctx); painel = SgeConsistenciaStore.ler(ctx) }) { Text("Cancelar") }
@@ -72,39 +81,40 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
             }
         }
         if (painel.itens.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Resumo numa linha e um único filtro (tipo). A turma virou agrupamento, não filtro.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val alunos = visiveis.map { it.turmaId to it.alunoId }.distinct().size
+                val turmas = visiveis.map { it.turmaId }.distinct().size
+                Text("${contarSge(visiveis.size, "dia a conferir", "dias a conferir")} · ${contarSge(alunos, "estudante", "estudantes")} · " +
+                    contarSge(turmas, "turma", "turmas"), style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = tipo == null, onClick = { tipo = null }, label = { Text("Todos (${painel.itens.size})") })
+                    FilterChip(selected = tipo == null, onClick = { tipo = null }, label = { Text("Todos") })
                     TipoInconsistencia.entries.forEach { t ->
                         val n = painel.itens.count { it.tipo == t }
-                        FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text("${t.titulo} ($n)") })
-                    }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = turma == null, onClick = { turma = null }, label = { Text("Todas as turmas") })
-                    painel.turmas.filter { it.itens.isNotEmpty() }.sortedBy { it.nome }.forEach { t ->
-                        FilterChip(selected = turma == t.id, onClick = { turma = t.id }, label = { Text("${t.nome} (${t.itens.size})") })
+                        if (n > 0) FilterChip(selected = tipo == t, onClick = { tipo = if (tipo == t) null else t }, label = { Text("${t.titulo} ($n)") })
                     }
                 }
             }
         }
-        items(visiveis, key = { "${it.turmaId}|${it.alunoId}|${it.data}" }) { i ->
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${i.turma} · ${i.data.format(formato)}", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(nome(i.aluno), style = MaterialTheme.typography.titleMedium)
-                    Text("${i.tipo.titulo}: ${i.tipo.explicacao}", style = MaterialTheme.typography.bodyMedium)
-                    val destoa = i.destoantes().joinToString("\n") { a ->
-                        val profs = SgeConsistencia.professores(i.turmaId, a.componente, docentes)
-                        "• ${a.rotulo()}" + if (profs.isEmpty()) "" else " – " + profs.joinToString(" / ") { nome(it) }
-                    }
-                    Text((if (i.tipo == TipoInconsistencia.PRESENCA_ISOLADA) "Presença em:\n" else "Falta em:\n") + destoa,
-                        style = MaterialTheme.typography.bodyMedium)
-                    Text("Presenças: ${i.presencas.joinToString { it.rotulo() }}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Faltas: ${i.faltas.joinToString { it.rotulo() }}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+        grupos.forEach { b ->
+            item(key = "bim-${b.numero}") {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(b.numero?.let { "${it}º bimestre" } ?: "Fora do calendário de bimestres", Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge)
+                    if (b.inicio != null && b.fim != null) Text("${b.inicio.format(curto)} a ${b.fim.format(curto)}",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            b.meses.forEach { m ->
+                item(key = "mes-${b.numero}-${m.mes}") {
+                    Text("${m.mes.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, ptBr).replaceFirstChar { it.uppercase() }} · " +
+                        contarSge(m.ocorrencias, "dia a conferir", "dias a conferir"),
+                        Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(m.turmas, key = { "t-${m.mes}-${it.id}" }) { t ->
+                    val chaveTurma = "${m.mes}|${t.id}"
+                    CartaoTurmaConsistencia(t, chaveTurma in abertos, { if (!abertos.remove(chaveTurma)) abertos.add(chaveTurma) },
+                        abertos, docentes, ::nome, formato)
                 }
             }
         }
@@ -134,5 +144,55 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
                 previa = null
             }) { Text("Enviar texto") } },
             dismissButton = { TextButton(onClick = { previa = null }) { Text("Fechar") } })
+    }
+}
+
+/**
+ * Uma turma no mês: fechada mostra só "N estudantes · N dias". Aberta lista os estudantes (um por linha, com o
+ * número de dias); tocar num estudante mostra cada dia e o componente que destoou.
+ */
+@Composable
+private fun CartaoTurmaConsistencia(t: GrupoTurma, aberto: Boolean, alternar: () -> Unit, abertos: MutableList<String>,
+                                    docentes: PainelDocentes, nome: (String) -> String, formato: DateTimeFormatter) {
+    val curto = remember { DateTimeFormatter.ofPattern("dd/MM") }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (aberto) "Recolher" else "Ver estudantes", onClick = alternar)
+                .semantics { stateDescription = if (aberto) "Aberto" else "Fechado" }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t.nome.substringBefore('/'), style = MaterialTheme.typography.titleMedium)
+                    Text("${contarSge(t.alunos.size, "estudante", "estudantes")} · ${contarSge(t.ocorrencias, "dia", "dias")}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (aberto) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (aberto) {
+                HorizontalDivider()
+                t.alunos.forEachIndexed { idx, a ->
+                    val chave = "${t.id}|${a.alunoId}|${a.dias.first().data.withDayOfMonth(1)}"
+                    val detalhe = chave in abertos
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(onClickLabel = if (detalhe) "Esconder dias" else "Ver dias") { if (!abertos.remove(chave)) abertos.add(chave) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(nome(a.aluno), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text("${a.dias.size}", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (detalhe) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        a.dias.forEach { i ->
+                            val acao = if (i.tipo == TipoInconsistencia.PRESENCA_ISOLADA) "Presença só em" else "Falta em"
+                            val dest = i.destoantes().joinToString { x ->
+                                val profs = SgeConsistencia.professores(i.turmaId, x.componente, docentes)
+                                x.rotulo() + if (profs.isEmpty()) "" else " (" + profs.joinToString(" / ") { nome(it) } + ")"
+                            }
+                            Text("${i.data.format(curto)} · $acao $dest", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (idx < t.alunos.lastIndex) HorizontalDivider(Modifier.padding(start = 16.dp))
+                }
+            }
+        }
     }
 }

@@ -4,6 +4,21 @@
  */
 import { exemploPainel, exemploHistorico, exemploCoordenacao, exemploHistoricoCoordenacao, exemploAgenda } from './exemplo';
 
+// Prévia no navegador (dados fictícios).
+const _it = (turmaId, turma, alunoId, aluno, data, tipo = 'FALTA_ISOLADA') => ({ turmaId, turma, alunoId, aluno, data, tipo,
+  destoantes: [{ componente: 'QUÍMICA', aula: 2, professor: 'Professor X' }], faltas: [{ componente: 'QUÍMICA', aula: 2 }], presencas: [{ componente: 'FÍSICA', aula: 1 }, { componente: 'BIOLOGIA', aula: 3 }] });
+const exemploFrequencia = {
+  geradoEm: new Date().toISOString(), periodo: 'bimestre', inicio: '2026-10-19', fim: '2026-12-03',
+  bimestres: [{ numero: 3, inicio: '2026-08-03', fim: '2026-10-08' }, { numero: 4, inicio: '2026-10-19', fim: '2026-12-18' }],
+  turmas: [
+    { id: 't1', nome: '13.01/EM', componentes: 8, falhas: [], itens: [_it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-05'), _it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-12'), _it('t1', '13.01/EM', 'b', 'Aluno B', '2026-10-21', 'MISTO')] },
+    { id: 't2', nome: '23.01/EM', componentes: 8, falhas: [], itens: [_it('t2', '23.01/EM', 'c', 'Aluno C', '2026-11-06'), _it('t2', '23.01/EM', 'd', 'Aluno D', '2026-09-15', 'PRESENCA_ISOLADA')] },
+  ],
+};
+const exemploLancamentos = { conteudos: [], chamadas: [], matriz: [],
+  turmas: [{ id: 't1', nome: '13.01/EM', disciplina: 'QUÍMICA' }, { id: 't2', nome: '23.01/EM', disciplina: 'FÍSICA' }],
+  alunos: { t1: { em: new Date().toISOString(), alunos: [{ id: '1', numero: '1', nome: 'Aluno A' }, { id: '2', numero: '2', nome: 'Aluno B' }, { id: '3', numero: '3', nome: 'Aluno C' }] } } };
+
 const ponte = typeof window !== 'undefined' ? window.sgeDesktop : undefined;
 const nada = () => () => {};
 
@@ -21,10 +36,10 @@ export const sge = ponte ?? {
   abrirSge: async () => {},
   obterCoordenacao: async () => ({ painel: exemploCoordenacao, turmasEscola: 24 }),
   sincronizarEscola: async () => exemploCoordenacao,
-  obterFrequencia: async () => null,
+  obterFrequencia: async () => exemploFrequencia,
   verificarFrequencia: async () => null,
   trocarPerfil: async () => 'nao',
-  lancamentos: async () => ({ conteudos: [], chamadas: [], alunos: {}, turmas: [], matriz: [] }),
+  lancamentos: async () => exemploLancamentos,
   salvarRascunhoConteudo: async () => ({ erro: 'Disponível só no app instalado.' }),
   salvarChamada: async () => ({ erro: 'Disponível só no app instalado.' }),
   removerLancamento: async () => ({ conteudos: [], chamadas: [], alunos: {}, turmas: [], matriz: [] }),

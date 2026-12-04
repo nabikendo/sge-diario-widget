@@ -44,7 +44,7 @@ const STATUS = { PENDENTE: ['Neste computador', 'bg-tinta/5 text-tinta-suave'], 
 const AVISO_ENVIO = (n) => `O app vai abrir o SGE e lançar ${n} item(ns) em seu nome (preencher e salvar). O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar. Continuar?`;
 
 function Pilula({ ativo, onClick, children }) {
-  return <button type="button" onClick={onClick} aria-pressed={ativo} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-tinta text-white' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:bg-white'}`}>{children}</button>;
+  return <button type="button" onClick={onClick} aria-pressed={ativo} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-tinta text-white' : 'bg-tinta/5 text-tinta ring-1 ring-tinta/10 hover:bg-tinta/10'}`}>{children}</button>;
 }
 
 function Passo({ n, titulo, children }) {
@@ -157,7 +157,7 @@ export function Lancar() {
             {!alunos.length ? (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="flex-1 text-sm text-tinta-suave">A lista de estudantes desta turma ainda não chegou. Ela é baixada sozinha quando o app sincroniza no perfil Servidor.</p>
-                <button type="button" disabled={ocupado} onClick={baixar} className="flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold ring-1 ring-white disabled:opacity-40"><Download size={16} /> Baixar agora pelo SGE</button>
+                <button type="button" disabled={ocupado} onClick={baixar} className="flex items-center gap-2 rounded-full bg-tinta/5 px-4 py-2 text-sm font-semibold ring-1 ring-tinta/10 disabled:opacity-40"><Download size={16} /> Baixar agora pelo SGE</button>
               </div>
             ) : semChamada ? (
               <div className="flex items-center gap-3 text-sm"><span className="flex-1">Sem chamada nesta aula.</span><button type="button" onClick={() => setSemChamada(false)} className="underline">Fazer chamada</button></div>
@@ -165,14 +165,14 @@ export function Lancar() {
               <>
                 <div className="flex items-center gap-3 text-sm">
                   <span className="flex-1">Clique em quem faltou</span>
-                  <b className={faltas.size ? 'text-pendente-forte' : 'text-emdia-texto'}>{alunos.length - faltas.size} presentes · {faltas.size} faltas</b>
+                  <b className={faltas.size ? 'text-pendente-forte' : 'text-emdia-texto'}>{alunos.length - faltas.size} {alunos.length - faltas.size === 1 ? 'presente' : 'presentes'} · {faltas.size} {faltas.size === 1 ? 'falta' : 'faltas'}</b>
                 </div>
                 <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
                   {alunos.map((a) => {
                     const f = faltas.has(a.id);
                     return (
                       <button key={a.id} type="button" onClick={() => alternar(a.id)} aria-pressed={f}
-                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${f ? 'bg-rose-50 ring-rose-200' : 'bg-white/80 ring-white hover:bg-white'}`}>
+                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${f ? 'bg-rose-50 ring-rose-200' : 'bg-white ring-tinta/10 hover:bg-tinta/5'}`}>
                         <span className="w-6 text-xs text-tinta-suave tabular-nums">{a.numero}</span>
                         <span className="min-w-0 flex-1 truncate">{a.nome}</span>
                         <span className={`text-xs font-semibold ${f ? 'text-pendente-forte' : 'text-emdia-texto'}`}>{f ? 'Faltou' : 'Presente'}</span>
@@ -190,7 +190,7 @@ export function Lancar() {
 
           <Passo n={3} titulo="Conteúdo (opcional)">
             {!verConteudo ? (
-              <button type="button" onClick={() => setVerConteudo(true)} className="w-full rounded-xl bg-white/80 px-4 py-2.5 text-sm font-semibold ring-1 ring-white hover:bg-white">Registrar o conteúdo com a Matriz</button>
+              <button type="button" onClick={() => setVerConteudo(true)} className="w-full rounded-xl bg-tinta/5 px-4 py-2.5 text-sm font-semibold ring-1 ring-tinta/10 hover:bg-tinta/10">Registrar o conteúdo com a Matriz</button>
             ) : (
               <div className="space-y-3">
                 {!serieDe(turma?.nome) && (
@@ -207,14 +207,14 @@ export function Lancar() {
                   <div className="max-h-72 space-y-1 overflow-y-auto">
                     {serie && !filtradas.length && <p className="text-sm text-tinta-suave">Nada encontrado na Matriz.</p>}
                     {filtradas.slice(0, 80).map((h) => (
-                      <button key={h.id} type="button" onClick={() => { setHabId(h.id); setObjetos([]); }} className="block w-full rounded-xl bg-white/70 px-3 py-2 text-left text-sm ring-1 ring-white hover:bg-white">
+                      <button key={h.id} type="button" onClick={() => { setHabId(h.id); setObjetos([]); }} className="block w-full rounded-xl bg-white px-3 py-2 text-left text-sm ring-1 ring-tinta/10 hover:bg-tinta/5">
                         <b>{h.codigo}</b>{h.bimestre ? <span className="text-tinta-suave"> · {h.bimestre}º bim.</span> : null} · {(h.objetos?.[comp] ?? [])[0] ?? h.texto}
                       </button>
                     ))}
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex items-start gap-3 rounded-xl bg-white/80 p-3 text-sm ring-1 ring-white">
+                    <div className="flex items-start gap-3 rounded-xl bg-tinta/5 p-3 text-sm ring-1 ring-tinta/10">
                       <p className="flex-1"><b>{hab.codigo}</b> {hab.texto}</p>
                       <button type="button" onClick={() => { setHabId(''); setObjetos([]); }} className="text-xs underline">Trocar</button>
                     </div>
@@ -222,7 +222,7 @@ export function Lancar() {
                     {listaObjetos.map((o) => {
                       const m = objetos.includes(o);
                       return (
-                        <button key={o} type="button" onClick={() => alternarObjeto(o)} aria-pressed={m} className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ${m ? 'bg-lavanda/20 ring-lavanda' : 'bg-white/70 ring-white hover:bg-white'}`}>
+                        <button key={o} type="button" onClick={() => alternarObjeto(o)} aria-pressed={m} className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left text-sm ring-1 ${m ? 'bg-lavanda/20 ring-lavanda' : 'bg-white ring-tinta/10 hover:bg-tinta/5'}`}>
                           <span className="mt-0.5 w-4">{m ? <Check size={14} /> : '○'}</span><span className="flex-1">{o}</span>
                         </button>
                       );
