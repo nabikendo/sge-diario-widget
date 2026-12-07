@@ -47,7 +47,7 @@ test('plano sem cobertura verificada aparece como "não verificado" com o motivo
     { turma: '13.01/EM.MAT-ANL', componente: 'LÍNGUA INGLESA', datas: ['2026-11-12'], chamada: [], planos: { planoAula: null, planoCurso: 1, pei: 0 }, planosAviso: { planoAula: aviso } },
   ] }] };
   const h = R.htmlUmProfessor(p, p.professores[0]);
-  assert.match(h, /Plano de aula<\/th><td>Não verificado: A periodicidade precisa ser definida pelo professor/);
+  assert.match(h, /Plano de aula<\/th><td>Não verificado: defina a periodicidade ao cadastrar o primeiro plano\./);
   assert.doesNotMatch(h, /Plano de aula<\/th><td>Em dia/);
   assert.match(R.htmlProfessores(p), /Planos não verificados em 1 turma\/componente/);
   assert.equal(R.totais(p.professores[0]).planoAula, null);

@@ -42,12 +42,15 @@ function totais(prof) {
   return t;
 }
 
+/** Texto do motivo no relatório: o aviso técnico do leitor vira uma orientação para quem vai corrigir. */
+const textoAviso = (aviso) => (/periodicidade precisa ser definida/i.test(aviso) ? 'defina a periodicidade ao cadastrar o primeiro plano.' : aviso);
+
 function linhaItem(i, it) {
   const d = i.dado(it);
   const q = quantidade(d);
   if (q == null) {
     const aviso = it.planosAviso?.[i.chave];
-    return `<tr class="nl"><th>${i.rotulo}</th><td>${aviso ? `Não verificado: ${esc(aviso)}` : 'Não verificado neste relatório'}</td></tr>`;
+    return `<tr class="nl"><th>${i.rotulo}</th><td>${aviso ? `Não verificado: ${esc(textoAviso(aviso))}` : 'Não verificado neste relatório'}</td></tr>`;
   }
   if (q === 0) return `<tr class="ok"><th>${i.rotulo}</th><td>Em dia</td></tr>`;
   return `<tr class="pend"><th>${i.rotulo}</th><td><b>${i.frase(q)}</b>${Array.isArray(d) ? `<div class="datas">${datasPorMes(d)}</div>` : ''}</td></tr>`;
@@ -109,7 +112,7 @@ function capa(painel, profs) {
     <p class="chamado">${plural(profs.length, 'professor com pendência', 'professores com pendência')} de ${painel.totalProfessores ?? profs.length}. Cada professor tem uma página própria a seguir.</p>
     <table class="resumo"><thead><tr><th>Professor</th>${ITENS.map((i) => `<th>${i.rotulo.replace(' (frequência)', '')}</th>`).join('')}<th>Total</th></tr></thead><tbody>${linhas}</tbody></table>
     ${naoLidos.length ? `<p class="como">Não verificados neste relatório: ${naoLidos.join(', ')}. Ative a leitura em Configurações → Coordenação para incluí-los.</p>` : ''}
-    ${semLeitura ? `<p class="como">Planos não verificados em ${plural(semLeitura, 'turma/componente', 'turmas/componentes')} (por exemplo, periodicidade ainda não definida pelo professor no SGE). Eles aparecem como "Não verificado", não como "Em dia".</p>` : ''}
+    ${semLeitura ? `<p class="como">Planos não verificados em ${plural(semLeitura, 'turma/componente', 'turmas/componentes')} (por exemplo, periodicidade ainda não definida no SGE). Eles aparecem como "Não verificado", não como "Em dia".</p>` : ''}
     ${painel.semPendencia?.length ? `<p class="como"><b>Em dia:</b> ${esc(painel.semPendencia.join(', '))}.</p>` : ''}</article>`;
 }
 
