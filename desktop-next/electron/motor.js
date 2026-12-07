@@ -35,14 +35,25 @@ async function emParalelo(itens, limite, fn) {
   return resultados;
 }
 
+/**
+ * Plano/PEI sem leitura confiável = null ("não verificado"), nunca 0. Quando a cobertura falha (ex.: o professor ainda
+ * não definiu a periodicidade) e não há registro pendente, o 0 viria só de "não existe plano cadastrado" e apareceria
+ * como "Em dia". Se já há registros pendentes, o número segue valendo como mínimo.
+ */
+function pendentesDoPlano(r) {
+  if (!r || r.erro || r.indisponivel) return null;
+  if (r.coberturaErro && !(r.pendentes > 0)) return null;
+  return r.pendentes ?? null;
+}
+
 /** Quantidade pendente de cada módulo (null = não lido). */
 function contagens(m) {
   return {
     conteudo: m.conteudo?.erro ? null : m.conteudo?.pendentes?.length ?? null,
     frequencia: m.frequencia?.erro ? null : m.frequencia?.datas?.length ?? null,
-    planoAula: m.planoAula?.erro || m.planoAula?.indisponivel ? null : m.planoAula?.pendentes ?? null,
-    planoCurso: m.planoCurso?.erro || m.planoCurso?.indisponivel ? null : m.planoCurso?.pendentes ?? null,
-    pei: m.pei?.erro || m.pei?.indisponivel ? null : m.pei?.pendentes ?? null,
+    planoAula: pendentesDoPlano(m.planoAula),
+    planoCurso: pendentesDoPlano(m.planoCurso),
+    pei: pendentesDoPlano(m.pei),
   };
 }
 
@@ -257,7 +268,8 @@ function sincronizarEscola(aoProgresso = () => {}) {
           it.planos = {};
           for (const { chave, tipo } of PLANOS) {
             const r = await tentar(() => leitor.planos(t, tipo));
-            it.planos[chave] = r.erro || r.indisponivel ? null : r.pendentes ?? 0;
+            it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
+            if (r.coberturaErro && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = r.coberturaErro;
           }
         }
         passo('Lendo Chamada e Planos');

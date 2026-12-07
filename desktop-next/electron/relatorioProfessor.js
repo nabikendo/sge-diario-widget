@@ -42,10 +42,16 @@ function totais(prof) {
   return t;
 }
 
+/** Texto do motivo no relatório: o aviso técnico do leitor vira uma orientação para quem vai corrigir. */
+const textoAviso = (aviso) => (/periodicidade precisa ser definida/i.test(aviso) ? 'defina a periodicidade ao cadastrar o primeiro plano.' : aviso);
+
 function linhaItem(i, it) {
   const d = i.dado(it);
   const q = quantidade(d);
-  if (q == null) return `<tr class="nl"><th>${i.rotulo}</th><td>Não verificado neste relatório</td></tr>`;
+  if (q == null) {
+    const aviso = it.planosAviso?.[i.chave];
+    return `<tr class="nl"><th>${i.rotulo}</th><td>${aviso ? `Não verificado: ${esc(textoAviso(aviso))}` : 'Não verificado neste relatório'}</td></tr>`;
+  }
   if (q === 0) return `<tr class="ok"><th>${i.rotulo}</th><td>Em dia</td></tr>`;
   return `<tr class="pend"><th>${i.rotulo}</th><td><b>${i.frase(q)}</b>${Array.isArray(d) ? `<div class="datas">${datasPorMes(d)}</div>` : ''}</td></tr>`;
 }
@@ -56,8 +62,8 @@ function blocoProfessor(painel, prof, { quebra }) {
   const itens = [...prof.itens].sort((a, b) => a.turma.localeCompare(b.turma) || a.componente.localeCompare(b.componente));
   const caixas = ITENS.map((i) => `<div class="caixa ${t[i.chave] ? 'pend' : t[i.chave] === null ? 'nl' : 'ok'}"><b>${t[i.chave] ?? '—'}</b>${i.rotulo}</div>`).join('');
   const temPend = (it) => ITENS.some((i) => (quantidade(i.dado(it)) ?? 0) > 0);
-  const emDia = itens.filter((it) => !temPend(it));
-  const turmas = itens.filter(temPend).map((it) => `<section class="turma"><h3>Turma ${esc(it.turma)} <span>· ${esc(it.componente)}</span></h3><table>${ITENS.map((i) => linhaItem(i, it)).join('')}</table></section>`).join('');
+  const semLeitura = (it) => Object.keys(it.planosAviso ?? {}).length > 0;
+  const emDia = itens.filter((it) => !temPend(it) && !semLeitura(it));  const turmas = itens.filter((it) => temPend(it) || semLeitura(it)).map((it) => `<section class="turma"><h3>Turma ${esc(it.turma)} <span>· ${esc(it.componente)}</span></h3><table>${ITENS.map((i) => linhaItem(i, it)).join('')}</table></section>`).join('');
   return `<article class="${quebra ? 'quebra' : ''}">
     <header><p class="escola">${esc(painel.escola ?? 'Relatório de pendências do diário')}</p><h1>${esc(prof.nome)}</h1>
       <p>${periodoTexto(painel)} · dados do SGE lidos em ${new Date(painel.atualizadoEm).toLocaleString('pt-BR')}</p></header>
@@ -100,11 +106,13 @@ const ESTILO = `
 function capa(painel, profs) {
   const linhas = profs.map((p) => { const t = totais(p); const tot = ITENS.reduce((s, i) => s + (t[i.chave] ?? 0), 0);
     return `<tr><td>${esc(p.nome)}</td>${ITENS.map((i) => `<td>${t[i.chave] ?? '—'}</td>`).join('')}<td><b>${tot}</b></td></tr>`; }).join('');
+  const semLeitura = profs.reduce((s, p) => s + p.itens.filter((it) => Object.keys(it.planosAviso ?? {}).length > 0).length, 0);
   const naoLidos = ITENS.filter((i) => profs.length && profs.every((p) => totais(p)[i.chave] === null)).map((i) => i.rotulo);
   return `<article><header><p class="escola">${esc(painel.escola ?? 'Relatório de pendências do diário')}</p><h1>Pendências do diário por professor</h1><p>${periodoTexto(painel)} · dados do SGE lidos em ${new Date(painel.atualizadoEm).toLocaleString('pt-BR')}</p></header>
     <p class="chamado">${plural(profs.length, 'professor com pendência', 'professores com pendência')} de ${painel.totalProfessores ?? profs.length}. Cada professor tem uma página própria a seguir.</p>
     <table class="resumo"><thead><tr><th>Professor</th>${ITENS.map((i) => `<th>${i.rotulo.replace(' (frequência)', '')}</th>`).join('')}<th>Total</th></tr></thead><tbody>${linhas}</tbody></table>
     ${naoLidos.length ? `<p class="como">Não verificados neste relatório: ${naoLidos.join(', ')}. Ative a leitura em Configurações → Coordenação para incluí-los.</p>` : ''}
+    ${semLeitura ? `<p class="como">Planos não verificados em ${plural(semLeitura, 'turma/componente', 'turmas/componentes')} (por exemplo, periodicidade ainda não definida no SGE). Eles aparecem como "Não verificado", não como "Em dia".</p>` : ''}
     ${painel.semPendencia?.length ? `<p class="como"><b>Em dia:</b> ${esc(painel.semPendencia.join(', '))}.</p>` : ''}</article>`;
 }
 
