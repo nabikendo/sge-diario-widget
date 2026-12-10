@@ -130,7 +130,7 @@ export default function App() {
     if (perfilEscola) { setSecao(x.tipo === 'professor' ? 'professores' : x.tipo === 'turma' ? 'turmas-escola' : 'componentes'); setFoco({ tipo: x.tipo, chave: x.chave }); }
     else { setSecao('turmas'); setAberta(x.turma); }
   };
-  const sair = async () => { if (confirm('Sair do SGE neste computador? Você precisará entrar de novo para sincronizar.')) { await sge.sairDoSge(); setLogado(false); } };
+  const sair = async () => { if (confirm('Sair do SGE neste computador? Depois, clique em Entrar no SGE para usar outra conta e sincronizar de novo.')) { await sge.sairDoSge(); setLogado(false); } };
   const fecharDetalhe = useCallback(() => setAbertaChave(null), []);
   const setAberta = (t) => setAbertaChave(t ? `${t.id}/${t.disciplina}` : null);
   // O painel aberto acompanha a sincronização: sempre mostra a leitura mais recente da turma.
@@ -153,7 +153,7 @@ export default function App() {
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
         busca={busca} aoBuscar={buscar} refBusca={campoBusca} painel={painel} sincronizando={sincronizando} logado={logado}
-        modoEscola={perfilEscola} aoSincronizar={sincronizar} aoEntrar={() => sge.entrar()} aoAbrirSge={() => sge.abrirSge()}
+        modoEscola={perfilEscola} aoSincronizar={sincronizar} aoEntrar={() => sge.entrar()} aoSair={sair} aoAbrirSge={() => sge.abrirSge()}
       />
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">

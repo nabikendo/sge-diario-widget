@@ -1,4 +1,4 @@
-import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
+import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, LogOut, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
 
 /** Perfil Servidor (professor). */
@@ -50,7 +50,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
 }
 
 /** Barra superior: título, busca global e botão de status da sincronização. */
-export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, painel, sincronizando, logado, modoEscola, aoSincronizar, aoEntrar, aoAbrirSge }) {
+export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, painel, sincronizando, logado, modoEscola, aoSincronizar, aoEntrar, aoSair, aoAbrirSge }) {
   return (
     <header data-nao-imprimir className="grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
       <div className="min-w-0">
@@ -90,6 +90,12 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
             <span className={`size-2 rounded-full ${sincronizando ? 'bg-lavanda-solido animate-pulse' : painel ? 'bg-emdia' : 'bg-tinta-suave/40'}`} aria-hidden />
             <span className="hidden xl:inline">{sincronizando ? 'Sincronizando…' : painel ? `Sincronizado ${tempoRelativo(painel.atualizadoEm)}` : 'Sincronizar'}</span>
             <RefreshCw size={16} className={`text-tinta-suave ${sincronizando ? 'animate-spin' : ''}`} aria-hidden />
+          </button>
+        )}
+        {logado !== false && aoSair && (
+          <button type="button" onClick={aoSair} title="Sair do SGE para entrar com outra conta" aria-label="Trocar de conta"
+            className="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition hover:bg-white active:scale-[0.98]">
+            <LogOut size={16} className="text-tinta-suave" aria-hidden /><span className="hidden xl:inline">Trocar de conta</span>
           </button>
         )}
       </div>
