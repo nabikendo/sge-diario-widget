@@ -114,6 +114,11 @@ async function apagarDados() {
   await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json', 'lancamentos.json'].map((n) => fs.rm(arquivo(n), { force: true })));
 }
 
+/** Zera só os históricos (professor e coordenação); o painel atual e as configurações ficam. */
+async function zerarHistorico() {
+  await Promise.all(['historico.json', 'historico-coordenacao.json'].map((n) => fs.rm(arquivo(n), { force: true })));
+}
+
 /** Grava o resultado da fusão com a cópia da nuvem (painéis e históricos). */
 async function restaurarCopia({ painel, coordenacao, historico, historicoCoordenacao }) {
   if (painel) await gravar('painel.json', painel);
@@ -122,4 +127,4 @@ async function restaurarCopia({ painel, coordenacao, historico, historicoCoorden
   await gravar('historico-coordenacao.json', (historicoCoordenacao ?? []).slice(-120));
 }
 
-module.exports = { lerLancamentos, gravarLancamentos, lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, CONFIG_PADRAO };
+module.exports = { lerLancamentos, gravarLancamentos, lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, zerarHistorico, CONFIG_PADRAO };

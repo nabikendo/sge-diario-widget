@@ -55,6 +55,7 @@ export const sge = ponte ?? {
   aoPerfil: nada, aoCoordenacao: nada, aoTurmasEscola: nada, aoFimSync: nada, aoAtualizacao: nada,
   sairDoSge: async () => {},
   obterHistorico: async () => exemploHistorico,
+  zerarHistorico: async () => {},
   obterConfig: async () => ({ ...CONFIG_EXEMPLO, intervaloMin: 30, incluirDiversificada: false, incluirAee: false, abrirComWindows: false, abrirMaximizado: true, versao: 'exemplo', pastaDados: '' }),
   salvarConfig: async (c) => ({ ...CONFIG_EXEMPLO, intervaloMin: 30, incluirDiversificada: false, incluirAee: false, abrirComWindows: false, abrirMaximizado: true, versao: 'exemplo', ...c }),
   abrirPastaDados: async () => {},

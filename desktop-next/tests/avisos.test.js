@@ -49,8 +49,24 @@ test('comparação semanal e mensagens', async () => {
   assert.deepEqual(d.pioraram.map((i) => i.chave), ['Beto']);
   const prof = { id: '1', nome: 'ANA MARIA SOUZA', itens: [{ turma: '33.01', componente: 'Química', datas: ['2026-11-03', '2026-11-05'], chamada: ['2026-11-05'], planos: { planoAula: 1, planoCurso: 0, pei: 0 } }] };
   const msg = mensagemProfessor(prof, { prazo: 'até sexta' });
-  assert.match(msg, /Olá, Ana!/); assert.match(msg, /Conteúdo: 03\/11, 05\/11 \| Chamada: 05\/11 \| 1 plano de aula/); assert.match(msg, /até sexta/);
+  assert.match(msg, /Olá, Ana! Tudo bem\?/); assert.match(msg, /\*33\.01\* · Química\nConteúdo: 03\/11 e 05\/11\nChamada: 05\/11\nPlanejamento: 1 plano de aula/); assert.match(msg, /Consegue regularizar até sexta\?/);
   assert.equal(mensagensEmLote([{ id: '', nome: 'X', itens: [] }, prof]).length, 1);
+});
+
+test('mensagem de cobrança: turma curta, nomes legíveis e datas resumidas', async () => {
+  const { mensagemProfessor, nomeLegivel, codigoDaTurma, resumirDatas } = await import('../src/lib/mensagens.mjs');
+  assert.equal(nomeLegivel('LÍNGUA PORTUGUESA E SUAS LITERATURAS – REDAÇÃO'), 'Língua Portuguesa e suas Literaturas – Redação');
+  assert.equal(nomeLegivel('PROJETO INTEGRADOR II .'), 'Projeto Integrador II');
+  assert.equal(nomeLegivel('Matemática'), 'Matemática');
+  assert.equal(codigoDaTurma('115.09/VESP.IFA.PAR.ANL- LGG/CHSA - A LINGUAGEM ARGUMENTATIVA'), '115.09/VESP.IFA.PAR.ANL');
+  assert.equal(codigoDaTurma('13.03/EM.VESP-ANL'), '13.03/EM.VESP-ANL');
+  assert.equal(resumirDatas(['2026-12-10', '2026-10-31']), '31/10 e 10/12');
+  assert.equal(resumirDatas(['2026-08-14', '2026-08-21', '2026-08-28', '2026-09-03', '2026-12-10']), '5 dias, entre 14/08 e 10/12');
+  const prof = { id: '1', nome: 'RAFAELA', itens: [{ turma: '13.03/EM.VESP-ANL', componente: 'LÍNGUA PORTUGUESA', datas: ['2026-11-04'], chamada: [], planos: { planoAula: 2, planoCurso: 1, pei: 2 } }] };
+  const msg = mensagemProfessor(prof, { prazo: 'até sexta-feira', coordenador: 'Coordenação' });
+  assert.match(msg, /Planejamento: 2 planos de aula, 1 plano de curso e 2 PEI/);
+  assert.doesNotMatch(msg, /Chamada/); // sem pendência de chamada, a linha não aparece
+  assert.match(msg, /Obrigado!\nCoordenação$/);
 });
 
 test('visão da coordenação: período, agrupamentos e resumo', async () => {

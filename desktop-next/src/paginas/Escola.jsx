@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { School, Printer, MessageSquareText, X, Copy, Check, TrendingDown, TrendingUp, ChevronRight, ChevronDown, FileText, FileSpreadsheet, Files } from 'lucide-react';
+import { School, Printer, MessageSquareText, X, Copy, Check, TrendingDown, TrendingUp, ChevronRight, ChevronDown, FileText, FileSpreadsheet, Files, Trash2 } from 'lucide-react';
 import { sge } from '../lib/sge';
 import Painel from '../components/Painel';
 import GraficoBarras from '../components/GraficoBarras';
@@ -25,7 +25,8 @@ function usarEscola() {
   }, []);
   const painel = dados?.painel ?? null;
   const visao = useMemo(() => (painel ? visaoPeriodo(painel, periodo) : null), [painel, periodo]);
-  return { dados, historico, periodo: visao?.periodo ?? periodo, escolhido: periodo, setPeriodo, painel, visao };
+  const zerarHistorico = async () => { if (confirm('Zerar o histórico de sincronizações deste computador? O painel atual e os dados no SGE não são afetados.')) { await sge.zerarHistorico(); setHistorico([]); } };
+  return { dados, historico, zerarHistorico, periodo: visao?.periodo ?? periodo, escolhido: periodo, setPeriodo, painel, visao };
 }
 
 /** Coordenação (perfil Unidade escolar): só consulta. Uma seção por vez; todas partem dos mesmos dados lidos do SGE. */
@@ -315,6 +316,9 @@ function HistoricoEscola({ e }) {
   if (!lista.length) return <p className="rounded-2xl bg-white/60 p-6 text-center text-tinta-suave">O histórico da escola começa a ser registrado a cada leitura. Volte depois de algumas leituras.</p>;
   return (
     <>
+      <div data-nao-imprimir className="mb-3 flex justify-end">
+        <button type="button" onClick={e.zerarHistorico} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-pendente-forte ring-1 ring-rose-200 transition hover:bg-rose-50"><Trash2 size={16} /> Zerar histórico</button>
+      </div>
       <section className="surgir vidro rounded-3xl p-6">
         <div className="flex items-baseline justify-between"><h2 className="text-[15px] font-semibold">Pendências da escola no bimestre</h2><span className="text-xs text-tinta-suave">última leitura de cada dia</span></div>
         <GraficoBarras descricao="Gráfico de pendências da escola por dia" dados={porDia.map(([dia, h]) => ({ rotulo: brData(dia), valor: h.total, titulo: `${brData(dia)}: ${h.total}` }))} />

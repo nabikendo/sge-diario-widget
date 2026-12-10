@@ -69,8 +69,10 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             client.bimestreFiltro = bimestre
             cliente = client
             // Dois perfis no SGE: Servidor (professor) e Unidade escolar (coordenação). Cada um tem seu painel.
-            val escola = withTimeout(30_000L) { withContext(Dispatchers.IO) { client.ehPerfilEscola() } }
-            SgeSessaoStore.salvar(ctx, client.perfilObservado)
+            val escola = if (coordenacao && SgeSessaoStore.confirmadoRecentemente(ctx, PerfilSge.COORDENACAO)) true else {
+                withTimeout(30_000L) { withContext(Dispatchers.IO) { client.ehPerfilEscola() } }
+                    .also { SgeSessaoStore.salvar(ctx, client.perfilObservado) }
+            }
             if (escola) {
                 if (coordenacao) return sincronizarCoordenacao(client, alvo!!)
                 guardarDiagnostico("Perfil Unidade escolar ativo; painel do professor preservado", client)
