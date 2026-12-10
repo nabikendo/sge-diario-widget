@@ -19,6 +19,14 @@ on:
         description: 'Executar apenas o envio para o teste fechado'
         type: boolean
         default: false
+      somente_desktop:
+        description: 'Versão só do desktop: não gera o APK nem envia à Play Store'
+        type: boolean
+        default: false
+      incluir_mac:
+        description: 'Gerar também os .dmg do Mac (a fila de macOS do GitHub pode demorar)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -44,6 +52,7 @@ jobs:
         env:
           SGE_VERSAO_MANUAL: ${{ inputs.versao }}
           SGE_SOMENTE_TESTE_FECHADO: ${{ inputs.somente_teste_fechado }}
+          SGE_SOMENTE_DESKTOP: ${{ inputs.somente_desktop }}
           SGE_COMMIT_ANTERIOR: ${{ github.event.before }}
         run: |
           SGE_VERSAO="${SGE_VERSAO_MANUAL:-$(cat release/versao.txt)}"
@@ -69,7 +78,7 @@ jobs:
           if [[ "$estavel" != true ]] && git rev-parse -q --verify "refs/tags/v$SGE_VERSAO" > /dev/null; then
             base="v$SGE_VERSAO"
           fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || -z "$base" ]]; then
+          if [[ ( "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SGE_SOMENTE_DESKTOP" != true ) || -z "$base" ]]; then
             echo "android=true" >> "$GITHUB_OUTPUT"
           elif [[ -n "$(git diff --name-only "$base" "$GITHUB_SHA" -- app AndroidManifest.xml '*.gradle.kts' gradle.properties gradle scripts/metadata-atualizacao.py)" ]]; then
             echo "android=true" >> "$GITHUB_OUTPUT"
@@ -147,7 +156,7 @@ jobs:
             desktop-next/release-dist/latest-linux.yml
   desktop-mac:
     needs: versao
-    if: github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true'
+    if: github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true' && github.event.inputs.incluir_mac != 'false'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
