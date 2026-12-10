@@ -95,7 +95,7 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
         {logado !== false && aoSair && (
           <button type="button" onClick={aoSair} title="Sair do SGE para entrar com outra conta" aria-label="Trocar de conta"
             className="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition hover:bg-white active:scale-[0.98]">
-            <LogOut size={16} className="text-tinta-suave" aria-hidden /><span className="hidden xl:inline">Trocar de conta</span>
+            <LogOut size={16} className="text-tinta-suave" aria-hidden /><span className="hidden 2xl:inline">Trocar de conta</span>
           </button>
         )}
       </div>
