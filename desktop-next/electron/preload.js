@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   aoFimSync: ouvir('sync:fim'),
   aoAtualizacao: ouvir('app:atualizacao'),
   obterHistorico: () => ipcRenderer.invoke('historico:obter'),
+  zerarHistorico: () => ipcRenderer.invoke('historico:zerar'),
   obterConfig: () => ipcRenderer.invoke('config:obter'),
   salvarConfig: (parcial) => ipcRenderer.invoke('config:salvar', parcial),
   abrirPastaDados: () => ipcRenderer.invoke('dados:abrirPasta'),

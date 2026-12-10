@@ -315,13 +315,18 @@ ipcMain.handle('frequencia:verificar', async () => {
 });
 // Lançamento offline (rascunhos de conteúdo e chamada). Salvar no SGE só chega aqui depois da confirmação na interface.
 const tentar = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { return { erro: e.message || 'Falha.' }; } };
+// O lançamento é só do perfil Servidor (professor): a coordenação consulta, não lança.
+const soProfessor = (fn) => tentar(async (...a) => {
+  if ((await armazenamento.lerEstado()).perfil === 'escola') throw new Error('O lançamento é só do perfil Servidor (professor).');
+  return fn(...a);
+});
 ipcMain.handle('lancamento:obter', tentar(() => lancamento.obter()));
-ipcMain.handle('lancamento:salvarConteudo', tentar((_e, r) => lancamento.salvarConteudo(r)));
-ipcMain.handle('lancamento:salvarChamada', tentar((_e, c) => lancamento.salvarChamada(c)));
+ipcMain.handle('lancamento:salvarConteudo', soProfessor((_e, r) => lancamento.salvarConteudo(r)));
+ipcMain.handle('lancamento:salvarChamada', soProfessor((_e, c) => lancamento.salvarChamada(c)));
 ipcMain.handle('lancamento:remover', tentar((_e, tipo, id) => lancamento.remover(tipo, id)));
 ipcMain.handle('lancamento:limpar', tentar(() => lancamento.limparEnviados()));
-ipcMain.handle('lancamento:baixarAlunos', tentar((_e, turmaId, dataIso) => lancamento.baixarAlunos(String(turmaId), String(dataIso))));
-ipcMain.handle('lancamento:enviar', tentar((_e, opcoes) => lancamento.enviar({ tipo: opcoes?.tipo ?? null, id: opcoes?.id ?? null, salvar: opcoes?.salvar !== false })));
+ipcMain.handle('lancamento:baixarAlunos', soProfessor((_e, turmaId, dataIso) => lancamento.baixarAlunos(String(turmaId), String(dataIso))));
+ipcMain.handle('lancamento:enviar', soProfessor((_e, opcoes) => lancamento.enviar({ tipo: opcoes?.tipo ?? null, id: opcoes?.id ?? null, salvar: opcoes?.salvar !== false })));
 ipcMain.handle('perfil:trocar', (_e, alvo) => janelaSge.trocarPerfil(alvo === 'servidor' ? 'servidor' : 'unidade'));
 ipcMain.handle('app:atualizar', () => atualizador.instalarAgora());
 ipcMain.handle('app:verificar', () => atualizador.verificar());
@@ -347,6 +352,7 @@ ipcMain.handle('sge:sair', async () => {
   enviar('sge:sessao', { logado: false });
 });
 ipcMain.handle('historico:obter', () => armazenamento.lerHistorico());
+ipcMain.handle('historico:zerar', () => armazenamento.zerarHistorico());
 ipcMain.handle('config:obter', async () => ({ ...(await armazenamento.lerConfig()), versao: app.getVersion(), pastaDados: app.getPath('userData'), sistema: plataforma.nomeSistema }));
 ipcMain.handle('config:salvar', async (_e, parcial) => {
   const config = await armazenamento.gravarConfig(parcial);
@@ -418,7 +424,15 @@ if (unico) app.whenReady().then(async () => {
   // Primeira leitura ao abrir; depois no intervalo escolhido e ao voltar da suspensão.
   vitrine.webContents.once('did-finish-load', () => sincronizarEAvisar());
   agendar(config);
-  atualizador.iniciar((info) => enviar('app:atualizacao', info));
+  let versaoAvisada = null;
+  atualizador.iniciar((info) => {
+    enviar('app:atualizacao', info);
+    // Com a janela na bandeja ninguém vê a faixa dentro do app: avisa também pelo sistema, uma vez por versão.
+    if (info.estado === 'pronta' && info.versao !== versaoAvisada) {
+      versaoAvisada = info.versao;
+      notificar({ titulo: 'Nova versão do SGE Diário', corpo: `A versão ${info.versao} está pronta. Abra o app e clique em Reiniciar agora, ou ela será instalada ao sair.` });
+    }
+  });
   // Ao voltar da suspensão, sincroniza assim que a rede voltar (Wi-Fi costuma levar alguns segundos).
   powerMonitor.on('resume', () => setTimeout(async () => { if (await esperarRede(90_000)) sincronizarEAvisar(); else semRede = true; }, 10_000));
   // Uma sincronização automática pulada por falta de rede roda quando a conexão volta.

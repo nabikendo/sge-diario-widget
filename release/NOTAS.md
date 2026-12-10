@@ -1,7 +1,11 @@
-SGE Diário 2.13.1
+SGE Diário 2.14.0
 
 ### Desktop
-- **Relatório de pendências mais fiel:** quando o app não consegue conferir se faltam planos (por exemplo, o professor ainda não definiu a periodicidade do Plano de aula no SGE), o relatório deixa de mostrar "Em dia" e passa a mostrar "Não verificado: defina a periodicidade ao cadastrar o primeiro plano." A capa do PDF avisa quantas turmas ficaram assim.
+- **Trocar de conta com um clique:** novo botão ao lado de "Sincronizado" na barra superior. Ele sai do SGE neste computador; depois, "Entrar no SGE" abre o login da outra conta e o app sincroniza sozinho.
+- **Zerar histórico:** novo botão nas telas de Histórico (professor e coordenação) e em Configurações. Apaga só o histórico de sincronizações; o painel atual e o SGE não são afetados.
+- **Mensagem de cobrança mais enxuta:** a turma aparece pelo código do SGE, o componente com nome legível, e listas longas de datas viram "28 dias, entre 14/08 e 10/12". Cada turma ganha seu bloco, com Conteúdo, Chamada e Planejamento em linhas separadas.
+- **Aviso de versão nova:** além da faixa dentro do app, o sistema agora mostra uma notificação quando a atualização termina de baixar.
+- **Lançamento só para o professor:** o lançamento offline fica restrito ao perfil Servidor; no perfil Unidade escolar ele não abre nem envia.
 
 ### Android
-- Sem mudanças nesta versão. O APK é o mesmo da 2.13.0.
+- **Fila da coordenação mais rápida:** respostas do SGE que só dependem da turma (lista de componentes, página de planejamento e período letivo) passam a ser lidas uma vez por turma, e o perfil não é conferido de novo a cada turma da fila.
