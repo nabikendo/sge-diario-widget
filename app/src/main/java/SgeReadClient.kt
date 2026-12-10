@@ -23,6 +23,16 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     private val grades = mutableMapOf<String, String>()
     private val conteudosHtml = mutableMapOf<String, String>()
     private val frequenciaHtml = mutableMapOf<String, String>()
+    // Respostas que só dependem da turma: reaproveitadas entre os componentes dela durante a mesma consulta.
+    private val gradesDaTurma = mutableMapOf<String, JSONArray>()
+    private val paginaPlanejamento = mutableMapOf<String, String>()
+    private val periodoLetivo = mutableMapOf<String, JSONObject>()
+    private fun gradesDe(turmaId: String): JSONArray = gradesDaTurma.getOrPut(turmaId) {
+        JSONObject(request("/PlanejamentoTurma/CarregueGradesEscolares", mapOf("turmaId" to turmaId))).getJSONArray("grades")
+    }
+    private fun periodoLetivoDe(turmaId: String): JSONObject = periodoLetivo.getOrPut(turmaId) {
+        JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to turmaId, "bimestre" to "", "mes" to "")))
+    }
     val historico = mutableListOf<String>()
     private val base = "https://sge.seduc.to.pontoid.com.br"
     /** As consultas só leem dados; repetir é seguro. Cobre DNS/rede instáveis de madrugada ("Unable to resolve host"). */
@@ -86,7 +96,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
 
     /** Componentes curriculares da turma (o SGE lista só os que ela tem). */
     fun disciplinasDaTurma(turmaId: String): List<String> {
-        val a = JSONObject(request("/PlanejamentoTurma/CarregueGradesEscolares", mapOf("turmaId" to turmaId))).getJSONArray("grades")
+        val a = gradesDe(turmaId)
         return (0 until a.length()).map { a.getJSONObject(it).optString("Descricao").trim() }.filter { it.isNotEmpty() }.distinct().sorted()
     }
 
@@ -291,7 +301,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     fun gradeEscolar(t: TurmaMonitorada): String? = try { grade(t) } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
 
     private fun grade(t: TurmaMonitorada): String = grades.getOrPut(t.id + "/" + t.disciplina) {
-        val a = JSONObject(request("/PlanejamentoTurma/CarregueGradesEscolares", mapOf("turmaId" to t.id))).getJSONArray("grades")
+        val a = gradesDe(t.id)
         (0 until a.length()).map { a.getJSONObject(it) }.singleOrNull {
             it.optString("Descricao").equals(t.disciplina, true)
         }?.get("Codigo")?.toString() ?: error("Componente não identificado")
@@ -312,7 +322,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         SgeParsing.conteudos(html, t.disciplina, LocalDate.now(), janelaDoFiltro(t.id))
     }
     fun frequencia(t: TurmaMonitorada): ResultadoModulo = consulta {
-        val j = JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to t.id, "bimestre" to "", "mes" to "")))
+        val j = periodoLetivoDe(t.id)
         val format = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val inicio = LocalDate.parse(j.getString("dataInicio"), format)
         val fim = minOf(LocalDate.now(), LocalDate.parse(j.getString("dataFim"), format))
@@ -358,7 +368,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         return SgeParsing.alunos(r.optString("html"))
     }
     fun planos(t: TurmaMonitorada, tipoNome: String): ResultadoModulo = consulta {
-        val page = Jsoup.parse(request("/planejamentoturma", mapOf("turmaId" to t.id)))
+        val page = Jsoup.parse(paginaPlanejamento.getOrPut(t.id) { request("/planejamentoturma", mapOf("turmaId" to t.id)) })
         val opcoesTipo = page.select("#TipoDeRegistroPedagogicoId option")
         // Nome exato primeiro; depois prefixo (o SGE mostra "PEI - Plano de Ensino Individualizado").
         val tipo = (opcoesTipo.singleOrNull { it.text().trim().equals(tipoNome, true) }
@@ -402,7 +412,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         periodicidadeLida = SgeComplementos.periodicidade((0 until periodos.length()).map { periodos.getJSONObject(it).optString("Descricao") })
         val calendario = Jsoup.parse(conteudosHtml[t.id + "/" + t.disciplina] ?: error("Calendário de aulas não verificado"))
         val mesesComAula = SgeParsing.mesesComAula(calendario)
-        val limites = JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to t.id, "bimestre" to "", "mes" to "")))
+        val limites = periodoLetivoDe(t.id)
         val formato = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val inicioLetivo = LocalDate.parse(limites.getString("dataInicio"), formato)
         val fimLetivo = LocalDate.parse(limites.getString("dataFim"), formato)
