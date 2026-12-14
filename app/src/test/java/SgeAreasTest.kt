@@ -17,6 +17,9 @@ class SgeAreasTest {
         assertEquals("Matemática", SgeAreas.area("Matemática"))
         assertNull(SgeAreas.area("Projeto de Vida"))
         assertNull(SgeAreas.area(""))
+        assertEquals("Linguagens", SgeAreas.area("LÍNGUA PORTUGUESA E SUAS LITERATURAS – REDAÇÃO"))
+        assertNull(SgeAreas.area("LETRAMENTO EM LINGUA PORTUGUESA"))
+        assertNull(SgeAreas.area("Artesanato"))
     }
 
     @Test fun referenciaDoColegaDaAreaSenaoBimestralForaDaBnccNada() {

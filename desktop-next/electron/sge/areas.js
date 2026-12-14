@@ -17,7 +17,8 @@ const AREAS = [
 function areaBncc(componente) {
   const c = normalizarSge(String(componente ?? '')).toLowerCase();
   if (!c) return null;
-  for (const [area, nomes] of AREAS) if (nomes.includes(c)) return area;
+  // Pelo começo do nome: "Língua Portuguesa e suas Literaturas – Redação" é Linguagens; "Letramento em Língua Portuguesa" não.
+  for (const [area, nomes] of AREAS) if (nomes.some((n) => c === n || c.startsWith(`${n} `))) return area;
   return null;
 }
 
