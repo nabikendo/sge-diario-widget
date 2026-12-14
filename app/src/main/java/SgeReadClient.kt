@@ -136,6 +136,8 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     /** "turmaId|componente normalizado|tipo" -> código da periodicidade definida no SGE (referência para colegas da mesma área). */
     val codigosPeriodicidade = mutableMapOf<String, String>()
     private val alunosPei = mutableMapOf<String, List<AlunoDaTurma>>()
+    /** Algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura (formato confirmado). */
+    private var formatoPeiConfirmado = false
     private var letivosLidos = false
     private var letivos: Set<LocalDate>? = null
 
@@ -501,11 +503,14 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 val elegiveis = JSONObject(request("/PlanejamentoTurma/ObtenhaAlunosElegiveis", mapOf(
                     "planejamentoId" to "0", "turmaId" to t.id, "tipoDeRegistroPedagogicoId" to tipo,
                     "gradeEscolarId" to gradeId, "periodicidade" to periodicidade, "periodos" to codigo))).getJSONArray("alunos")
+                fun campo(a: JSONObject, re: Regex) = a.keys().asSequence().firstOrNull { k -> re.containsMatchIn(k) && a.opt(k) is String }?.let { a.getString(it) }
                 val lidos = (0 until elegiveis.length()).map { elegiveis.getJSONObject(it) }.map { a ->
-                    a.get("Codigo").toString() to a.keys().asSequence().firstOrNull { k -> Regex("situa|status", RegexOption.IGNORE_CASE).containsMatchIn(k) && a.opt(k) is String }?.let { a.getString(it) }
+                    SgeAreas.Elegivel(a.get("Codigo").toString(), campo(a, Regex("situa|status", RegexOption.IGNORE_CASE)), campo(a, Regex("nome|name", RegexOption.IGNORE_CASE)))
                 }
                 // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
-                val (alunos, conferido) = SgeAreas.filtrarCursando(lidos, alunosParaPei(t))
+                val filtro = SgeAreas.filtrarCursando(lidos, alunosParaPei(t), atribuicoes.values.flatten(), formatoPeiConfirmado)
+                if (filtro.formatoConfirmado) formatoPeiConfirmado = true
+                val (alunos, conferido) = filtro.codigos to filtro.conferido
                 if (!conferido && lidos.isNotEmpty()) avisoCursando = "Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando."
                 ausentes += (alunos - (atribuicoes[codigo] ?: emptySet())).size
             }

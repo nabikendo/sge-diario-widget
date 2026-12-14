@@ -196,6 +196,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
 
   /** Estudantes do Diário de Classe por turma (para o PEI contar só quem está cursando). */
   const alunosPorTurma = new Map();
+  let formatoPeiConfirmado = false; // algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura
   async function alunosParaPei(t) {
     if (!alunosPorTurma.has(t.id)) {
       let lista = [];
@@ -282,7 +283,9 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       });
       const cobertos = atribuicoes.get(codigo) ?? new Set();
       // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
-      const { codigos, conferido } = A.filtrarCursando(alunos, await alunosParaPei(t));
+      const idsConhecidos = [...atribuicoes.values()].flatMap((x) => [...x]);
+      const { codigos, conferido, formatoConfirmado } = A.filtrarCursando(alunos, await alunosParaPei(t), { idsConhecidos, formatoConfirmado: formatoPeiConfirmado });
+      if (formatoConfirmado) formatoPeiConfirmado = true;
       if (!conferido && alunos.length) avisoCursando = 'Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando.';
       ausentes += new Set(codigos.filter((a) => !cobertos.has(a))).size;
     }

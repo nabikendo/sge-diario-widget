@@ -39,16 +39,21 @@ test('PEI: só estudantes cursando contam; quem não aparece no diário não con
     { id: '11', cursando: false }, // transferido
     { id: '12', cursando: true },
   ]; // 13 não aparece em "somente ativos"
-  assert.deepEqual(filtrarCursando(elegiveis, alunos), { codigos: ['10', '12'], conferido: true });
+  assert.deepEqual(filtrarCursando(elegiveis, alunos), { codigos: ['10', '12'], conferido: true, formatoConfirmado: true });
 });
 
 test('PEI: situação enviada pelo SGE também filtra; sem diário não filtra; transferida sozinha não conta', () => {
   assert.deepEqual(filtrarCursando([{ Codigo: 1, Situacao: 'Cursando' }, { Codigo: 2, Situacao: 'Transferido' }], []),
-    { codigos: ['1'], conferido: false });
-  // Única elegível já transferida da escola (cursou só o 1º semestre): não aparece no diário e não conta.
-  assert.deepEqual(filtrarCursando([{ Codigo: 900 }], [{ id: '1', cursando: true }, { id: '2', cursando: true }]),
-    { codigos: [], conferido: true });
-  assert.deepEqual(filtrarCursando([], [{ id: '1', cursando: true }]), { codigos: [], conferido: true });
+    { codigos: ['1'], conferido: false, formatoConfirmado: false });
+  const diario = [{ id: '1', nome: 'Ana', cursando: true }, { id: '2', nome: 'Bia', cursando: true }];
+  // Única elegível já transferida (cursou só o 1º semestre), com o formato dos códigos confirmado: não conta.
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }], diario, { formatoConfirmado: true }).codigos, []);
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }], diario, { idsConhecidos: ['2'] }), { codigos: [], conferido: true, formatoConfirmado: true });
+  // Sem confirmação, código que não bate pode ser só formato diferente: conta como antes e avisa (não zera).
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }, { Codigo: 901 }], diario), { codigos: ['900', '901'], conferido: false, formatoConfirmado: false });
+  // Códigos de outro formato, mas o SGE manda o nome: casa pelo nome e mantém o código do SGE.
+  assert.deepEqual(filtrarCursando([{ Codigo: 900, Nome: 'ANA' }, { Codigo: 901, Nome: 'Carla' }], diario).codigos, ['900']);
+  assert.deepEqual(filtrarCursando([], [{ id: '1', cursando: true }]).codigos, []);
 });
 
 test('código da periodicidade bimestral no seletor do formulário', () => {

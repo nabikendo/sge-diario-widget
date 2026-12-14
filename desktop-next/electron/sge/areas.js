@@ -62,20 +62,36 @@ function pedidosDeEstimativa(lidos = [], chaves = []) {
 const rotuloEstimado = (base) => `estimado · base: ${base}`;
 
 /**
- * PEI: só estudantes cursando contam. `elegiveis` vem do SGE ({ Codigo, ... }); `alunos` é o Diário de Classe
- * ({ id = AlunoTurmaId, cursando }). Quem foi transferido ou não aparece no diário não conta, mesmo que tenha
- * cursado um período anterior. Só sem lista de alunos o filtro não é aplicado (conferido = false).
+ * PEI: só estudantes cursando contam. `elegiveis` vem do SGE ({ Codigo, nome?, situação? }); `alunos` é o Diário de
+ * Classe ({ id = AlunoTurmaId, nome, cursando }). Cada elegível é procurado no diário pelo código e, se o SGE mandar o
+ * nome, também pelo nome. Quem foi transferido ou não aparece no diário não conta, mesmo que tenha cursado um período
+ * anterior, desde que o formato dos códigos esteja confirmado: algum elegível (desta ou de outra turma, `formatoConfirmado`)
+ * ou algum estudante de PEI já cadastrado (`idsConhecidos`) bate com o diário. Sem essa confirmação, um código que não
+ * bate pode ser só formato diferente: conta como antes e devolve conferido = false (o app avisa), em vez de zerar.
  */
-function filtrarCursando(elegiveis = [], alunos = []) {
-  const situacaoTexto = (a) => {
-    const k = Object.keys(a ?? {}).find((x) => /situa|status/i.test(x) && typeof a[x] === 'string' && a[x].trim());
+function filtrarCursando(elegiveis = [], alunos = [], { idsConhecidos = [], formatoConfirmado = false } = {}) {
+  const texto = (a, re) => {
+    const k = Object.keys(a ?? {}).find((x) => re.test(x) && typeof a[x] === 'string' && a[x].trim());
     return k ? a[k] : '';
   };
   // Situação que o próprio SGE manda junto (quando manda) vale primeiro.
-  const pelaSituacao = elegiveis.filter((a) => { const s = situacaoTexto(a); return !s || /cursando/i.test(s); });
-  if (!alunos.length) return { codigos: pelaSituacao.map((a) => String(a.Codigo)), conferido: false };
-  const cursando = new Set(alunos.filter((a) => a.cursando).map((a) => String(a.id)));
-  return { codigos: pelaSituacao.map((a) => String(a.Codigo)).filter((c) => cursando.has(c)), conferido: true };
+  const pelaSituacao = elegiveis.filter((a) => { const s = texto(a, /situa|status/i); return !s || /cursando/i.test(s); });
+  const todosCodigos = pelaSituacao.map((a) => String(a.Codigo));
+  if (!alunos.length) return { codigos: todosCodigos, conferido: false, formatoConfirmado };
+  const porId = new Map(alunos.map((a) => [String(a.id), a]));
+  const nomeChave = (n) => normalizarSge(String(n ?? '')).toLowerCase();
+  const porNome = new Map(alunos.filter((a) => a.nome).map((a) => [nomeChave(a.nome), a]));
+  let peloId = false;
+  const achados = pelaSituacao.map((e) => {
+    const id = porId.get(String(e.Codigo));
+    if (id) { peloId = true; return id; }
+    const nome = texto(e, /nome|name/i);
+    return nome ? porNome.get(nomeChave(nome)) ?? null : null;
+  });
+  const confirmado = formatoConfirmado || peloId || idsConhecidos.some((x) => porId.has(String(x)));
+  const algumPeloNome = achados.some(Boolean);
+  if (!confirmado && !algumPeloNome && pelaSituacao.length) return { codigos: todosCodigos, conferido: false, formatoConfirmado: false };
+  return { codigos: pelaSituacao.filter((e, i) => achados[i]?.cursando).map((e) => String(e.Codigo)), conferido: true, formatoConfirmado: confirmado };
 }
 
 module.exports = { areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando };

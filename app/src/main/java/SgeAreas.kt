@@ -57,15 +57,30 @@ object SgeAreas {
         return r
     }
 
+    /** Estudante elegível ao PEI como o SGE devolve: código, situação e nome (quando vierem). */
+    data class Elegivel(val codigo: String, val situacao: String? = null, val nome: String? = null)
+    data class FiltroPei(val codigos: Set<String>, val conferido: Boolean, val formatoConfirmado: Boolean)
+
     /**
-     * PEI: só estudantes cursando contam. [elegiveis]: código → situação enviada pelo SGE (se houver).
-     * [alunos]: Diário de Classe (id = AlunoTurmaId). Transferidos e quem não aparece no diário não contam, mesmo
-     * que tenham cursado um período anterior. Só sem lista de alunos o filtro não é aplicado (conferido = false).
+     * PEI: só estudantes cursando contam. Cada elegível é procurado no Diário de Classe (id = AlunoTurmaId) pelo código
+     * e, se o SGE mandar o nome, também pelo nome. Transferidos e quem não aparece no diário não contam, mesmo que tenham
+     * cursado um período anterior, desde que o formato dos códigos esteja confirmado: algum elegível (desta ou de outra
+     * turma, [formatoConfirmado]) ou algum estudante de PEI já cadastrado ([idsConhecidos]) bate com o diário. Sem essa
+     * confirmação, um código que não bate pode ser só formato diferente: conta como antes (conferido = false), sem zerar.
      */
-    fun filtrarCursando(elegiveis: List<Pair<String, String?>>, alunos: List<AlunoDaTurma>): Pair<Set<String>, Boolean> {
-        val pelaSituacao = elegiveis.filter { (_, s) -> s.isNullOrBlank() || s.contains("cursando", true) }.map { it.first }
-        if (alunos.isEmpty()) return pelaSituacao.toSet() to false
-        val cursando = alunos.filter { it.cursando }.map { it.id }.toSet()
-        return pelaSituacao.filter { it in cursando }.toSet() to true
+    fun filtrarCursando(elegiveis: List<Elegivel>, alunos: List<AlunoDaTurma>, idsConhecidos: Collection<String> = emptyList(),
+        formatoConfirmado: Boolean = false): FiltroPei {
+        val pelaSituacao = elegiveis.filter { it.situacao.isNullOrBlank() || it.situacao.contains("cursando", true) }
+        val todos = pelaSituacao.map { it.codigo }.toSet()
+        if (alunos.isEmpty()) return FiltroPei(todos, false, formatoConfirmado)
+        val porId = alunos.associateBy { it.id }
+        val porNome = alunos.filter { it.nome.isNotBlank() }.associateBy { normalizarSge(it.nome) }
+        var peloId = false
+        val achados = pelaSituacao.map { e ->
+            porId[e.codigo]?.also { peloId = true } ?: e.nome?.takeIf { it.isNotBlank() }?.let { porNome[normalizarSge(it)] }
+        }
+        val confirmado = formatoConfirmado || peloId || idsConhecidos.any { it in porId }
+        if (!confirmado && achados.none { it != null } && pelaSituacao.isNotEmpty()) return FiltroPei(todos, false, false)
+        return FiltroPei(pelaSituacao.filterIndexed { i, _ -> achados[i]?.cursando == true }.map { it.codigo }.toSet(), true, confirmado)
     }
 }
