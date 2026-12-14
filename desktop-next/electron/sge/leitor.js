@@ -165,6 +165,10 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
    * da mesma área (ou a padrão: bimestral, semestral no PEI) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
    */
   async function planos(t, tipoNome, { referencia = null } = {}) {
+    // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
+    if (/^plano de aula/i.test(tipoNome) && A.ehProjetoIntegrador(t.disciplina)) {
+      return { total: 0, pendentes: 0, aguardando: 0, aprovados: 0, ausentes: 0, naoSeAplica: true, detalhe: 'Projeto integrador: só o Plano de curso é cobrado.' };
+    }
     const pagina = cheerio.load(await cliente.requisicao('/planejamentoturma', { turmaId: t.id }));
     const opcoes = pagina('#TipoDeRegistroPedagogicoId option').toArray().map((o) => pagina(o));
     const igual = opcoes.filter((o) => o.text().trim().toLowerCase() === tipoNome.toLowerCase());

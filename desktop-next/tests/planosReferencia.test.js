@@ -116,3 +116,14 @@ test('periodicidade já definida: guarda o código para servir de referência e 
   assert.equal(r.estimado, undefined);
   assert.equal(r.ausentes, 1);
 });
+
+test('projeto integrador: Plano de aula não é cobrado (nem consulta o SGE); Plano de curso continua', async () => {
+  const sge = sgeSimulado();
+  const leitor = criarLeitor(sge.cliente);
+  const pi = { id: '1', disciplina: 'PROJETO INTEGRADOR' };
+  const r = await leitor.planos(pi, 'PLANO DE AULA');
+  assert.equal(r.pendentes, 0);
+  assert.equal(r.naoSeAplica, true);
+  assert.equal(sge.chamadas.length, 0);
+});
+

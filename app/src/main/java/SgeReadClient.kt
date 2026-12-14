@@ -377,6 +377,9 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
      * (ou a bimestral) substitui a que o SGE ainda não tem, e o detalhe começa com "Estimado · base: …".
      */
     fun planos(t: TurmaMonitorada, tipoNome: String, referencia: ReferenciaPeriodicidade? = null): ResultadoModulo = consulta {
+        // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
+        if (tipoNome.startsWith("PLANO DE AULA", true) && SgeAreas.ehProjetoIntegrador(t.disciplina))
+            return@consulta ResultadoModulo(0, "Projeto integrador: só o Plano de curso é cobrado.", coberturaCompleta = true)
         val page = Jsoup.parse(paginaPlanejamento.getOrPut(t.id) { request("/planejamentoturma", mapOf("turmaId" to t.id)) })
         val opcoesTipo = page.select("#TipoDeRegistroPedagogicoId option")
         // Nome exato primeiro; depois prefixo (o SGE mostra "PEI - Plano de Ensino Individualizado").

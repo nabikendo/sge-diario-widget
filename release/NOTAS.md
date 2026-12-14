@@ -7,3 +7,6 @@ SGE Diário 2.15.1
 
 ### Relatório por professor (Desktop)
 - **Turmas em dia aparecem:** o PDF de cada professor agora lista também as turmas/componentes sem pendência ("Em dia (nada a fazer)"). Antes elas ficavam de fora, e parecia que a turma não era do professor.
+
+### Projetos integradores (Desktop e Android)
+- **Só o Plano de curso é cobrado:** o "PLANO DE AULA- ELETIVA-TURMAS DIVERSIFICADAS-ELETIVAS (SEMESTRAL)" deixa de aparecer como pendente nos projetos integradores.

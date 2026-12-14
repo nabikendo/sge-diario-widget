@@ -75,4 +75,10 @@ class SgeAreasTest {
         assertNull(SgeParsing.codigoBimestral(org.jsoup.Jsoup.parse("""<input id="TipoPeriodicidade" value="2">""")))
         assertEquals("6", SgeParsing.codigoPeriodicidade(org.jsoup.Jsoup.parse("""<select id="TipoPeriodicidade"><option value="6">Semestral</option></select>"""), "semestral"))
     }
+
+    @Test fun projetoIntegradorPeloNome() {
+        assertTrue(SgeAreas.ehProjetoIntegrador("PROJETO INTEGRADOR"))
+        assertTrue(SgeAreas.ehProjetoIntegrador("Projetos Integradores II"))
+        assertFalse(SgeAreas.ehProjetoIntegrador("Projeto de Vida"))
+    }
 }

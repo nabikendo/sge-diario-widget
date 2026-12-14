@@ -21,6 +21,9 @@ function areaBncc(componente) {
   return null;
 }
 
+/** Projeto integrador (ex.: "PROJETO INTEGRADOR", "Projetos Integradores II"): só o Plano de curso é cobrado. */
+const ehProjetoIntegrador = (componente) => /projetos? integrador/.test(normalizarSge(String(componente ?? '')).toLowerCase());
+
 /**
  * Referência para um componente sem periodicidade: o primeiro colega (ordem alfabética) da mesma área,
  * na mesma turma, com periodicidade definida para o mesmo tipo de plano.
@@ -94,4 +97,4 @@ function filtrarCursando(elegiveis = [], alunos = [], { idsConhecidos = [], form
   return { codigos: pelaSituacao.filter((e, i) => achados[i]?.cursando).map((e) => String(e.Codigo)), conferido: true, formatoConfirmado: confirmado };
 }
 
-module.exports = { areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando };
+module.exports = { ehProjetoIntegrador, areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando };

@@ -85,3 +85,11 @@ test('coordenação: só quem nunca cadastrou (sem periodicidade e sem registro)
     ['História', '2', 'pei', { codigo: null, base: 'semestral' }], // PEI é semestral
   ]);
 });
+
+test('projeto integrador: identificado pelo nome do componente', () => {
+  const { ehProjetoIntegrador } = require('../electron/sge/areas');
+  assert.equal(ehProjetoIntegrador('PROJETO INTEGRADOR'), true);
+  assert.equal(ehProjetoIntegrador('Projetos Integradores II'), true);
+  assert.equal(ehProjetoIntegrador('Projeto de Vida'), false);
+  assert.equal(ehProjetoIntegrador('História'), false);
+});

@@ -19,6 +19,9 @@ object SgeAreas {
         "Matemática" to setOf("matematica")
     )
 
+    /** Projeto integrador (ex.: "PROJETO INTEGRADOR", "Projetos Integradores II"): só o Plano de curso é cobrado. */
+    fun ehProjetoIntegrador(componente: String) = Regex("projetos? integrador").containsMatchIn(normalizarSge(componente))
+
     /** Área da BNCC do componente, ou null (Parte Diversificada, eletivas, Projeto de Vida, AEE…). */
     fun area(componente: String): String? {
         val c = normalizarSge(componente)
