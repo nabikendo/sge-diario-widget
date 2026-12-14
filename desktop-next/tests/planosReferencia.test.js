@@ -104,6 +104,12 @@ test('PEI de estudante transferida (cursou só o 1º semestre) não conta', asyn
   assert.equal(r.ausentes, 0);
 });
 
+test('código do colega sem períodos para esta turma: usa a periodicidade padrão do seletor', async () => {
+  const { r } = await ler({ pei: true }, 'PEI', { codigo: '99', base: 'Filosofia' });
+  assert.equal(r.ausentes, 2); // semestral: 1 estudante cursando × 2 semestres
+  assert.equal(r.estimado, 'semestral');
+});
+
 test('periodicidade já definida: guarda o código para servir de referência e ignora a referência', async () => {
   const { r } = await ler({ definida: true }, 'PLANO DE CURSO', { codigo: '3', base: 'Geografia' });
   assert.equal(r.periodicidadeCodigo, '1');

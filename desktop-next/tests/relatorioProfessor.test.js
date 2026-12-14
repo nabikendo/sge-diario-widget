@@ -52,3 +52,9 @@ test('plano sem cobertura verificada aparece como "não verificado" com o motivo
   assert.match(R.htmlProfessores(p), /Planos não verificados em 1 turma\/componente/);
   assert.equal(R.totais(p.professores[0]).planoAula, null);
 });
+
+test('relatório lista como "em dia" as turmas do professor sem pendência', () => {
+  const painelVazio = { atualizadoEm: new Date().toISOString(), professores: [] };
+  const prof = { id: '1', nome: 'Prof', itens: [{ turma: '33.01', componente: 'HISTÓRIA', datas: ['2026-12-11'], chamada: [], planos: {} }], emDia: [{ turma: '13.01', componente: 'HISTÓRIA' }] };
+  assert.match(R.htmlUmProfessor(painelVazio, prof), /Em dia \(nada a fazer\):<\/b> 13\.01 · HISTÓRIA/);
+});

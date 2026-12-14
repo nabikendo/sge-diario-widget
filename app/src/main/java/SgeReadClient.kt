@@ -393,7 +393,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             val (cobertura, semDatas) = c.ausentes to c.semDatas
             c.codigo?.let { codigosPeriodicidade[chaveVinculo(t.id, t.disciplina) + "|" + tipoNome] = it }
             val periodicidade = periodicidadeLida?.takeIf { !c.usouReferencia }?.also { periodicidades.getOrPut(t.id + "/" + t.disciplina) { mutableMapOf() }[tipoNome] = it }
-            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${emprestada!!.base} (nenhum cadastro ainda; periodicidade ${periodicidadeLida ?: "de referência"}). " else ""
+            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${c.base ?: emprestada!!.base} (nenhum cadastro ainda; periodicidade ${periodicidadeLida ?: "de referência"}). " else ""
             existentes.copy(quantidade = existentes.quantidade!! + cobertura,
                 detalhe = estimado + (periodicidade?.let { "Periodicidade no SGE: $it. " } ?: "") + "$cobertura documentos ausentes; ${existentes.quantidade} não enviados/reprovados; " +
                     (c.avisoCursando?.let { "$it " } ?: "") +
@@ -408,7 +408,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         }
     }
 
-    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?)
+    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?, val base: String? = null)
 
     /** Estudantes do Diário de Classe da turma (uma leitura por turma), para o PEI contar só quem está cursando. */
     private fun alunosParaPei(t: TurmaMonitorada): List<AlunoDaTurma> = alunosPei.getOrPut(t.id) {
@@ -425,6 +425,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         check(definida || referencia != null) { "A periodicidade precisa ser definida pelo professor" }
         val periodicidade: String
         var periodos: JSONArray
+        var baseUsada = referencia?.base
         if (definida) {
             periodicidade = form.selectFirst("#TipoPeriodicidade")?.attr("value")
                 ?.takeIf { it.isNotBlank() } ?: error("Periodicidade não identificada")
@@ -432,9 +433,18 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 "GradeEscolarId" to gradeId, "Periodicidade" to "", "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).getJSONArray("periodos")
         } else {
             // Periodicidade emprestada: a do colega da mesma área, ou a padrão (bimestral; semestral no PEI), do próprio seletor do SGE.
-            periodicidade = referencia!!.codigo ?: SgeParsing.codigoPeriodicidade(form, referencia.base).orEmpty()
-            periodos = if (periodicidade.isBlank()) JSONArray() else JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
-                "GradeEscolarId" to gradeId, "Periodicidade" to periodicidade, "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).optJSONArray("periodos") ?: JSONArray()
+            fun carregar(codigo: String) = if (codigo.isBlank()) JSONArray() else JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
+                "GradeEscolarId" to gradeId, "Periodicidade" to codigo, "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).optJSONArray("periodos") ?: JSONArray()
+            var codigoUsado = referencia!!.codigo ?: SgeParsing.codigoPeriodicidade(form, referencia.base).orEmpty()
+            periodos = carregar(codigoUsado)
+            if (periodos.length() == 0 && referencia.codigo != null) {
+                // O código do colega não serviu para esta turma/componente: vale a periodicidade padrão do seletor do SGE.
+                val padrao = if (form.selectFirst("#AlunosTurmaId") != null) SgeAreas.SEMESTRAL else SgeAreas.BIMESTRAL
+                codigoUsado = SgeParsing.codigoPeriodicidade(form, padrao).orEmpty()
+                periodos = carregar(codigoUsado)
+                if (periodos.length() > 0) baseUsada = padrao
+            }
+            periodicidade = codigoUsado
             if (periodos.length() == 0 && referencia.base == SgeAreas.BIMESTRAL && form.selectFirst("#AlunosTurmaId") == null)
                 periodos = JSONArray((1..4).map { JSONObject().put("Codigo", "bimestre-$it").put("Descricao", "${it}º Bimestre") }) // sem código no SGE: os 4 bimestres
             check(periodos.length() > 0) { "O SGE não devolveu os períodos da periodicidade de referência" }
@@ -501,7 +511,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             }
         }
         if (semDatas.isNotEmpty()) historico.add("Períodos sem datas (${t.disciplina}): " + semDatas.joinToString(" | "))
-        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando)
+        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando, baseUsada.takeIf { !definida })
     }
     private var bimestreZero: Boolean? = null
     /** 0 = bimestre atual (pela data de hoje); 1 a 4 = bimestre escolhido pelo usuário. */

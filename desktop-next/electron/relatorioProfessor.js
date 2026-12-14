@@ -64,7 +64,8 @@ function blocoProfessor(painel, prof, { quebra }) {
   const caixas = ITENS.map((i) => `<div class="caixa ${t[i.chave] ? 'pend' : t[i.chave] === null ? 'nl' : 'ok'}"><b>${t[i.chave] ?? '—'}</b>${i.rotulo}</div>`).join('');
   const temPend = (it) => ITENS.some((i) => (quantidade(i.dado(it)) ?? 0) > 0);
   const semLeitura = (it) => Object.keys(it.planosAviso ?? {}).length > 0;
-  const emDia = itens.filter((it) => !temPend(it) && !semLeitura(it));  const turmas = itens.filter((it) => temPend(it) || semLeitura(it)).map((it) => `<section class="turma"><h3>Turma ${esc(it.turma)} <span>· ${esc(it.componente)}</span></h3><table>${ITENS.map((i) => linhaItem(i, it)).join('')}</table></section>`).join('');
+  const emDia = [...itens.filter((it) => !temPend(it) && !semLeitura(it)), ...(prof.emDia ?? [])]
+    .sort((a, b) => a.turma.localeCompare(b.turma) || a.componente.localeCompare(b.componente));  const turmas = itens.filter((it) => temPend(it) || semLeitura(it)).map((it) => `<section class="turma"><h3>Turma ${esc(it.turma)} <span>· ${esc(it.componente)}</span></h3><table>${ITENS.map((i) => linhaItem(i, it)).join('')}</table></section>`).join('');
   return `<article class="${quebra ? 'quebra' : ''}">
     <header><p class="escola">${esc(painel.escola ?? 'Relatório de pendências do diário')}</p><h1>${esc(prof.nome)}</h1>
       <p>${periodoTexto(painel)} · dados do SGE lidos em ${new Date(painel.atualizadoEm).toLocaleString('pt-BR')}</p></header>
