@@ -25,6 +25,7 @@ test('referência: colega da mesma área na turma; sem colega, bimestral; fora d
   ];
   assert.deepEqual(escolherReferencia('História', colegas), { codigo: '3', base: 'Geografia' });
   assert.deepEqual(escolherReferencia('Física', colegas), { codigo: null, base: 'bimestral' });
+  assert.deepEqual(escolherReferencia('Física', colegas, 'semestral'), { codigo: null, base: 'semestral' });
   assert.equal(escolherReferencia('Projeto de Vida', colegas), null);
   // O próprio componente nunca é referência.
   assert.deepEqual(escolherReferencia('Geografia', [{ componente: 'GEOGRAFIA', codigo: '3' }]), { codigo: null, base: 'bimestral' });
@@ -38,21 +39,30 @@ test('PEI: só estudantes cursando contam; quem não aparece no diário não con
     { id: '11', cursando: false }, // transferido
     { id: '12', cursando: true },
   ]; // 13 não aparece em "somente ativos"
-  assert.deepEqual(filtrarCursando(elegiveis, alunos), { codigos: ['10', '12'], conferido: true });
+  assert.deepEqual(filtrarCursando(elegiveis, alunos), { codigos: ['10', '12'], conferido: true, formatoConfirmado: true });
 });
 
-test('PEI: situação enviada pelo SGE também filtra; sem diário ou códigos de outro formato, não zera', () => {
+test('PEI: situação enviada pelo SGE também filtra; sem diário não filtra; transferida sozinha não conta', () => {
   assert.deepEqual(filtrarCursando([{ Codigo: 1, Situacao: 'Cursando' }, { Codigo: 2, Situacao: 'Transferido' }], []),
-    { codigos: ['1'], conferido: false });
-  assert.deepEqual(filtrarCursando([{ Codigo: 900 }, { Codigo: 901 }], [{ id: '1', cursando: true }]),
-    { codigos: ['900', '901'], conferido: false });
-  assert.deepEqual(filtrarCursando([], [{ id: '1', cursando: true }]), { codigos: [], conferido: true });
+    { codigos: ['1'], conferido: false, formatoConfirmado: false });
+  const diario = [{ id: '1', nome: 'Ana', cursando: true }, { id: '2', nome: 'Bia', cursando: true }];
+  // Única elegível já transferida (cursou só o 1º semestre), com o formato dos códigos confirmado: não conta.
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }], diario, { formatoConfirmado: true }).codigos, []);
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }], diario, { idsConhecidos: ['2'] }), { codigos: [], conferido: true, formatoConfirmado: true });
+  // Sem confirmação, código que não bate pode ser só formato diferente: conta como antes e avisa (não zera).
+  assert.deepEqual(filtrarCursando([{ Codigo: 900 }, { Codigo: 901 }], diario), { codigos: ['900', '901'], conferido: false, formatoConfirmado: false });
+  // Códigos de outro formato, mas o SGE manda o nome: casa pelo nome e mantém o código do SGE.
+  assert.deepEqual(filtrarCursando([{ Codigo: 900, Nome: 'ANA' }, { Codigo: 901, Nome: 'Carla' }], diario).codigos, ['900']);
+  assert.deepEqual(filtrarCursando([], [{ id: '1', cursando: true }]).codigos, []);
 });
 
 test('código da periodicidade bimestral no seletor do formulário', () => {
   const html = '<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option></select>';
   assert.equal(codigoBimestral(html), '3');
   assert.equal(codigoBimestral('<input id="TipoPeriodicidade" value="2">'), null);
+  const { codigoPeriodicidade } = require('../electron/sge/parsing');
+  assert.equal(codigoPeriodicidade(`${html.replace('</select>', '')}<option value="6">Semestral</option></select>`, 'semestral'), '6');
+  assert.equal(codigoPeriodicidade(html, 'semestral'), null);
 });
 
 test('coordenação: só quem nunca cadastrou (sem periodicidade e sem registro) recebe estimativa', () => {
@@ -67,9 +77,19 @@ test('coordenação: só quem nunca cadastrou (sem periodicidade e sem registro)
     { item: pv, resultados: { planoCurso: { total: 0, naoDefinida: true } } }, // fora da BNCC: fica como hoje
     { item: fil, resultados: { planoCurso: { total: 2, naoDefinida: true } } }, // já cadastrou algo: não estima
   ];
+  lidos[2].resultados.pei = { total: 0, naoDefinida: true };
   const r = pedidosDeEstimativa(lidos, ['planoCurso', 'pei']);
-  assert.deepEqual(r.map((p) => [p.item.componente, p.item.turmaId, p.referencia]), [
-    ['História', '1', { codigo: '3', base: 'Geografia' }],
-    ['História', '2', { codigo: null, base: 'bimestral' }],
+  assert.deepEqual(r.map((p) => [p.item.componente, p.item.turmaId, p.chave, p.referencia]), [
+    ['História', '1', 'planoCurso', { codigo: '3', base: 'Geografia' }],
+    ['História', '2', 'planoCurso', { codigo: null, base: 'bimestral' }],
+    ['História', '2', 'pei', { codigo: null, base: 'semestral' }], // PEI é semestral
   ]);
+});
+
+test('projeto integrador: identificado pelo nome do componente', () => {
+  const { ehProjetoIntegrador } = require('../electron/sge/areas');
+  assert.equal(ehProjetoIntegrador('PROJETO INTEGRADOR'), true);
+  assert.equal(ehProjetoIntegrador('Projetos Integradores II'), true);
+  assert.equal(ehProjetoIntegrador('Projeto de Vida'), false);
+  assert.equal(ehProjetoIntegrador('História'), false);
 });

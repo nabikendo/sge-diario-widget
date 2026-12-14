@@ -24,6 +24,7 @@ class SgeAreasTest {
         assertEquals(ReferenciaPeriodicidade("3", "Geografia"), SgeAreas.escolher("História", colegas))
         assertEquals(ReferenciaPeriodicidade(null, SgeAreas.BIMESTRAL), SgeAreas.escolher("Física", colegas))
         assertNull(SgeAreas.escolher("Projeto de Vida", colegas))
+        assertEquals(ReferenciaPeriodicidade(null, SgeAreas.SEMESTRAL), SgeAreas.escolher("Física", colegas, SgeAreas.SEMESTRAL))
         assertEquals(ReferenciaPeriodicidade(null, SgeAreas.BIMESTRAL), SgeAreas.escolher("Geografia", listOf("GEOGRAFIA" to "3")))
     }
 
@@ -35,18 +36,29 @@ class SgeAreasTest {
         val codigos = mapOf("Geografia" to "3")
         val p = SgeAreas.pedidos(resultados) { d, i -> if (i == 3) codigos[d] else null }
         assertEquals(listOf(SgeAreas.Pedido("História", 3, ReferenciaPeriodicidade("3", "Geografia"))), p)
+        val comPei = listOf(r("2", "História", ok).let { it.copy(modulos = it.modulos.toMutableList().also { m -> m[4] = nc }) })
+        assertEquals(listOf(SgeAreas.Pedido("História", 4, ReferenciaPeriodicidade(null, SgeAreas.SEMESTRAL))), SgeAreas.pedidos(comPei) { _, _ -> null })
     }
 
     @Test fun peiSoContaCursando() {
         val alunos = listOf(AlunoDaTurma("10", "1", "A", true), AlunoDaTurma("11", "2", "B", false), AlunoDaTurma("12", "3", "C", true))
-        val (codigos, conferido) = SgeAreas.filtrarCursando(listOf("10" to null, "11" to null, "12" to null, "13" to null), alunos)
-        assertEquals(setOf("10", "12"), codigos)
-        assertTrue(conferido)
+        val f = SgeAreas.filtrarCursando(listOf("10", "11", "12", "13").map { SgeAreas.Elegivel(it) }, alunos)
+        assertEquals(setOf("10", "12"), f.codigos)
+        assertTrue(f.conferido)
     }
 
     @Test fun peiSemDiarioOuCodigosDiferentesNaoZera() {
-        assertEquals(setOf("1") to false, SgeAreas.filtrarCursando(listOf("1" to "Cursando", "2" to "Transferido"), emptyList()))
-        assertEquals(setOf("900") to false, SgeAreas.filtrarCursando(listOf("900" to null), listOf(AlunoDaTurma("1", "1", "A", true))))
+        assertEquals(SgeAreas.FiltroPei(setOf("1"), false, false),
+            SgeAreas.filtrarCursando(listOf(SgeAreas.Elegivel("1", "Cursando"), SgeAreas.Elegivel("2", "Transferido")), emptyList()))
+        val diario = listOf(AlunoDaTurma("1", "1", "Ana", true), AlunoDaTurma("2", "2", "Bia", true))
+        // Única elegível já transferida (cursou só o 1º semestre), com o formato confirmado: não conta.
+        assertEquals(emptySet<String>(), SgeAreas.filtrarCursando(listOf(SgeAreas.Elegivel("900")), diario, formatoConfirmado = true).codigos)
+        assertEquals(SgeAreas.FiltroPei(emptySet(), true, true), SgeAreas.filtrarCursando(listOf(SgeAreas.Elegivel("900")), diario, idsConhecidos = listOf("2")))
+        // Sem confirmação, código que não bate pode ser só formato diferente: conta como antes, sem zerar.
+        assertEquals(SgeAreas.FiltroPei(setOf("900", "901"), false, false),
+            SgeAreas.filtrarCursando(listOf(SgeAreas.Elegivel("900"), SgeAreas.Elegivel("901")), diario))
+        // Códigos de outro formato, mas com nome: casa pelo nome.
+        assertEquals(setOf("900"), SgeAreas.filtrarCursando(listOf(SgeAreas.Elegivel("900", nome = "ANA"), SgeAreas.Elegivel("901", nome = "Carla")), diario).codigos)
     }
 
     @Test fun estimadoApareceNoResumoComBase() {
@@ -61,5 +73,12 @@ class SgeAreasTest {
         val form = org.jsoup.Jsoup.parse("""<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option></select>""")
         assertEquals("3", SgeParsing.codigoBimestral(form))
         assertNull(SgeParsing.codigoBimestral(org.jsoup.Jsoup.parse("""<input id="TipoPeriodicidade" value="2">""")))
+        assertEquals("6", SgeParsing.codigoPeriodicidade(org.jsoup.Jsoup.parse("""<select id="TipoPeriodicidade"><option value="6">Semestral</option></select>"""), "semestral"))
+    }
+
+    @Test fun projetoIntegradorPeloNome() {
+        assertTrue(SgeAreas.ehProjetoIntegrador("PROJETO INTEGRADOR"))
+        assertTrue(SgeAreas.ehProjetoIntegrador("Projetos Integradores II"))
+        assertFalse(SgeAreas.ehProjetoIntegrador("Projeto de Vida"))
     }
 }

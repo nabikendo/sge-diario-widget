@@ -287,7 +287,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       });
 
       // Quem nunca cadastrou um tipo de plano (o SGE não tem a periodicidade dele): a periodicidade vem de um
-      // colega da mesma área da BNCC na mesma turma, ou a bimestral. A pendência entra no total como "estimado".
+      // colega da mesma área da BNCC na mesma turma, ou a padrão (bimestral; semestral no PEI). A pendência entra no total como "estimado".
       if (config.coordPlanos) {
         const tipoDe = new Map(PLANOS.map((p) => [p.chave, p.tipo]));
         const semPeriodicidade = areas.pedidosDeEstimativa([...lidos].map(([item, resultados]) => ({ item, resultados })), [...tipoDe.keys()])
@@ -309,8 +309,12 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const soma = (o) => Object.values(o ?? {}).reduce((s, v) => s + (v ?? 0), 0);
     const pendenciasDe = (it) => it.datas.length + (it.chamada?.length ?? 0) + soma(it.planos);
     const porProfessor = new Map();
+    const emDiaPor = new Map(); // turmas/componentes do professor sem pendência: o relatório lista como "em dia"
     for (const it of itens.values()) {
-      if (!pendenciasDe(it)) continue;
+      if (!pendenciasDe(it)) {
+        if (it.professor.id) (emDiaPor.get(it.professor.id) ?? emDiaPor.set(it.professor.id, []).get(it.professor.id)).push({ turma: it.turma, componente: it.componente });
+        continue;
+      }
       const { professor, ...resto } = it;
       if (!porProfessor.has(professor.id)) porProfessor.set(professor.id, { ...professor, itens: [] });
       porProfessor.get(professor.id).itens.push({ ...resto, datas: resto.datas.sort() });
@@ -319,6 +323,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       const lista = p.itens.sort((a, b) => pendenciasDe(b) - pendenciasDe(a) || a.turma.localeCompare(b.turma));
       return {
         id: p.id, nome: p.nome, itens: lista,
+        emDia: (emDiaPor.get(p.id) ?? []).sort((a, b) => a.turma.localeCompare(b.turma) || a.componente.localeCompare(b.componente)),
         dias: lista.reduce((s, i) => s + i.datas.length, 0),
         chamadas: lista.reduce((s, i) => s + (i.chamada?.length ?? 0), 0),
         planos: lista.reduce((s, i) => s + soma(i.planos), 0),

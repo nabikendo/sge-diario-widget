@@ -162,9 +162,13 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   /**
    * Planos de aula, de curso e PEI: registros existentes + documentos ausentes (cobertura). Porta de `planos()`/`ausentes()`.
    * `referencia` ({ codigo, base }) só vem da coordenação, para quem nunca cadastrou: a periodicidade de um colega
-   * da mesma área (ou a bimestral) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
+   * da mesma área (ou a padrão: bimestral, semestral no PEI) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
    */
   async function planos(t, tipoNome, { referencia = null } = {}) {
+    // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
+    if (/^plano de aula/i.test(tipoNome) && A.ehProjetoIntegrador(t.disciplina)) {
+      return { total: 0, pendentes: 0, aguardando: 0, aprovados: 0, ausentes: 0, naoSeAplica: true, detalhe: 'Projeto integrador: só o Plano de curso é cobrado.' };
+    }
     const pagina = cheerio.load(await cliente.requisicao('/planejamentoturma', { turmaId: t.id }));
     const opcoes = pagina('#TipoDeRegistroPedagogicoId option').toArray().map((o) => pagina(o));
     const igual = opcoes.filter((o) => o.text().trim().toLowerCase() === tipoNome.toLowerCase());
@@ -181,12 +185,12 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     const emprestada = referencia && existentes.total === 0 ? referencia : null;
     try {
       ultimaPeriodicidade = null;
-      const { ausentes, semDatas, codigo, avisoCursando, usouReferencia } = await ausentesPlanos(t, tipo, r.html, emprestada);
+      const { ausentes, semDatas, codigo, avisoCursando, usouReferencia, base } = await ausentesPlanos(t, tipo, r.html, emprestada);
       const periodicidade = ultimaPeriodicidade;
       if (periodicidade && !usouReferencia) { const k = `${t.id}/${t.disciplina}`; periodicidades.set(k, { ...(periodicidades.get(k) ?? {}), [tipoNome]: periodicidade }); }
       return {
         ...existentes, ausentes, pendentes: existentes.pendentes + ausentes, parcial: semDatas.length > 0, semDatas, periodicidade,
-        periodicidadeCodigo: codigo, ...(usouReferencia ? { estimado: emprestada.base } : {}), ...(avisoCursando ? { avisoCursando } : {}),
+        periodicidadeCodigo: codigo, ...(usouReferencia ? { estimado: base } : {}), ...(avisoCursando ? { avisoCursando } : {}),
       };
     } catch (e) {
       if (e.name === 'SessaoExpirada') throw e;
@@ -196,6 +200,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
 
   /** Estudantes do Diário de Classe por turma (para o PEI contar só quem está cursando). */
   const alunosPorTurma = new Map();
+  let formatoPeiConfirmado = false; // algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura
   async function alunosParaPei(t) {
     if (!alunosPorTurma.has(t.id)) {
       let lista = [];
@@ -218,13 +223,18 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       if (!periodicidade) throw new Error('Periodicidade não identificada');
       ({ periodos = [] } = await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: '', TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo }));
     } else {
-      // Periodicidade emprestada: a do colega da mesma área, ou a bimestral (opção do próprio seletor do SGE).
-      periodicidade = referencia.codigo ?? P.codigoBimestral(form.html());
-      periodos = [];
-      if (periodicidade) {
-        ({ periodos = [] } = await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: periodicidade, TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo }));
+      // Periodicidade emprestada: a do colega da mesma área, ou a padrão (bimestral; semestral no PEI), do próprio seletor do SGE.
+      const padrao = form('#AlunosTurmaId').length ? 'semestral' : 'bimestral';
+      const carregar = async (codigo) => (codigo ? (await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: codigo, TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo })).periodos ?? [] : []);
+      periodicidade = referencia.codigo ?? P.codigoPeriodicidade(form.html(), referencia.base);
+      periodos = await carregar(periodicidade);
+      if (!periodos.length && referencia.codigo) {
+        // O código do colega não serviu para esta turma/componente: vale a periodicidade padrão do seletor do SGE.
+        periodicidade = P.codigoPeriodicidade(form.html(), padrao);
+        periodos = await carregar(periodicidade);
+        if (periodos.length) referencia = { codigo: null, base: padrao };
       }
-      if (!periodos.length && !referencia.codigo && !form('#AlunosTurmaId').length) {
+      if (!periodos.length && referencia.base === 'bimestral' && !form('#AlunosTurmaId').length) {
         periodos = [1, 2, 3, 4].map((n) => ({ Codigo: `bimestre-${n}`, Descricao: `${n}º Bimestre` })); // sem código no SGE: os 4 bimestres
       }
       if (!periodos.length) throw new Error('O SGE não devolveu os períodos da periodicidade de referência');
@@ -277,11 +287,13 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       });
       const cobertos = atribuicoes.get(codigo) ?? new Set();
       // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
-      const { codigos, conferido } = A.filtrarCursando(alunos, await alunosParaPei(t));
+      const idsConhecidos = [...atribuicoes.values()].flatMap((x) => [...x]);
+      const { codigos, conferido, formatoConfirmado } = A.filtrarCursando(alunos, await alunosParaPei(t), { idsConhecidos, formatoConfirmado: formatoPeiConfirmado });
+      if (formatoConfirmado) formatoPeiConfirmado = true;
       if (!conferido && alunos.length) avisoCursando = 'Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando.';
       ausentes += new Set(codigos.filter((a) => !cobertos.has(a))).size;
     }
-    return { ausentes, semDatas, codigo: definida ? periodicidade : null, avisoCursando, usouReferencia: !definida };
+    return { ausentes, semDatas, codigo: definida ? periodicidade : null, avisoCursando, usouReferencia: !definida, base: definida ? null : referencia.base };
   }
 
   async function janelaNumero(n, turmaId) {

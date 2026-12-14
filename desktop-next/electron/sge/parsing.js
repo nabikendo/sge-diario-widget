@@ -419,14 +419,16 @@ function aulasDoQuadro(quadroHtml, iso = null) {
 }
 
 /**
- * Código da periodicidade "Bimestral" no seletor do formulário de planejamento (quando o professor ainda não a definiu,
- * o SGE mostra o seletor). Null se o seletor não estiver na página.
+ * Código de uma periodicidade ("bimestral", "semestral"…) no seletor do formulário de planejamento (quando o professor
+ * ainda não a definiu, o SGE mostra o seletor). Null se o seletor ou a opção não estiverem na página.
  */
-function codigoBimestral(html) {
+function codigoPeriodicidade(html, nome = 'bimestral') {
   const $ = cheerio.load(String(html || ''));
+  const raiz = normalizarSge(nome).toLowerCase().slice(0, 7); // "bimestr", "semestr", "trimest"…
   const op = $('select[id*="Periodicidade" i] option, select[name*="Periodicidade" i] option').toArray()
-    .map((o) => $(o)).find((o) => /bimestr/i.test(o.text()) && (o.attr('value') || '').trim());
+    .map((o) => $(o)).find((o) => normalizarSge(o.text()).toLowerCase().includes(raiz) && (o.attr('value') || '').trim());
   return op ? op.attr('value').trim() : null;
 }
+const codigoBimestral = (html) => codigoPeriodicidade(html, 'bimestral');
 
-module.exports = { codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

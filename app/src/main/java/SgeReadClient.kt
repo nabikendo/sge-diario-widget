@@ -136,6 +136,8 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     /** "turmaId|componente normalizado|tipo" -> código da periodicidade definida no SGE (referência para colegas da mesma área). */
     val codigosPeriodicidade = mutableMapOf<String, String>()
     private val alunosPei = mutableMapOf<String, List<AlunoDaTurma>>()
+    /** Algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura (formato confirmado). */
+    private var formatoPeiConfirmado = false
     private var letivosLidos = false
     private var letivos: Set<LocalDate>? = null
 
@@ -375,6 +377,9 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
      * (ou a bimestral) substitui a que o SGE ainda não tem, e o detalhe começa com "Estimado · base: …".
      */
     fun planos(t: TurmaMonitorada, tipoNome: String, referencia: ReferenciaPeriodicidade? = null): ResultadoModulo = consulta {
+        // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
+        if (tipoNome.startsWith("PLANO DE AULA", true) && SgeAreas.ehProjetoIntegrador(t.disciplina))
+            return@consulta ResultadoModulo(0, "Projeto integrador: só o Plano de curso é cobrado.", coberturaCompleta = true)
         val page = Jsoup.parse(paginaPlanejamento.getOrPut(t.id) { request("/planejamentoturma", mapOf("turmaId" to t.id)) })
         val opcoesTipo = page.select("#TipoDeRegistroPedagogicoId option")
         // Nome exato primeiro; depois prefixo (o SGE mostra "PEI - Plano de Ensino Individualizado").
@@ -393,7 +398,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             val (cobertura, semDatas) = c.ausentes to c.semDatas
             c.codigo?.let { codigosPeriodicidade[chaveVinculo(t.id, t.disciplina) + "|" + tipoNome] = it }
             val periodicidade = periodicidadeLida?.takeIf { !c.usouReferencia }?.also { periodicidades.getOrPut(t.id + "/" + t.disciplina) { mutableMapOf() }[tipoNome] = it }
-            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${emprestada!!.base} (nenhum cadastro ainda; periodicidade ${periodicidadeLida ?: "de referência"}). " else ""
+            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${c.base ?: emprestada!!.base} (nenhum cadastro ainda; periodicidade ${periodicidadeLida ?: "de referência"}). " else ""
             existentes.copy(quantidade = existentes.quantidade!! + cobertura,
                 detalhe = estimado + (periodicidade?.let { "Periodicidade no SGE: $it. " } ?: "") + "$cobertura documentos ausentes; ${existentes.quantidade} não enviados/reprovados; " +
                     (c.avisoCursando?.let { "$it " } ?: "") +
@@ -408,7 +413,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         }
     }
 
-    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?)
+    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?, val base: String? = null)
 
     /** Estudantes do Diário de Classe da turma (uma leitura por turma), para o PEI contar só quem está cursando. */
     private fun alunosParaPei(t: TurmaMonitorada): List<AlunoDaTurma> = alunosPei.getOrPut(t.id) {
@@ -425,17 +430,27 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         check(definida || referencia != null) { "A periodicidade precisa ser definida pelo professor" }
         val periodicidade: String
         var periodos: JSONArray
+        var baseUsada = referencia?.base
         if (definida) {
             periodicidade = form.selectFirst("#TipoPeriodicidade")?.attr("value")
                 ?.takeIf { it.isNotBlank() } ?: error("Periodicidade não identificada")
             periodos = JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
                 "GradeEscolarId" to gradeId, "Periodicidade" to "", "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).getJSONArray("periodos")
         } else {
-            // Periodicidade emprestada: a do colega da mesma área, ou a bimestral (opção do próprio seletor do SGE).
-            periodicidade = referencia!!.codigo ?: SgeParsing.codigoBimestral(form).orEmpty()
-            periodos = if (periodicidade.isBlank()) JSONArray() else JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
-                "GradeEscolarId" to gradeId, "Periodicidade" to periodicidade, "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).optJSONArray("periodos") ?: JSONArray()
-            if (periodos.length() == 0 && referencia.codigo == null && form.selectFirst("#AlunosTurmaId") == null)
+            // Periodicidade emprestada: a do colega da mesma área, ou a padrão (bimestral; semestral no PEI), do próprio seletor do SGE.
+            fun carregar(codigo: String) = if (codigo.isBlank()) JSONArray() else JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
+                "GradeEscolarId" to gradeId, "Periodicidade" to codigo, "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).optJSONArray("periodos") ?: JSONArray()
+            var codigoUsado = referencia!!.codigo ?: SgeParsing.codigoPeriodicidade(form, referencia.base).orEmpty()
+            periodos = carregar(codigoUsado)
+            if (periodos.length() == 0 && referencia.codigo != null) {
+                // O código do colega não serviu para esta turma/componente: vale a periodicidade padrão do seletor do SGE.
+                val padrao = if (form.selectFirst("#AlunosTurmaId") != null) SgeAreas.SEMESTRAL else SgeAreas.BIMESTRAL
+                codigoUsado = SgeParsing.codigoPeriodicidade(form, padrao).orEmpty()
+                periodos = carregar(codigoUsado)
+                if (periodos.length() > 0) baseUsada = padrao
+            }
+            periodicidade = codigoUsado
+            if (periodos.length() == 0 && referencia.base == SgeAreas.BIMESTRAL && form.selectFirst("#AlunosTurmaId") == null)
                 periodos = JSONArray((1..4).map { JSONObject().put("Codigo", "bimestre-$it").put("Descricao", "${it}º Bimestre") }) // sem código no SGE: os 4 bimestres
             check(periodos.length() > 0) { "O SGE não devolveu os períodos da periodicidade de referência" }
         }
@@ -491,17 +506,20 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 val elegiveis = JSONObject(request("/PlanejamentoTurma/ObtenhaAlunosElegiveis", mapOf(
                     "planejamentoId" to "0", "turmaId" to t.id, "tipoDeRegistroPedagogicoId" to tipo,
                     "gradeEscolarId" to gradeId, "periodicidade" to periodicidade, "periodos" to codigo))).getJSONArray("alunos")
+                fun campo(a: JSONObject, re: Regex) = a.keys().asSequence().firstOrNull { k -> re.containsMatchIn(k) && a.opt(k) is String }?.let { a.getString(it) }
                 val lidos = (0 until elegiveis.length()).map { elegiveis.getJSONObject(it) }.map { a ->
-                    a.get("Codigo").toString() to a.keys().asSequence().firstOrNull { k -> Regex("situa|status", RegexOption.IGNORE_CASE).containsMatchIn(k) && a.opt(k) is String }?.let { a.getString(it) }
+                    SgeAreas.Elegivel(a.get("Codigo").toString(), campo(a, Regex("situa|status", RegexOption.IGNORE_CASE)), campo(a, Regex("nome|name", RegexOption.IGNORE_CASE)))
                 }
                 // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
-                val (alunos, conferido) = SgeAreas.filtrarCursando(lidos, alunosParaPei(t))
+                val filtro = SgeAreas.filtrarCursando(lidos, alunosParaPei(t), atribuicoes.values.flatten(), formatoPeiConfirmado)
+                if (filtro.formatoConfirmado) formatoPeiConfirmado = true
+                val (alunos, conferido) = filtro.codigos to filtro.conferido
                 if (!conferido && lidos.isNotEmpty()) avisoCursando = "Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando."
                 ausentes += (alunos - (atribuicoes[codigo] ?: emptySet())).size
             }
         }
         if (semDatas.isNotEmpty()) historico.add("Períodos sem datas (${t.disciplina}): " + semDatas.joinToString(" | "))
-        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando)
+        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando, baseUsada.takeIf { !definida })
     }
     private var bimestreZero: Boolean? = null
     /** 0 = bimestre atual (pela data de hoje); 1 a 4 = bimestre escolhido pelo usuário. */
@@ -750,10 +768,13 @@ object SgeParsing {
         if (!comDia) return emptySet()
         return datas.filter { d -> vazias[d]?.let { it.first == 0 && it.second > 0 } == true }.toSet()
     }
-    /** Código da periodicidade "Bimestral" no seletor do formulário de planejamento (null sem o seletor). */
-    fun codigoBimestral(form: Document): String? =
-        form.select("select[id~=(?i)periodicidade] option, select[name~=(?i)periodicidade] option")
-            .firstOrNull { it.text().contains("bimestr", true) && it.attr("value").isNotBlank() }?.attr("value")?.trim()
+    /** Código de uma periodicidade ("bimestral", "semestral"…) no seletor do formulário de planejamento (null sem a opção). */
+    fun codigoPeriodicidade(form: Document, nome: String = "bimestral"): String? {
+        val raiz = normalizarSge(nome).take(7)
+        return form.select("select[id~=(?i)periodicidade] option, select[name~=(?i)periodicidade] option")
+            .firstOrNull { normalizarSge(it.text()).contains(raiz) && it.attr("value").isNotBlank() }?.attr("value")?.trim()
+    }
+    fun codigoBimestral(form: Document): String? = codigoPeriodicidade(form, "bimestral")
 
     fun planos(html: String): ResultadoModulo {
         val table = Jsoup.parse(html).selectFirst("#tabela_planejamentos") ?: error("Grade de planos ausente")
