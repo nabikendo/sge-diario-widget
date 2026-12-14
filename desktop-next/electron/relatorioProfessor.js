@@ -53,7 +53,8 @@ function linhaItem(i, it) {
     return `<tr class="nl"><th>${i.rotulo}</th><td>${aviso ? `Não verificado: ${esc(textoAviso(aviso))}` : 'Não verificado neste relatório'}</td></tr>`;
   }
   if (q === 0) return `<tr class="ok"><th>${i.rotulo}</th><td>Em dia</td></tr>`;
-  return `<tr class="pend"><th>${i.rotulo}</th><td><b>${i.frase(q)}</b>${Array.isArray(d) ? `<div class="datas">${datasPorMes(d)}</div>` : ''}</td></tr>`;
+  const estimado = it.planosEstimado?.[i.chave];
+  return `<tr class="pend"><th>${i.rotulo}</th><td><b>${i.frase(q)}</b>${estimado ? ` <small>(${esc(estimado)}: nenhum cadastro ainda)</small>` : ''}${Array.isArray(d) ? `<div class="datas">${datasPorMes(d)}</div>` : ''}</td></tr>`;
 }
 
 function blocoProfessor(painel, prof, { quebra }) {

@@ -16,7 +16,10 @@ data class ResultadoModulo(
 ) {
     /** O professor ainda não definiu a periodicidade no SGE: não há como saber quantos documentos deveriam existir. */
     val naoConfigurado get() = quantidade == 0 && !coberturaCompleta && detalhe.contains("periodicidade precisa ser definida", ignoreCase = true)
-    fun resumo(): String = if (naoConfigurado) "n/c" else quantidade?.let { "$it${if (coberturaCompleta) "" else "*"}" } ?: "—"
+    /** Coordenação: contagem estimada pela periodicidade de um colega da mesma área (ou bimestral); nome da base. */
+    val estimadoBase: String? get() = if (!detalhe.startsWith(SgeAreas.PREFIXO_ESTIMADO)) null
+        else detalhe.removePrefix(SgeAreas.PREFIXO_ESTIMADO).substringBefore(" (").trim().ifEmpty { null }
+    fun resumo(): String = if (naoConfigurado) "n/c" else quantidade?.let { "${if (estimadoBase != null) "≈" else ""}$it${if (coberturaCompleta) "" else "*"}" } ?: "—"
     fun json() = JSONObject().put("quantidade", quantidade ?: JSONObject.NULL)
         .put("detalhe", detalhe).put("aguardando", aguardando).put("aprovados", aprovados).put("consultadoMs", atualizadoMs)
         .put("completa", coberturaCompleta).put("datas", datas?.json())

@@ -282,10 +282,12 @@ function Detalhe({ visao, tipo, chave, periodo, aoFechar }) {
 function LinhaItem({ item, rotulo }) {
   const [aberto, setAberto] = useState(false);
   const p = item.planos ?? {};
+  // Professor que nunca cadastrou o tipo: contagem pela periodicidade de um colega da mesma área (ou bimestral).
+  const est = (chave) => (item.planosEstimado?.[chave] ? ` (${item.planosEstimado[chave]})` : '');
   const partes = [
     item.datas.length > 0 && resumoDatas(item.datas),
     item.chamada?.length > 0 && `Chamada: ${plural(item.chamada.length, 'dia', 'dias')}`,
-    p.planoAula > 0 && `${plural(p.planoAula, 'plano de aula', 'planos de aula')}`, p.planoCurso > 0 && `${plural(p.planoCurso, 'plano de curso', 'planos de curso')}`, p.pei > 0 && `${p.pei} PEI`,
+    p.planoAula > 0 && `${plural(p.planoAula, 'plano de aula', 'planos de aula')}${est('planoAula')}`, p.planoCurso > 0 && `${plural(p.planoCurso, 'plano de curso', 'planos de curso')}${est('planoCurso')}`, p.pei > 0 && `${p.pei} PEI${est('pei')}`,
   ].filter(Boolean);
   return (
     <div className="py-2.5">

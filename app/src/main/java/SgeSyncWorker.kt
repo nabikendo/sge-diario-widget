@@ -26,6 +26,8 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+private val TIPOS_PLANO = mapOf(2 to "PLANO DE AULA", 3 to "PLANO DE CURSO", 4 to "PEI - Plano de Ensino Individualizado")
+
 class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     private suspend fun mostrar(painel: PainelSge) {
         SgePainelStore.salvar(ctx, painel)
@@ -267,6 +269,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             } catch (e: TimeoutCancellationException) { List(5) { ResultadoModulo(detalhe = "Não verificado: tempo esgotado") } }
             feitas.add(ResultadoTurma(t, modulos, agora()))
         }
+        estimarPorArea(client, alvo, nome, mantidas, feitas) { msg -> gravar(anterior.copy(disciplinas = mantidas + feitas, erro = null), msg, true, atualizarWidget = false) }
         val temModuloFalho = feitas.any { r -> r.modulos.any { it.quantidade == null } }
         val fimTurma = CoordTurma(alvo, nome, mantidas + feitas,
             if (temModuloFalho) "Uma ou mais consultas de módulo não foram verificadas." else null, agora(), System.currentTimeMillis())
@@ -278,6 +281,29 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         SgeHistoricoStore.registrar(ctx, FontePainel.COORDENACAO, feitas)
         guardarDiagnostico("Coordenação: $nome", client, feitas)
         return Result.success()
+    }
+
+    /**
+     * Coordenação: quem nunca cadastrou um tipo de plano (o SGE ainda não tem a periodicidade dele) recebe a contagem
+     * pela periodicidade de um colega da mesma área da BNCC na mesma turma, ou pela bimestral. O resultado fica
+     * marcado como "Estimado · base: …". Componentes fora da BNCC continuam como antes.
+     */
+    private suspend fun estimarPorArea(client: SgeReadClient, alvo: String, nome: String, mantidas: List<ResultadoTurma>,
+        feitas: MutableList<ResultadoTurma>, status: suspend (String) -> Unit) {
+        SgePeriodicidadeCodigos.guardar(ctx, client.codigosPeriodicidade)
+        val codigos = SgePeriodicidadeCodigos.ler(ctx)
+        val pedidos = SgeAreas.pedidos(mantidas + feitas) { disciplina, i -> codigos[chaveVinculo(alvo, disciplina) + "|" + TIPOS_PLANO.getValue(i)] }
+            .filter { p -> feitas.any { it.turma.disciplina == p.disciplina } }
+        for (p in pedidos) {
+            currentCoroutineContext().ensureActive()
+            val idx = feitas.indexOfFirst { it.turma.disciplina == p.disciplina }
+            val r = feitas[idx]
+            status("$nome • ${p.disciplina} • ${SgePainelStore.NOMES_MODULOS[p.indice]} (estimando pela área)")
+            val novo = try {
+                withTimeout(120_000L) { withContext(Dispatchers.IO) { client.planos(r.turma, TIPOS_PLANO.getValue(p.indice), p.referencia).carimbar() } }
+            } catch (e: TimeoutCancellationException) { null }
+            if (novo?.estimadoBase != null) feitas[idx] = r.copy(modulos = r.modulos.toMutableList().also { it[p.indice] = novo })
+        }
     }
 
     private suspend fun consultarModulos(client: SgeReadClient, turma: TurmaMonitorada, anteriores: List<ResultadoTurma>,

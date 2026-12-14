@@ -114,3 +114,22 @@ object SgeCachePlanos {
         ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY, m.toString()).apply()
     }
 }
+
+/**
+ * Códigos de periodicidade já definidos no SGE por (turma, componente, tipo de plano). Servem de referência para colegas
+ * da mesma área que nunca cadastraram, mesmo quando o plano do colega foi reaproveitado do cache e não relido.
+ */
+object SgePeriodicidadeCodigos {
+    private const val KEY = "periodicidade_codigos_v1"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE)
+    fun ler(ctx: Context): Map<String, String> = runCatching {
+        val j = JSONObject(prefs(ctx).getString(KEY, "{}") ?: "{}")
+        j.keys().asSequence().associateWith { j.getString(it) }
+    }.getOrDefault(emptyMap())
+    fun guardar(ctx: Context, novos: Map<String, String>) {
+        if (novos.isEmpty()) return
+        val j = JSONObject(ler(ctx))
+        novos.forEach { (k, v) -> j.put(k, v) }
+        prefs(ctx).edit().putString(KEY, j.toString()).apply()
+    }
+}

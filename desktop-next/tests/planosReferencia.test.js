@@ -1,0 +1,94 @@
+'use strict';
+/** Leitor de planos com um SGE simulado: periodicidade emprestada (coordenação) e PEI só de estudantes cursando. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { criarLeitor } = require('../electron/sge/leitor');
+
+const MESES = ['Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const calendario = `<div class="calendario"><div class="semana"><span title="02/02/2026"></span></div>${
+  MESES.map((m) => `<div class="mes"><div class="mes-titulo">${m}</div><div class="mes-subtitulo">3 de 10 registrados</div></div>`).join('')}</div>`;
+const bimestres = { 1: ['02/02/2026', '20/04/2026'], 2: ['22/04/2026', '10/07/2026'], 3: ['28/07/2026', '30/09/2026'], 4: ['01/10/2026', '18/12/2026'] };
+
+function sgeSimulado({ pei = false, definida = false } = {}) {
+  const chamadas = [];
+  const cliente = {
+    async requisicao(url) {
+      if (url === '/planejamentoturma') return '<select id="TipoDeRegistroPedagogicoId"><option value="7">PLANO DE CURSO</option><option value="9">PEI - Plano de Ensino Individualizado</option></select>';
+      if (url === '/PlanejamentoTurma/Editar/0') {
+        return `${pei ? '<select id="AlunosTurmaId"></select>' : ''}${definida ? '<input id="TipoPeriodicidade" value="1">'
+          : '<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option></select>'}`;
+      }
+      throw new Error(`requisição inesperada ${url}`);
+    },
+    async json(url, params) {
+      chamadas.push([url, params]);
+      switch (url) {
+        case '/PlanejamentoTurma/CarregueGradesEscolares': return { grades: [{ Descricao: 'História', Codigo: 55 }] };
+        case '/Conteudo/CarregarDadosConteudoAplicado': return { html: calendario };
+        case '/PlanejamentoTurma/PartialPlanejamentos':
+          return { html: '<table id="tabela_planejamentos"><thead><tr><th>Período</th><th>Situação</th></tr></thead><tbody></tbody></table>' };
+        case '/PlanejamentoTurma/CarregarConfiguracoes': return { exibirPeriodicidade: !definida };
+        case '/PlanejamentoTurma/CarreguePeriodos':
+          if (params.Periodicidade === '3') return { periodos: [1, 2, 3, 4].map((n) => ({ Codigo: n, Descricao: `${n}º Bimestre` })) };
+          if (params.Periodicidade === '' && definida) return { periodos: [{ Codigo: 2, Descricao: 'Fevereiro' }] };
+          return { periodos: [] };
+        case '/NotasFaltas/ObtenhaInicioFimParametros': {
+          if (params.bimestre === '') return { dataInicio: '02/02/2026', dataFim: '18/12/2026' };
+          const b = bimestres[params.bimestre];
+          return b ? { dataInicio: b[0], dataFim: b[1] } : { dataInicio: '10/10/2026', dataFim: '01/01/2026' };
+        }
+        case '/PlanejamentoTurma/ObtenhaAlunosElegiveis': return { alunos: [{ Codigo: 10 }, { Codigo: 11 }, { Codigo: 13 }] };
+        case '/NotasFaltas/ListarFrequencia':
+          return { html: `<table id="gridFrequencia"><tbody>
+            <tr><td>1</td><td class="statusaluno">Cursando</td><td class="cellFrequencia" data-alunoturmaid="10" data-aluno="Aluno A"></td></tr>
+            <tr><td>2</td><td class="statusaluno">Transferido</td><td class="cellFrequencia" data-alunoturmaid="11" data-aluno="Aluno B"></td></tr>
+          </tbody></table>` };
+        default: throw new Error(`consulta inesperada ${url}`);
+      }
+    },
+  };
+  return { cliente, chamadas };
+}
+
+const turma = { id: '1', disciplina: 'História' };
+async function ler(opcoes, tipo, referencia) {
+  const sge = sgeSimulado(opcoes);
+  const leitor = criarLeitor(sge.cliente);
+  await leitor.conteudos(turma, null).catch(() => {}); // guarda o calendário de aulas (base da cobertura)
+  return { r: await leitor.planos(turma, tipo, referencia ? { referencia } : {}), chamadas: sge.chamadas };
+}
+
+test('sem periodicidade e sem referência: continua como hoje (não calcula)', async () => {
+  const { r } = await ler({}, 'PLANO DE CURSO');
+  assert.equal(r.naoDefinida, true);
+  assert.equal(r.ausentes, null);
+  assert.match(r.coberturaErro, /periodicidade precisa ser definida/);
+});
+
+test('periodicidade do colega (bimestral, código 3): um plano por bimestre iniciado, marcado como estimado', async () => {
+  const { r, chamadas } = await ler({}, 'PLANO DE CURSO', { codigo: '3', base: 'Geografia' });
+  assert.equal(r.ausentes, 4);
+  assert.equal(r.pendentes, 4);
+  assert.equal(r.estimado, 'Geografia');
+  assert.equal(r.periodicidadeCodigo, null); // emprestada não vira referência para outros
+  assert.ok(chamadas.some(([u, p]) => u === '/PlanejamentoTurma/CarreguePeriodos' && p.Periodicidade === '3'));
+});
+
+test('sem colega: código da bimestral lido do seletor do próprio SGE', async () => {
+  const { r } = await ler({}, 'PLANO DE CURSO', { codigo: null, base: 'bimestral' });
+  assert.equal(r.ausentes, 4);
+  assert.equal(r.estimado, 'bimestral');
+});
+
+test('PEI emprestado conta só estudantes cursando (transferido e quem não está no diário ficam de fora)', async () => {
+  const { r } = await ler({ pei: true }, 'PEI', { codigo: '3', base: 'Geografia' });
+  assert.equal(r.ausentes, 4); // 1 estudante cursando × 4 bimestres
+  assert.equal(r.avisoCursando, undefined);
+});
+
+test('periodicidade já definida: guarda o código para servir de referência e ignora a referência', async () => {
+  const { r } = await ler({ definida: true }, 'PLANO DE CURSO', { codigo: '3', base: 'Geografia' });
+  assert.equal(r.periodicidadeCodigo, '1');
+  assert.equal(r.estimado, undefined);
+  assert.equal(r.ausentes, 1);
+});
