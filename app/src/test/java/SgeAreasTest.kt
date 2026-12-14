@@ -24,6 +24,7 @@ class SgeAreasTest {
         assertEquals(ReferenciaPeriodicidade("3", "Geografia"), SgeAreas.escolher("História", colegas))
         assertEquals(ReferenciaPeriodicidade(null, SgeAreas.BIMESTRAL), SgeAreas.escolher("Física", colegas))
         assertNull(SgeAreas.escolher("Projeto de Vida", colegas))
+        assertEquals(ReferenciaPeriodicidade(null, SgeAreas.SEMESTRAL), SgeAreas.escolher("Física", colegas, SgeAreas.SEMESTRAL))
         assertEquals(ReferenciaPeriodicidade(null, SgeAreas.BIMESTRAL), SgeAreas.escolher("Geografia", listOf("GEOGRAFIA" to "3")))
     }
 
@@ -35,6 +36,8 @@ class SgeAreasTest {
         val codigos = mapOf("Geografia" to "3")
         val p = SgeAreas.pedidos(resultados) { d, i -> if (i == 3) codigos[d] else null }
         assertEquals(listOf(SgeAreas.Pedido("História", 3, ReferenciaPeriodicidade("3", "Geografia"))), p)
+        val comPei = listOf(r("2", "História", ok).let { it.copy(modulos = it.modulos.toMutableList().also { m -> m[4] = nc }) })
+        assertEquals(listOf(SgeAreas.Pedido("História", 4, ReferenciaPeriodicidade(null, SgeAreas.SEMESTRAL))), SgeAreas.pedidos(comPei) { _, _ -> null })
     }
 
     @Test fun peiSoContaCursando() {
@@ -46,7 +49,8 @@ class SgeAreasTest {
 
     @Test fun peiSemDiarioOuCodigosDiferentesNaoZera() {
         assertEquals(setOf("1") to false, SgeAreas.filtrarCursando(listOf("1" to "Cursando", "2" to "Transferido"), emptyList()))
-        assertEquals(setOf("900") to false, SgeAreas.filtrarCursando(listOf("900" to null), listOf(AlunoDaTurma("1", "1", "A", true))))
+        // Única elegível já transferida (cursou só o 1º semestre): não aparece no diário e não conta.
+        assertEquals(emptySet<String>() to true, SgeAreas.filtrarCursando(listOf("900" to null), listOf(AlunoDaTurma("1", "1", "A", true))))
     }
 
     @Test fun estimadoApareceNoResumoComBase() {
@@ -61,5 +65,6 @@ class SgeAreasTest {
         val form = org.jsoup.Jsoup.parse("""<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option></select>""")
         assertEquals("3", SgeParsing.codigoBimestral(form))
         assertNull(SgeParsing.codigoBimestral(org.jsoup.Jsoup.parse("""<input id="TipoPeriodicidade" value="2">""")))
+        assertEquals("6", SgeParsing.codigoPeriodicidade(org.jsoup.Jsoup.parse("""<select id="TipoPeriodicidade"><option value="6">Semestral</option></select>"""), "semestral"))
     }
 }

@@ -16,7 +16,7 @@ function sgeSimulado({ pei = false, definida = false } = {}) {
       if (url === '/planejamentoturma') return '<select id="TipoDeRegistroPedagogicoId"><option value="7">PLANO DE CURSO</option><option value="9">PEI - Plano de Ensino Individualizado</option></select>';
       if (url === '/PlanejamentoTurma/Editar/0') {
         return `${pei ? '<select id="AlunosTurmaId"></select>' : ''}${definida ? '<input id="TipoPeriodicidade" value="1">'
-          : '<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option></select>'}`;
+          : '<select id="TipoPeriodicidade"><option value="">Selecione</option><option value="1">Mensal</option><option value="3">Bimestral</option><option value="6">Semestral</option></select>'}`;
       }
       throw new Error(`requisição inesperada ${url}`);
     },
@@ -30,6 +30,7 @@ function sgeSimulado({ pei = false, definida = false } = {}) {
         case '/PlanejamentoTurma/CarregarConfiguracoes': return { exibirPeriodicidade: !definida };
         case '/PlanejamentoTurma/CarreguePeriodos':
           if (params.Periodicidade === '3') return { periodos: [1, 2, 3, 4].map((n) => ({ Codigo: n, Descricao: `${n}º Bimestre` })) };
+          if (params.Periodicidade === '6') return { periodos: [{ Codigo: 61, Descricao: 'Primeiro Semestre' }, { Codigo: 62, Descricao: 'Segundo Semestre' }] };
           if (params.Periodicidade === '' && definida) return { periodos: [{ Codigo: 2, Descricao: 'Fevereiro' }] };
           return { periodos: [] };
         case '/NotasFaltas/ObtenhaInicioFimParametros': {
@@ -84,6 +85,23 @@ test('PEI emprestado conta só estudantes cursando (transferido e quem não est�
   const { r } = await ler({ pei: true }, 'PEI', { codigo: '3', base: 'Geografia' });
   assert.equal(r.ausentes, 4); // 1 estudante cursando × 4 bimestres
   assert.equal(r.avisoCursando, undefined);
+});
+
+test('PEI sem colega: semestral do seletor do SGE (1 por semestre iniciado), só cursando', async () => {
+  const { r, chamadas } = await ler({ pei: true }, 'PEI', { codigo: null, base: 'semestral' });
+  assert.equal(r.ausentes, 2); // 1 estudante cursando × 2 semestres
+  assert.equal(r.estimado, 'semestral');
+  assert.ok(chamadas.some(([u, p]) => u === '/PlanejamentoTurma/CarreguePeriodos' && p.Periodicidade === '6'));
+});
+
+test('PEI de estudante transferida (cursou só o 1º semestre) não conta', async () => {
+  const sge = sgeSimulado({ pei: true });
+  const json = sge.cliente.json;
+  sge.cliente.json = async (url, params) => (url === '/PlanejamentoTurma/ObtenhaAlunosElegiveis' ? { alunos: [{ Codigo: 11 }] } : json(url, params));
+  const leitor = criarLeitor(sge.cliente);
+  await leitor.conteudos(turma, null).catch(() => {});
+  const r = await leitor.planos(turma, 'PEI', { referencia: { codigo: null, base: 'semestral' } });
+  assert.equal(r.ausentes, 0);
 });
 
 test('periodicidade já definida: guarda o código para servir de referência e ignora a referência', async () => {

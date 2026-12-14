@@ -287,7 +287,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       });
 
       // Quem nunca cadastrou um tipo de plano (o SGE não tem a periodicidade dele): a periodicidade vem de um
-      // colega da mesma área da BNCC na mesma turma, ou a bimestral. A pendência entra no total como "estimado".
+      // colega da mesma área da BNCC na mesma turma, ou a padrão (bimestral; semestral no PEI). A pendência entra no total como "estimado".
       if (config.coordPlanos) {
         const tipoDe = new Map(PLANOS.map((p) => [p.chave, p.tipo]));
         const semPeriodicidade = areas.pedidosDeEstimativa([...lidos].map(([item, resultados]) => ({ item, resultados })), [...tipoDe.keys()])

@@ -431,11 +431,11 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             periodos = JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
                 "GradeEscolarId" to gradeId, "Periodicidade" to "", "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).getJSONArray("periodos")
         } else {
-            // Periodicidade emprestada: a do colega da mesma área, ou a bimestral (opção do próprio seletor do SGE).
-            periodicidade = referencia!!.codigo ?: SgeParsing.codigoBimestral(form).orEmpty()
+            // Periodicidade emprestada: a do colega da mesma área, ou a padrão (bimestral; semestral no PEI), do próprio seletor do SGE.
+            periodicidade = referencia!!.codigo ?: SgeParsing.codigoPeriodicidade(form, referencia.base).orEmpty()
             periodos = if (periodicidade.isBlank()) JSONArray() else JSONObject(request("/PlanejamentoTurma/CarreguePeriodos", mapOf(
                 "GradeEscolarId" to gradeId, "Periodicidade" to periodicidade, "TurmaId" to t.id, "TipoDeRegistroPedagogicoId" to tipo))).optJSONArray("periodos") ?: JSONArray()
-            if (periodos.length() == 0 && referencia.codigo == null && form.selectFirst("#AlunosTurmaId") == null)
+            if (periodos.length() == 0 && referencia.base == SgeAreas.BIMESTRAL && form.selectFirst("#AlunosTurmaId") == null)
                 periodos = JSONArray((1..4).map { JSONObject().put("Codigo", "bimestre-$it").put("Descricao", "${it}º Bimestre") }) // sem código no SGE: os 4 bimestres
             check(periodos.length() > 0) { "O SGE não devolveu os períodos da periodicidade de referência" }
         }
@@ -750,10 +750,13 @@ object SgeParsing {
         if (!comDia) return emptySet()
         return datas.filter { d -> vazias[d]?.let { it.first == 0 && it.second > 0 } == true }.toSet()
     }
-    /** Código da periodicidade "Bimestral" no seletor do formulário de planejamento (null sem o seletor). */
-    fun codigoBimestral(form: Document): String? =
-        form.select("select[id~=(?i)periodicidade] option, select[name~=(?i)periodicidade] option")
-            .firstOrNull { it.text().contains("bimestr", true) && it.attr("value").isNotBlank() }?.attr("value")?.trim()
+    /** Código de uma periodicidade ("bimestral", "semestral"…) no seletor do formulário de planejamento (null sem a opção). */
+    fun codigoPeriodicidade(form: Document, nome: String = "bimestral"): String? {
+        val raiz = normalizarSge(nome).take(7)
+        return form.select("select[id~=(?i)periodicidade] option, select[name~=(?i)periodicidade] option")
+            .firstOrNull { normalizarSge(it.text()).contains(raiz) && it.attr("value").isNotBlank() }?.attr("value")?.trim()
+    }
+    fun codigoBimestral(form: Document): String? = codigoPeriodicidade(form, "bimestral")
 
     fun planos(html: String): ResultadoModulo {
         val table = Jsoup.parse(html).selectFirst("#tabela_planejamentos") ?: error("Grade de planos ausente")

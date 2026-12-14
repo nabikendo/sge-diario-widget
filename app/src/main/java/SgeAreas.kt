@@ -10,6 +10,7 @@ data class ReferenciaPeriodicidade(val codigo: String?, val base: String)
  */
 object SgeAreas {
     const val BIMESTRAL = "bimestral"
+    const val SEMESTRAL = "semestral"
     const val PREFIXO_ESTIMADO = "Estimado · base: "
     private val areas = listOf(
         "Ciências Humanas" to setOf("historia", "geografia", "filosofia", "sociologia"),
@@ -29,12 +30,12 @@ object SgeAreas {
      * Colega da mesma área (ordem alfabética), com periodicidade definida para o mesmo tipo de plano.
      * [colegas]: componente → código da periodicidade (null = também sem periodicidade). Null quando o componente não tem área.
      */
-    fun escolher(componente: String, colegas: List<Pair<String, String?>>): ReferenciaPeriodicidade? {
+    fun escolher(componente: String, colegas: List<Pair<String, String?>>, padrao: String = BIMESTRAL): ReferenciaPeriodicidade? {
         val area = area(componente) ?: return null
         val proprio = normalizarSge(componente)
         val afim = colegas.filter { (c, codigo) -> !codigo.isNullOrBlank() && area(c) == area && normalizarSge(c) != proprio }
             .minByOrNull { normalizarSge(it.first) }
-        return afim?.let { ReferenciaPeriodicidade(it.second, it.first) } ?: ReferenciaPeriodicidade(null, BIMESTRAL)
+        return afim?.let { ReferenciaPeriodicidade(it.second, it.first) } ?: ReferenciaPeriodicidade(null, padrao)
     }
 
     /** Pedido de estimativa: disciplina [disciplina], módulo [indice] (2 a 4), com a [referencia]. */
@@ -50,21 +51,20 @@ object SgeAreas {
             val m = res.modulos.getOrNull(i) ?: continue
             if (!m.naoConfigurado || m.aguardando != 0 || m.aprovados != 0) continue
             val colegas = resultados.filter { it !== res }.map { it.turma.disciplina to codigo(it.turma.disciplina, i) }
-            escolher(res.turma.disciplina, colegas)?.let { r.add(Pedido(res.turma.disciplina, i, it)) }
+            // PEI (índice 4) é semestral na rede; planos de aula e de curso, bimestrais.
+            escolher(res.turma.disciplina, colegas, if (i == 4) SEMESTRAL else BIMESTRAL)?.let { r.add(Pedido(res.turma.disciplina, i, it)) }
         }
         return r
     }
 
     /**
      * PEI: só estudantes cursando contam. [elegiveis]: código → situação enviada pelo SGE (se houver).
-     * [alunos]: Diário de Classe (id = AlunoTurmaId). Sem lista, ou com códigos que não batem com nenhum aluno,
-     * não filtra (conferido = false) em vez de zerar a contagem.
+     * [alunos]: Diário de Classe (id = AlunoTurmaId). Transferidos e quem não aparece no diário não contam, mesmo
+     * que tenham cursado um período anterior. Só sem lista de alunos o filtro não é aplicado (conferido = false).
      */
     fun filtrarCursando(elegiveis: List<Pair<String, String?>>, alunos: List<AlunoDaTurma>): Pair<Set<String>, Boolean> {
         val pelaSituacao = elegiveis.filter { (_, s) -> s.isNullOrBlank() || s.contains("cursando", true) }.map { it.first }
         if (alunos.isEmpty()) return pelaSituacao.toSet() to false
-        val todos = alunos.map { it.id }.toSet()
-        if (pelaSituacao.isNotEmpty() && pelaSituacao.none { it in todos }) return pelaSituacao.toSet() to false
         val cursando = alunos.filter { it.cursando }.map { it.id }.toSet()
         return pelaSituacao.filter { it in cursando }.toSet() to true
     }

@@ -162,7 +162,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   /**
    * Planos de aula, de curso e PEI: registros existentes + documentos ausentes (cobertura). Porta de `planos()`/`ausentes()`.
    * `referencia` ({ codigo, base }) só vem da coordenação, para quem nunca cadastrou: a periodicidade de um colega
-   * da mesma área (ou a bimestral) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
+   * da mesma área (ou a padrão: bimestral, semestral no PEI) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
    */
   async function planos(t, tipoNome, { referencia = null } = {}) {
     const pagina = cheerio.load(await cliente.requisicao('/planejamentoturma', { turmaId: t.id }));
@@ -218,13 +218,13 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       if (!periodicidade) throw new Error('Periodicidade não identificada');
       ({ periodos = [] } = await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: '', TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo }));
     } else {
-      // Periodicidade emprestada: a do colega da mesma área, ou a bimestral (opção do próprio seletor do SGE).
-      periodicidade = referencia.codigo ?? P.codigoBimestral(form.html());
+      // Periodicidade emprestada: a do colega da mesma área, ou a padrão (bimestral; semestral no PEI), do próprio seletor do SGE.
+      periodicidade = referencia.codigo ?? P.codigoPeriodicidade(form.html(), referencia.base);
       periodos = [];
       if (periodicidade) {
         ({ periodos = [] } = await cliente.json('/PlanejamentoTurma/CarreguePeriodos', { GradeEscolarId: gradeId, Periodicidade: periodicidade, TurmaId: t.id, TipoDeRegistroPedagogicoId: tipo }));
       }
-      if (!periodos.length && !referencia.codigo && !form('#AlunosTurmaId').length) {
+      if (!periodos.length && referencia.base === 'bimestral' && !form('#AlunosTurmaId').length) {
         periodos = [1, 2, 3, 4].map((n) => ({ Codigo: `bimestre-${n}`, Descricao: `${n}º Bimestre` })); // sem código no SGE: os 4 bimestres
       }
       if (!periodos.length) throw new Error('O SGE não devolveu os períodos da periodicidade de referência');

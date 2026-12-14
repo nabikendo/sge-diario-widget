@@ -32,10 +32,10 @@ como parcial, nunca como zero ausências confirmado.
 Coordenação (perfil Unidade escolar): quando um professor nunca cadastrou um tipo de
 plano (sem nenhum registro e sem periodicidade definida no SGE), a cobertura usa a
 periodicidade de um colega da mesma área da BNCC na mesma turma (Humanas, Natureza,
-Linguagens, Matemática); sem colega, a bimestral do seletor do SGE. A contagem entra no
+Linguagens, Matemática); sem colega, a padrão do seletor do SGE (bimestral; semestral no PEI). A contagem entra no
 total marcada como "estimado · base: …". Componentes fora da BNCC continuam como acima.
 PEIs contam só estudantes cursando no Diário de Classe; quem é transferido ou não aparece
-em "somente ativos" não conta.
+em "somente ativos" não conta, mesmo que tenha cursado um período anterior.
 
 Testes de parsers adicionados ao GitHub Actions. A validação Android e a instalação
 no aparelho precisam ser confirmadas antes de declarar a versão final.
