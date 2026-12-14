@@ -316,13 +316,14 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
                             val rotuloConsulta = when {
                                 m.naoConfigurado -> "Não configurado"
                                 m.quantidade == null -> "Não verificado"
+                                m.estimadoBase != null -> "Estimado · base: ${m.estimadoBase}"
                                 !m.coberturaCompleta -> "Parcial (*)"
                                 else -> "Verificado"
                             }
                             val corConsulta = when {
                                 m.naoConfigurado -> MaterialTheme.colorScheme.onSurfaceVariant
                                 m.quantidade == null -> MaterialTheme.colorScheme.error
-                                !m.coberturaCompleta -> corAlerta()
+                                m.estimadoBase != null || !m.coberturaCompleta -> corAlerta()
                                 else -> MaterialTheme.colorScheme.tertiary
                             }
                             Surface(color = corConsulta.copy(alpha = .15f), shape = MaterialTheme.shapes.small) {

@@ -12,6 +12,7 @@ const janelaOculta = require('./sge/janelaOculta');
 const armazenamento = require('./armazenamento');
 const calendario = require('./calendario');
 const C = require('./sge/complementos');
+const areas = require('./sge/areas');
 
 class PerfilEscola extends Error {
   constructor() { super('Perfil Unidade escolar ativo no SGE.'); this.name = 'PerfilEscola'; }
@@ -40,6 +41,15 @@ async function emParalelo(itens, limite, fn) {
  * não definiu a periodicidade) e não há registro pendente, o 0 viria só de "não existe plano cadastrado" e apareceria
  * como "Em dia". Se já há registros pendentes, o número segue valendo como mínimo.
  */
+/** Coordenação: grava a contagem de um tipo de plano no item, com aviso de cobertura e a marca "estimado". */
+function aplicarPlano(it, chave, r) {
+  it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
+  if (r.coberturaErro && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = r.coberturaErro;
+  else if (it.planosAviso?.[chave]) delete it.planosAviso[chave];
+  if (r.estimado) (it.planosEstimado ??= {})[chave] = areas.rotuloEstimado(r.estimado);
+  if (r.avisoCursando) (it.planosObs ??= {})[chave] = r.avisoCursando; // contado, mas sem o filtro de cursando
+}
+
 function pendentesDoPlano(r) {
   if (!r || r.erro || r.indisponivel) return null;
   if (r.coberturaErro && !(r.pendentes > 0)) return null;
@@ -251,6 +261,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const hoje = P.hojeIso();
     const bimestre = bimestres.find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null;
 
+    const lidos = new Map(); // item -> resultado bruto de cada tipo de plano (para a estimativa por área)
     if (detalhes) {
       const lista = [...itens.values()].filter((it) => it.professor.id);
       total += lista.length; // os detalhes entram na barra de progresso
@@ -268,12 +279,31 @@ function sincronizarEscola(aoProgresso = () => {}) {
           it.planos = {};
           for (const { chave, tipo } of PLANOS) {
             const r = await tentar(() => leitor.planos(t, tipo));
-            it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
-            if (r.coberturaErro && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = r.coberturaErro;
+            aplicarPlano(it, chave, r);
+            (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
           }
         }
         passo('Lendo Chamada e Planos');
       });
+
+      // Quem nunca cadastrou um tipo de plano (o SGE não tem a periodicidade dele): a periodicidade vem de um
+      // colega da mesma área da BNCC na mesma turma, ou a bimestral. A pendência entra no total como "estimado".
+      if (config.coordPlanos) {
+        const tipoDe = new Map(PLANOS.map((p) => [p.chave, p.tipo]));
+        const semPeriodicidade = areas.pedidosDeEstimativa([...lidos].map(([item, resultados]) => ({ item, resultados })), [...tipoDe.keys()])
+          .map(({ item, chave, referencia }) => ({ it: item, chave, tipo: tipoDe.get(chave), referencia }));
+        if (semPeriodicidade.length) {
+          total += semPeriodicidade.length;
+          await emParalelo(semPeriodicidade, 2, async ({ it, chave, tipo, referencia }) => {
+            const t = { id: it.turmaId, disciplina: it.componente };
+            let r;
+            try { r = await leitor.planos(t, tipo, { referencia }); } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { erro: e.message }; }
+            if (!r.erro && r.estimado) aplicarPlano(it, chave, r);
+            else if (r.erro || r.coberturaErro) (it.planosAviso ??= {})[chave] = `Estimativa por área (${referencia.base}) não calculada: ${r.erro || r.coberturaErro}`;
+            passo('Estimando planos por área');
+          });
+        }
+      }
     }
 
     const soma = (o) => Object.values(o ?? {}).reduce((s, v) => s + (v ?? 0), 0);
