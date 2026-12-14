@@ -26,7 +26,8 @@ object SgeAreas {
     fun area(componente: String): String? {
         val c = normalizarSge(componente)
         if (c.isEmpty()) return null
-        return areas.firstOrNull { c in it.second }?.first
+        // Pelo começo do nome: "Língua Portuguesa e suas Literaturas – Redação" é Linguagens; "Letramento em Língua Portuguesa" não.
+        return areas.firstOrNull { (_, nomes) -> nomes.any { c == it || c.startsWith("$it ") } }?.first
     }
 
     /**

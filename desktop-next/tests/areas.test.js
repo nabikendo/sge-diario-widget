@@ -14,6 +14,10 @@ test('áreas da BNCC: acentos e maiúsculas não importam; fora da BNCC fica sem
   assert.equal(areaBncc('Projeto de Vida'), null);
   assert.equal(areaBncc('Eletiva - Robótica'), null);
   assert.equal(areaBncc(''), null);
+  assert.equal(areaBncc('LÍNGUA PORTUGUESA E SUAS LITERATURAS – REDAÇÃO'), 'Linguagens');
+  assert.equal(areaBncc('Matemática e suas Tecnologias'), 'Matemática');
+  assert.equal(areaBncc('LETRAMENTO EM LINGUA PORTUGUESA'), null);
+  assert.equal(areaBncc('Artesanato'), null);
 });
 
 test('referência: colega da mesma área na turma; sem colega, bimestral; fora da BNCC, nenhuma', () => {
