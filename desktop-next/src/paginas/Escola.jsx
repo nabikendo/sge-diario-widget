@@ -58,7 +58,7 @@ function Barra({ e, sincronizando, aoCobranca, mostrarAcoes }) {
   const lista = painel.bimestres?.length ? painel.bimestres : painel.bimestre ? [painel.bimestre] : [];
   const Opcao = ({ id, atual, children, titulo }) => (
     <button type="button" onClick={() => setPeriodo(id)} aria-pressed={periodo === (id === 'bimestre' ? String(painel.bimestre?.numero) : id)} title={titulo}
-      className={`rounded-full px-4 py-2 text-sm font-medium transition ${periodo === (id === 'bimestre' ? String(painel.bimestre?.numero) : id) ? 'bg-tinta text-white' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:bg-white'}`}>
+      className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] ${periodo === (id === 'bimestre' ? String(painel.bimestre?.numero) : id) ? 'bg-tinta text-white shadow-sm' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:-translate-y-0.5 hover:bg-white'}`}>
       {children}{atual && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-emdia align-middle" aria-label="bimestre atual" />}
     </button>
   );
@@ -138,13 +138,13 @@ function Ranking({ titulo, itens, aoAbrir, detalhe }) {
         <ul className="space-y-1">
           {itens.map((g) => (
             <li key={g.chave}>
-              <button type="button" onClick={() => aoAbrir(g)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/60">
+              <button type="button" onClick={() => aoAbrir(g)} className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-all duration-200 ease-(--ease-mola) hover:bg-white/70 active:scale-[0.99]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{g.rotulo}</span>
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tinta/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400" style={{ width: `${(g.total / max) * 100}%` }} /></span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tinta/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-[width] duration-500 ease-(--ease-mola)" style={{ width: `${(g.total / max) * 100}%` }} /></span>
                 </span>
                 <span className="w-28 shrink-0 text-right text-xs text-tinta-suave"><b className="text-sm tabular-nums text-pendente-forte">{g.total}</b> · {detalhe(g)}</span>
-                <ChevronRight size={16} className="shrink-0 text-tinta-suave/60" aria-hidden />
+                <ChevronRight size={16} className="shrink-0 text-tinta-suave/60 transition-transform duration-200 ease-(--ease-mola) group-hover:translate-x-1 group-hover:text-lavanda-texto" aria-hidden />
               </button>
             </li>
           ))}
@@ -219,8 +219,8 @@ function EmDia({ nomes, rotulo }) {
 /** Cartão no mesmo estilo dos cartões de turma do professor. */
 function Cartao({ sobre, titulo, total, max, chips, resumo, indice, aoAbrir }) {
   return (
-    <button type="button" onClick={aoAbrir} style={{ '--atraso': `${Math.min(indice, 8) * 40}ms` }}
-      className="surgir vidro group w-full rounded-3xl p-5 text-left transition duration-200 ease-(--ease-padrao) hover:-translate-y-0.5 hover:bg-white/75 hover:shadow-[0_18px_40px_-16px_rgb(60_45_140/0.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavanda active:scale-[0.99]">
+    <button type="button" onClick={aoAbrir} style={{ '--atraso': `${Math.min(indice, 8) * 32}ms` }}
+      className="surgir vidro cartao-fluido group w-full rounded-3xl p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavanda">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-tinta-suave">{sobre}</p>

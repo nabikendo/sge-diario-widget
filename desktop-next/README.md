@@ -3,7 +3,7 @@
 App para Windows e Linux que entra no SGE 3.0 (Seduc-TO) e mostra as pendências do diário, sem precisar do backup do celular.
 Funciona com os dois perfis do SGE e troca de tela sozinho conforme o perfil ativo:
 
-- **Servidor (professor):** Home, Semana, Turmas, Histórico e Relatórios. Conteúdo Aplicado, Chamada, Plano de aula, Plano de curso e PEI por turma; escolha do 1º ao 4º bimestre (consulta); botão que abre o SGE direto na turma e no dia pendente.
+- **Servidor (professor):** Home, Semana, Turmas, Horário, Lançar aula (offline com Matriz de Recomposição 2026), Histórico e Relatórios. Conteúdo Aplicado, Chamada, Plano de aula, Plano de curso e PEI por turma; escolha do 1º ao 4º bimestre (consulta); **verificação rápida** (só Conteúdo e Chamada em segundos); botão que abre o SGE direto na turma e no dia pendente.
 - **Unidade escolar (coordenação, só consulta):** Visão geral, Professores, Turmas, Componentes, Histórico, Direção e Relatórios, por bimestre ou ano letivo; comparação com a semana passada; mensagens de cobrança prontas para o WhatsApp; PDF e planilha.
 
 Também tem: notificação do sistema para pendência nova, resumo no fim da tarde ("você deu 4 aulas hoje e falta registrar o conteúdo de 2"), ícone na bandeja com o número de pendências, tema claro/escuro, busca global (Ctrl+K), calendário escolar (feriados e dias sem aula), tutorial de boas-vindas, atualização automática e backup no Google Drive.
@@ -34,7 +34,7 @@ O SGE usa o **ano letivo ativo** na barra superior (ex.: "ANO LETIVO: 2026"). O 
 
 ## Dados e privacidade
 
-- **Só leitura.** Nenhuma rota de gravação no SGE; o app nunca clica em Salvar.
+- **Consulta segura e lançamento confirmado.** A sincronização nunca altera nada no SGE. No perfil Servidor, o lançamento offline de conteúdo e chamada só salva após a sua confirmação explícita, e registros já lançados no SGE nunca são modificados. A Coordenação continua estritamente só leitura.
 - **A senha nunca passa pelo app.** O login é feito na página do SGE; o app guarda só a sessão, na partição `persist:sge-oficial`.
 - Tudo fica no computador (`%APPDATA%` no Windows, `~/.config` no Linux). Em Configurações → Conta e dados dá para abrir a pasta ou apagar tudo.
 - **Backup no Google Drive (opcional):** Configurações → Backup no Google Drive → *Entrar com o Google*. O app guarda painéis e históricos numa pasta privada do próprio app no seu Drive (escopo `drive.appdata`), nunca a sessão do SGE nem a senha. Há envio automático (no máximo a cada 5 minutos), **Enviar agora** e **Restaurar** (une com os dados do computador). O login do Google fica criptografado pelo Windows.

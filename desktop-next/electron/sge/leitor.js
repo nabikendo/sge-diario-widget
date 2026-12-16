@@ -10,32 +10,37 @@ const A = require('./areas');
 
 function criarLeitor(cliente, { incluir = new Set() } = {}) {
   const grades = new Map();
+  const gradesTurma = new Map(); // turmaId -> Promise<Array> (evita 1 GET por componente)
+  const paginasPlanejamento = new Map(); // turmaId -> Promise<string> (evita 3 GETs por turma)
   const janelas = new Map();
-  let bimestreZero = null;
+  let bimestreZeroPromessa = null;
+  let horarioFormPromessa = null;
 
-  /** Turmas do professor = quadro de horário × opções de turma (HTML ou lidas pela janela oculta). */
-  async function turmas(opcoesDaJanela = []) {
-    const home = await cliente.requisicao('/', {}, { ajax: false });
-    const { professor, tipo, perfilEscola } = P.identidadeHorario(await cliente.requisicao('/horariodeauladoprofessor'));
-    const hoje = P.paraBr(P.hojeIso());
-    const quadro = await cliente.json('/HorarioDeAulaDoProfessor/QuadroHorarioProfessor', {
-      dataReferencia: hoje, tipo, colaboradorId: professor, escolaId: '', turno: '', somenteConflitos: 'false',
-    });
-    let opcoes = P.opcoesTurma(home);
-    if (!opcoes.length) opcoes = opcoesDaJanela.map((o) => ({ valor: o.v, desc: P.normalizar(o.d), escola: o.e, tipo: o.t }));
-    if (!opcoes.length) throw new Error('O SGE não listou as turmas na página inicial. Entre no SGE e tente sincronizar de novo.');
-    return { perfilEscola, turmas: P.turmasDoQuadro(quadro.html, opcoes, incluir) };
+  /** Formulário do horário do professor: reutilizado por perfil(), turmas(), quadroDaSemana() e vinculosDocente(). */
+  function horarioForm() {
+    if (!horarioFormPromessa) {
+      horarioFormPromessa = cliente.requisicao('/horariodeauladoprofessor').catch((e) => {
+        horarioFormPromessa = null;
+        throw e;
+      });
+    }
+    return horarioFormPromessa;
   }
+
+  const semanaDe = (iso) => {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setDate(d.getDate() - d.getDay());
+    return P.hojeIso(d);
+  };
 
   /** Aulas do professor num dia (quadro de horário com a data de referência). */
   // O quadro é semanal: hoje e amanhã na mesma semana usam uma consulta só.
   const quadros = new Map();
   function quadroDaSemana(iso) {
-    const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - d.getDay());
-    const semana = P.hojeIso(d);
+    const semana = semanaDe(iso);
     if (!quadros.has(semana)) {
       const p = (async () => {
-        const { professor, tipo } = P.identidadeHorario(await cliente.requisicao('/horariodeauladoprofessor'));
+        const { professor, tipo } = P.identidadeHorario(await horarioForm());
         return (await cliente.json('/HorarioDeAulaDoProfessor/QuadroHorarioProfessor', {
           dataReferencia: P.paraBr(iso), tipo, colaboradorId: professor, escolaId: '', turno: '', somenteConflitos: 'false',
         })).html;
@@ -46,20 +51,63 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     return quadros.get(semana);
   }
 
+  /** Turmas do professor = quadro de horário × opções de turma (HTML ou fallback via janela oculta). */
+  async function turmas(opcoesOuFallback = []) {
+    const hojeIso = P.hojeIso();
+    const [home, formResp] = await Promise.all([
+      cliente.requisicao('/', {}, { ajax: false }),
+      horarioForm(),
+    ]);
+    const { professor, tipo, perfilEscola } = P.identidadeHorario(formResp);
+    const quadro = await cliente.json('/HorarioDeAulaDoProfessor/QuadroHorarioProfessor', {
+      dataReferencia: P.paraBr(hojeIso), tipo, colaboradorId: professor, escolaId: '', turno: '', somenteConflitos: 'false',
+    });
+    // Reaproveita o quadro da semana atual já lido, evitando consulta duplicada em horarioSemana().
+    quadros.set(semanaDe(hojeIso), Promise.resolve(quadro.html));
+    let opcoes = P.opcoesTurma(home);
+    if (!opcoes.length) {
+      const daJanela = typeof opcoesOuFallback === 'function' ? await opcoesOuFallback() : opcoesOuFallback;
+      opcoes = (daJanela ?? []).map((o) => ({ valor: o.v, desc: P.normalizar(o.d), escola: o.e, tipo: o.t }));
+    }
+    if (!opcoes.length) throw new Error('O SGE não listou as turmas na página inicial. Entre no SGE e tente sincronizar de novo.');
+    return { perfilEscola, turmas: P.turmasDoQuadro(quadro.html, opcoes, incluir) };
+  }
+
   async function aulasDoDia(iso) {
     return P.aulasDoQuadro(await quadroDaSemana(iso), iso);
+  }
+
+  /** Lista de componentes curriculares da turma (uma única consulta por turmaId, deduplicada em paralelo). */
+  function gradesDaTurma(turmaId) {
+    if (!gradesTurma.has(turmaId)) {
+      const p = cliente.json('/PlanejamentoTurma/CarregueGradesEscolares', { turmaId })
+        .then((r) => r.grades ?? [])
+        .catch((e) => { gradesTurma.delete(turmaId); throw e; });
+      gradesTurma.set(turmaId, p);
+    }
+    return gradesTurma.get(turmaId);
   }
 
   /** Código do componente curricular (GradeEscolarId) da turma. */
   async function grade(t) {
     const chave = `${t.id}/${t.disciplina}`;
     if (!grades.has(chave)) {
-      const { grades: lista = [] } = await cliente.json('/PlanejamentoTurma/CarregueGradesEscolares', { turmaId: t.id });
+      const lista = await gradesDaTurma(t.id);
       const achada = lista.filter((g) => String(g.Descricao || '').trim().toLowerCase() === t.disciplina.toLowerCase());
       if (achada.length !== 1) throw new Error(`Componente não identificado: ${t.disciplina}`);
       grades.set(chave, String(achada[0].Codigo));
     }
     return grades.get(chave);
+  }
+
+  /** Página de planejamentos da turma (uma consulta por turmaId, reutilizada para Plano de aula, Curso e PEI). */
+  function paginaDePlanejamento(turmaId) {
+    if (!paginasPlanejamento.has(turmaId)) {
+      const p = cliente.requisicao('/planejamentoturma', { turmaId })
+        .catch((e) => { paginasPlanejamento.delete(turmaId); throw e; });
+      paginasPlanejamento.set(turmaId, p);
+    }
+    return paginasPlanejamento.get(turmaId);
   }
 
   /** Datas de um bimestre pedidas ao SGE (null se não fizer sentido como bimestre: 30 a 140 dias). */
@@ -72,30 +120,41 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     } catch { return null; }
   }
 
-  /** Bimestre que contém hoje (a numeração 0- ou 1-based é detectada uma vez, como no Android). */
-  async function bimestreAtual(turmaId) {
-    if (bimestreZero === null) bimestreZero = (await janelaDoBimestre('0', turmaId)) !== null;
-    const hoje = P.hojeIso();
-    for (let n = 1; n <= 4; n++) {
-      const chave = `${turmaId}|${n}`;
-      if (!janelas.has(chave)) janelas.set(chave, await janelaDoBimestre(String(bimestreZero ? n - 1 : n), turmaId));
-      const j = janelas.get(chave);
-      if (j && hoje >= j.inicio && hoje <= j.fim) return { numero: n, ...j };
+  async function ehBimestreZero(turmaId) {
+    if (!bimestreZeroPromessa) {
+      bimestreZeroPromessa = janelaDoBimestre('0', turmaId).then((r) => {
+        if (r) janelas.set(`${turmaId}|1`, Promise.resolve(r)); // reaproveita o 1º bimestre já lido!
+        return r !== null;
+      }).catch((e) => { bimestreZeroPromessa = null; throw e; });
     }
-    return null;
+    return bimestreZeroPromessa;
   }
 
-  /** Janelas dos 4 bimestres (as que o SGE informa). */
-  async function bimestres(turmaId) {
-    if (bimestreZero === null) bimestreZero = (await janelaDoBimestre('0', turmaId)) !== null;
-    const lista = [];
-    for (let n = 1; n <= 4; n++) {
-      const chave = `${turmaId}|${n}`;
-      if (!janelas.has(chave)) janelas.set(chave, await janelaDoBimestre(String(bimestreZero ? n - 1 : n), turmaId));
-      const j = janelas.get(chave);
-      if (j) lista.push({ numero: n, ...j });
+  async function obterJanelaBimestre(turmaId, n) {
+    const zero = await ehBimestreZero(turmaId);
+    const chave = `${turmaId}|${n}`;
+    if (!janelas.has(chave)) {
+      const p = janelaDoBimestre(String(zero ? n - 1 : n), turmaId);
+      janelas.set(chave, p);
     }
-    return lista;
+    return janelas.get(chave);
+  }
+
+  /** Janelas dos 4 bimestres em paralelo (as que o SGE informa). */
+  async function bimestres(turmaId) {
+    await ehBimestreZero(turmaId);
+    const resultados = await Promise.all([1, 2, 3, 4].map(async (n) => {
+      const j = await obterJanelaBimestre(turmaId, n);
+      return j ? { numero: n, ...j } : null;
+    }));
+    return resultados.filter(Boolean);
+  }
+
+  /** Bimestre que contém hoje (os 4 bimestres são consultados em paralelo e cacheados). */
+  async function bimestreAtual(turmaId) {
+    const hoje = P.hojeIso();
+    const lista = await bimestres(turmaId);
+    return lista.find((j) => hoje >= j.inicio && hoje <= j.fim) ?? null;
   }
 
   const calendarios = new Map(); // HTML do Conteúdo Aplicado, reaproveitado na cobertura dos planos
@@ -111,10 +170,12 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   }
 
   const limitesLetivos = new Map();
-  async function limites(turmaId) {
+  function limites(turmaId) {
     if (!limitesLetivos.has(turmaId)) {
-      const j = await cliente.json('/NotasFaltas/ObtenhaInicioFimParametros', { turmaId, bimestre: '', mes: '' });
-      limitesLetivos.set(turmaId, { inicio: P.dataIso(j.dataInicio), fim: P.dataIso(j.dataFim) });
+      const p = cliente.json('/NotasFaltas/ObtenhaInicioFimParametros', { turmaId, bimestre: '', mes: '' })
+        .then((j) => ({ inicio: P.dataIso(j.dataInicio), fim: P.dataIso(j.dataFim) }))
+        .catch((e) => { limitesLetivos.delete(turmaId); throw e; });
+      limitesLetivos.set(turmaId, p);
     }
     return limitesLetivos.get(turmaId);
   }
@@ -169,7 +230,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     if (/^plano de aula/i.test(tipoNome) && A.ehProjetoIntegrador(t.disciplina)) {
       return { total: 0, pendentes: 0, aguardando: 0, aprovados: 0, ausentes: 0, naoSeAplica: true, detalhe: 'Projeto integrador: só o Plano de curso é cobrado.' };
     }
-    const pagina = cheerio.load(await cliente.requisicao('/planejamentoturma', { turmaId: t.id }));
+    const pagina = cheerio.load(await paginaDePlanejamento(t.id));
     const opcoes = pagina('#TipoDeRegistroPedagogicoId option').toArray().map((o) => pagina(o));
     const igual = opcoes.filter((o) => o.text().trim().toLowerCase() === tipoNome.toLowerCase());
     const prefixo = opcoes.filter((o) => o.text().trim().toLowerCase().startsWith(tipoNome.toLowerCase()));
@@ -184,9 +245,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
     // Referência só para quem não tem nenhum registro deste tipo (nunca cadastrou).
     const emprestada = referencia && existentes.total === 0 ? referencia : null;
     try {
-      ultimaPeriodicidade = null;
-      const { ausentes, semDatas, codigo, avisoCursando, usouReferencia, base } = await ausentesPlanos(t, tipo, r.html, emprestada);
-      const periodicidade = ultimaPeriodicidade;
+      const { ausentes, semDatas, codigo, avisoCursando, usouReferencia, base, periodicidade } = await ausentesPlanos(t, tipo, r.html, emprestada);
       if (periodicidade && !usouReferencia) { const k = `${t.id}/${t.disciplina}`; periodicidades.set(k, { ...(periodicidades.get(k) ?? {}), [tipoNome]: periodicidade }); }
       return {
         ...existentes, ausentes, pendentes: existentes.pendentes + ausentes, parcial: semDatas.length > 0, semDatas, periodicidade,
@@ -201,19 +260,24 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   /** Estudantes do Diário de Classe por turma (para o PEI contar só quem está cursando). */
   const alunosPorTurma = new Map();
   let formatoPeiConfirmado = false; // algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura
-  async function alunosParaPei(t) {
+  function alunosParaPei(t) {
     if (!alunosPorTurma.has(t.id)) {
-      let lista = [];
-      try { lista = await alunosDaTurma(t, true); } catch (e) { if (e.name === 'SessaoExpirada') throw e; }
-      alunosPorTurma.set(t.id, lista);
+      const p = alunosDaTurma(t, true).catch((e) => {
+        if (e.name === 'SessaoExpirada') { alunosPorTurma.delete(t.id); throw e; }
+        return [];
+      });
+      alunosPorTurma.set(t.id, p);
     }
     return alunosPorTurma.get(t.id);
   }
 
   async function ausentesPlanos(t, tipo, listaHtml, referencia = null) {
     const gradeId = await grade(t);
-    const form = cheerio.load(await cliente.requisicao('/PlanejamentoTurma/Editar/0', { tipoDeTurma: '0', tipoDeRegistroPedagogicoId: tipo, gradeEscolarId: gradeId, turmaId: t.id }));
-    const config = await cliente.json('/PlanejamentoTurma/CarregarConfiguracoes', { gradeEscolarId: gradeId, turmaId: t.id, tipoDeRegistroPedagogicoId: tipo, componentesAssociados: '[]' });
+    const [formHtml, config] = await Promise.all([
+      cliente.requisicao('/PlanejamentoTurma/Editar/0', { tipoDeTurma: '0', tipoDeRegistroPedagogicoId: tipo, gradeEscolarId: gradeId, turmaId: t.id }),
+      cliente.json('/PlanejamentoTurma/CarregarConfiguracoes', { gradeEscolarId: gradeId, turmaId: t.id, tipoDeRegistroPedagogicoId: tipo, componentesAssociados: '[]' }),
+    ]);
+    const form = cheerio.load(formHtml);
     const definida = 'exibirPeriodicidade' in config && !config.exibirPeriodicidade;
     if (!definida && !referencia) throw Object.assign(new Error('A periodicidade precisa ser definida pelo professor'), { naoDefinida: true });
     let periodicidade;
@@ -239,7 +303,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       }
       if (!periodos.length) throw new Error('O SGE não devolveu os períodos da periodicidade de referência');
     }
-    ultimaPeriodicidade = C.periodicidade(periodos.map((p) => p.Descricao));
+    const periodicidadeDesc = C.periodicidade(periodos.map((p) => p.Descricao));
     const calendario = calendarios.get(`${t.id}/${t.disciplina}`);
     if (!calendario) throw new Error('Calendário de aulas não verificado');
     const meses = P.mesesComAula(calendario);
@@ -293,25 +357,24 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       if (!conferido && alunos.length) avisoCursando = 'Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando.';
       ausentes += new Set(codigos.filter((a) => !cobertos.has(a))).size;
     }
-    return { ausentes, semDatas, codigo: definida ? periodicidade : null, avisoCursando, usouReferencia: !definida, base: definida ? null : referencia.base };
+    return { ausentes, semDatas, codigo: definida ? periodicidade : null, avisoCursando, usouReferencia: !definida, base: definida ? null : referencia.base, periodicidade: periodicidadeDesc };
   }
 
-  async function janelaNumero(n, turmaId) {
-    if (bimestreZero === null) bimestreZero = (await janelaDoBimestre('0', turmaId)) !== null;
-    return janelaDoBimestre(String(bimestreZero ? n - 1 : n), turmaId);
+  function janelaNumero(n, turmaId) {
+    return obterJanelaBimestre(turmaId, n);
   }
 
   /* ---------- Coordenação (perfil Unidade escolar) ---------- */
-  async function perfil() { return P.perfilAtivo(await cliente.requisicao('/horariodeauladoprofessor')); }
+  async function perfil() { return P.perfilAtivo(await horarioForm()); }
 
   async function professoresDaEscola() {
-    const lista = P.professores(await cliente.requisicao('/horariodeauladoprofessor'));
+    const lista = P.professores(await horarioForm());
     if (!lista.length) throw new Error('O SGE não retornou a lista de professores do perfil Unidade escolar.');
     return lista;
   }
 
   async function vinculosDocente(professor, turmasEscola) {
-    const formResp = await cliente.requisicao('/horariodeauladoprofessor');
+    const formResp = await horarioForm();
     const form = cheerio.load(P.htmlDaResposta(formResp));
     const escola = (form('#EscolaId').attr('value') || form('#EscolaId option[selected]').attr('value') || '').trim();
     const q = await cliente.json('/HorarioDeAulaDoProfessor/QuadroHorarioProfessor', {
@@ -336,18 +399,23 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
   }
 
   /* ---------- Leituras complementares ---------- */
-  let ultimaPeriodicidade = null;
   const periodicidades = new Map();
-  let letivos; // undefined = não lido; null = SGE não devolveu
-  async function diasLetivosEscola() {
-    if (letivos !== undefined) return letivos;
-    try {
-      const id = C.calendarioDaEscola(P.htmlDaResposta(await cliente.requisicao('/calendarioescolar/calendarioescolar')));
-      const j = id ? await cliente.json('/CalendarioEscolar/GetCalculaMesCalendarioEscolar', { calendarioId: id }) : null;
-      const dias = j ? C.diasLetivos(j.html || '') : new Set();
-      letivos = dias.size ? dias : null;
-    } catch (e) { if (e.name === 'SessaoExpirada') throw e; letivos = null; }
-    return letivos;
+  let letivosPromessa = null;
+  function diasLetivosEscola() {
+    if (!letivosPromessa) {
+      letivosPromessa = (async () => {
+        try {
+          const id = C.calendarioDaEscola(P.htmlDaResposta(await cliente.requisicao('/calendarioescolar/calendarioescolar')));
+          const j = id ? await cliente.json('/CalendarioEscolar/GetCalculaMesCalendarioEscolar', { calendarioId: id }) : null;
+          const dias = j ? C.diasLetivos(j.html || '') : new Set();
+          return dias.size ? dias : null;
+        } catch (e) {
+          if (e.name === 'SessaoExpirada') { letivosPromessa = null; throw e; }
+          return null;
+        }
+      })();
+    }
+    return letivosPromessa;
   }
 
   /** Resumo, situação dos conteúdos, notas não lançadas, periodicidade e pendências fora do calendário. */

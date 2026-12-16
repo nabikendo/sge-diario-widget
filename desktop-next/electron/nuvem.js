@@ -110,8 +110,8 @@ const api = async (token, url, opcoes = {}) => {
   return r;
 };
 
-async function acharArquivo(token) {
-  const q = encodeURIComponent(`name='${N.ARQUIVO}'`);
+async function acharArquivo(token, nome = N.ARQUIVO) {
+  const q = encodeURIComponent(`name='${nome}'`);
   const j = await (await api(token, `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
   return j.files?.[0] ?? null;
 }
@@ -145,9 +145,18 @@ async function enviar() {
 
 async function restaurar() {
   const token = await tokenDeAcesso();
-  const arq = await acharArquivo(token);
-  if (!arq) throw new Error('Ainda não há backup no seu Google Drive.');
-  const remoto = await (await api(token, `https://www.googleapis.com/drive/v3/files/${arq.id}?alt=media`)).json();
+  let arq = await acharArquivo(token, N.ARQUIVO);
+  let remoto = arq ? await (await api(token, `https://www.googleapis.com/drive/v3/files/${arq.id}?alt=media`)).json() : null;
+  // Compatibilidade com backups antigos do desktop salvos no nome legado (sem tocar em backup do Android).
+  if (!remoto && N.ARQUIVO_LEGADO) {
+    const legado = await acharArquivo(token, N.ARQUIVO_LEGADO);
+    if (legado) {
+      const candidato = await (await api(token, `https://www.googleapis.com/drive/v3/files/${legado.id}?alt=media`)).json().catch(() => null);
+      if (N.ehFormatoDesktop(candidato)) remoto = candidato;
+    }
+  }
+  if (!remoto) throw new Error('Ainda não há backup do Desktop no seu Google Drive.');
+  if (!N.ehFormatoDesktop(remoto)) throw new Error('O backup encontrado no Google Drive não está no formato do Desktop.');
   const f = N.fundir(await copiaLocal(), remoto);
   await armazenamento.restaurarCopia(f);
   return { ...(await status()), enviadoEm: remoto.enviadoEm ?? null, origem: remoto.origem ?? null };

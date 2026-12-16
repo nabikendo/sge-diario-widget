@@ -20,11 +20,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import br.to.seduc.sgediariowidget.data.GrupoPendencias
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.SgePrivacidade
@@ -82,6 +91,22 @@ object SgeMotion {
     /** Bloco que abre e fecha na vertical: entrada mais longa que a saída. */
     fun abrirBloco(): EnterTransition = expandVertically(entrada(PADRAO)) + fadeIn(padrao(PADRAO - 60, atraso = 40))
     fun fecharBloco(): ExitTransition = shrinkVertically(saida(PADRAO - 50)) + fadeOut(padrao(RAPIDA - 20))
+
+    /** Troca suave para contadores numéricos que mudam durante a sincronização. */
+    fun numero(): ContentTransform =
+        (fadeIn(padrao(PADRAO - 40)) + slideInVertically(entrada(PADRAO)) { it / 3 }) togetherWith
+            (fadeOut(padrao(RAPIDA)) + slideOutVertically(saida(RAPIDA)) { -it / 3 })
+}
+
+/** Micro-interação tátil: encolhe sutilmente o cartão/botão com mola ao pressionar. */
+fun Modifier.escalaToque(origem: InteractionSource, escalaPressionada: Float = 0.975f): Modifier = composed {
+    val pressionado by origem.collectIsPressedAsState()
+    val escala by animateFloatAsState(
+        targetValue = if (pressionado && SgeMotion.animacoesAtivas) escalaPressionada else 1f,
+        animationSpec = SgeMotion.mola(Spring.StiffnessMedium),
+        label = "escalaToque"
+    )
+    this.graphicsLayer { scaleX = escala; scaleY = escala }
 }
 
 /** Preferências de interface lidas pelas telas: privacidade, fonte maior, alto contraste e pedido de busca pelo teclado. */

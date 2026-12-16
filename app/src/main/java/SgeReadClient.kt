@@ -6,6 +6,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.YearMonth
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import org.jsoup.nodes.Document
 
 data class TurmaMonitorada(val id: String, val nome: String, val escola: String, val disciplina: String, val tipo: String = "")
@@ -13,28 +15,59 @@ data class TurmaMonitorada(val id: String, val nome: String, val escola: String,
 class SessaoExpirada : IllegalStateException("Sessão expirada. Entre novamente no SGE.")
 
 /** Only the ListarFrequencia search uses POST; no save endpoint is called. */
+/** Máximo de pedidos simultâneos ao SGE por cliente (igual ao desktop). */
+const val MAX_SIMULTANEOS = 5
+
 class SgeReadClient(cookies: String, private val userAgent: String, private val contextoSalvo: String? = null, private val onCookie: (String) -> Unit) {
+    @Volatile
     var perfilObservado: PerfilSge = PerfilSge.DESCONHECIDO
         private set
-    private val jar = cookies.split(';').mapNotNull {
+    private val jar = ConcurrentHashMap<String, String>(cookies.split(';').mapNotNull {
         val p = it.trim().split('=', limit = 2)
         if (p.size == 2) p[0] to p[1] else null
-    }.toMap().toMutableMap()
-    private val grades = mutableMapOf<String, String>()
-    private val conteudosHtml = mutableMapOf<String, String>()
-    private val frequenciaHtml = mutableMapOf<String, String>()
-    // Respostas que só dependem da turma: reaproveitadas entre os componentes dela durante a mesma consulta.
-    private val gradesDaTurma = mutableMapOf<String, JSONArray>()
-    private val paginaPlanejamento = mutableMapOf<String, String>()
-    private val periodoLetivo = mutableMapOf<String, JSONObject>()
-    private fun gradesDe(turmaId: String): JSONArray = gradesDaTurma.getOrPut(turmaId) {
+    }.toMap())
+    private val grades = ConcurrentHashMap<String, String>()
+    private val conteudosHtml = ConcurrentHashMap<String, String>()
+    private val frequenciaHtml = ConcurrentHashMap<String, String>()
+    // Respostas que só dependem da turma: reaproveitadas entre os componentes dela durante a mesma consulta (thread-safe).
+    private val gradesDaTurma = ConcurrentHashMap<String, JSONArray>()
+    private val paginaPlanejamento = ConcurrentHashMap<String, String>()
+    private val periodoLetivo = ConcurrentHashMap<String, JSONObject>()
+    private val chavesLock = ConcurrentHashMap<String, Any>()
+    private val horarioLock = Any()
+    private val letivosLock = Any()
+    private val bimestreLock = Any()
+    @Volatile private var horarioFormCache: String? = null
+    private fun <T> cachePorChave(mapa: ConcurrentHashMap<String, T>, prefixo: String, chave: String, carregar: () -> T): T {
+        mapa[chave]?.let { return it }
+        val trava = chavesLock.computeIfAbsent("$prefixo|$chave") { Any() }
+        return synchronized(trava) {
+            mapa[chave] ?: carregar().also { mapa[chave] = it }
+        }
+    }
+    private fun gradesDe(turmaId: String): JSONArray = cachePorChave(gradesDaTurma, "grades", turmaId) {
         JSONObject(request("/PlanejamentoTurma/CarregueGradesEscolares", mapOf("turmaId" to turmaId))).getJSONArray("grades")
     }
-    private fun periodoLetivoDe(turmaId: String): JSONObject = periodoLetivo.getOrPut(turmaId) {
+    private fun periodoLetivoDe(turmaId: String): JSONObject = cachePorChave(periodoLetivo, "periodo", turmaId) {
         JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to turmaId, "bimestre" to "", "mes" to "")))
     }
-    val historico = mutableListOf<String>()
+    private fun paginaPlanejamentoDe(turmaId: String): String = cachePorChave(paginaPlanejamento, "plan", turmaId) {
+        request("/planejamentoturma", mapOf("turmaId" to turmaId))
+    }
+    val historico: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    private fun adicionarHistorico(linha: String) {
+        synchronized(historico) {
+            historico.add(linha)
+            if (historico.size > 40) historico.removeAt(0)
+        }
+    }
     private val base = "https://sge.seduc.to.pontoid.com.br"
+    /** No máximo [MAX_SIMULTANEOS] pedidos ao SGE ao mesmo tempo: as leituras em paralelo não podem sobrecarregar o servidor da Seduc. */
+    private val vagas = java.util.concurrent.Semaphore(MAX_SIMULTANEOS, true)
+    private fun <T> naVez(bloco: () -> T): T {
+        vagas.acquire()
+        try { return bloco() } finally { vagas.release() }
+    }
     /** As consultas só leem dados; repetir é seguro. Cobre DNS/rede instáveis de madrugada ("Unable to resolve host"). */
     private fun <T> comRetentativa(bloco: () -> T): T {
         val esperas = longArrayOf(1_500, 4_000)
@@ -44,18 +77,21 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             catch (e: java.io.IOException) {
                 val transitoria = e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException || e is java.net.NoRouteToHostException
                 if (!transitoria || i >= esperas.size) throw e
-                historico.add("tentativa ${i + 2}: ${e.javaClass.simpleName}")
+                adicionarHistorico("tentativa ${i + 2}: ${e.javaClass.simpleName}")
                 Thread.sleep(esperas[i++])
             }
         }
     }
     private fun request(path: String, params: Map<String, String> = emptyMap(), post: Boolean = false, ajax: Boolean = true): String {
+        val cookiesSnapshot = HashMap(jar)
         val response = try { comRetentativa {
-            Jsoup.connect(base + path).cookies(jar).apply { if (ajax) header("X-Requested-With", "XMLHttpRequest") }
-            .userAgent(userAgent).data(params).timeout(30000).ignoreContentType(true).maxBodySize(12 * 1024 * 1024)
-            .method(if (post) org.jsoup.Connection.Method.POST else org.jsoup.Connection.Method.GET).execute() }
+            naVez {
+                Jsoup.connect(base + path).cookies(cookiesSnapshot).apply { if (ajax) header("X-Requested-With", "XMLHttpRequest") }
+                    .userAgent(userAgent).data(params).timeout(30000).ignoreContentType(true).maxBodySize(12 * 1024 * 1024)
+                    .method(if (post) org.jsoup.Connection.Method.POST else org.jsoup.Connection.Method.GET).execute().also { it.bufferUp() }
+            } }
         } catch (e: Exception) {
-            historico.add("$path -> falha de rede: ${e.javaClass.simpleName}")
+            adicionarHistorico("$path -> falha de rede: ${e.javaClass.simpleName}")
             throw IllegalStateException("Falha de rede em $path: ${e.message ?: e.javaClass.simpleName}", e)
         }
         jar.putAll(response.cookies())
@@ -71,19 +107,26 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     }
     private fun registrar(path: String, r: org.jsoup.Connection.Response) {
         val b = runCatching { r.body() }.getOrDefault("")
-        historico.add("$path -> HTTP ${r.statusCode()} final=${r.url().path} ${b.length}B ${SgeDiag.estrutura(b)}".take(900))
-        if (historico.size > 40) historico.removeAt(0)
+        adicionarHistorico("$path -> HTTP ${r.statusCode()} final=${r.url().path} ${b.length}B ${SgeDiag.estrutura(b)}".take(900))
+    }
+
+    /** Formulário /horariodeauladoprofessor cacheado por instância para evitar chamadas repetidas. */
+    private fun horarioResposta(): String {
+        horarioFormCache?.let { return it }
+        return synchronized(horarioLock) {
+            horarioFormCache ?: request("/horariodeauladoprofessor").also { horarioFormCache = it }
+        }
     }
 
     /** Perfil ativo na sessão: true = Unidade escolar (coordenação); false = Servidor (professor). */
     fun ehPerfilEscola(): Boolean {
-        val resposta = request("/horariodeauladoprofessor")
+        val resposta = horarioResposta()
         val html = runCatching { JSONObject(resposta) }.getOrNull()?.optString("html")?.takeIf { it.isNotBlank() } ?: resposta
         perfilObservado = SgePerfil.ler(html)
         val d = Jsoup.parse(html)
         fun v(id: String) = d.selectFirst("#$id")?.attr("value")?.trim()?.lowercase()
         val esc = v("ehPerfilEscola"); val prof = v("ehPerfilProfessor"); val n = d.select("#ProfessorId option").size
-        historico.add("Perfil: ehPerfilEscola=$esc ehPerfilProfessor=$prof professores=$n")
+        adicionarHistorico("Perfil: ehPerfilEscola=$esc ehPerfilProfessor=$prof professores=$n")
         return when (perfilObservado) { PerfilSge.COORDENACAO -> true; PerfilSge.PROFESSOR -> false; else -> error("Perfil do SGE não confirmado. Abra o horário no SGE Web e tente novamente.") }
     }
     /** Coordenação: aulas sem registro (ícone +) de uma turma, em todos os componentes. */
@@ -131,44 +174,46 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     var quadroHorario: List<AulaHorario> = emptyList()
         private set
     /** "turmaId/componente" -> tipo de planejamento -> periodicidade lida dos períodos do SGE. */
-    private val periodicidades = mutableMapOf<String, MutableMap<String, String>>()
-    private var periodicidadeLida: String? = null
+    private val periodicidades = ConcurrentHashMap<String, ConcurrentHashMap<String, String>>()
     /** "turmaId|componente normalizado|tipo" -> código da periodicidade definida no SGE (referência para colegas da mesma área). */
-    val codigosPeriodicidade = mutableMapOf<String, String>()
-    private val alunosPei = mutableMapOf<String, List<AlunoDaTurma>>()
+    val codigosPeriodicidade = ConcurrentHashMap<String, String>()
+    private val alunosPei = ConcurrentHashMap<String, List<AlunoDaTurma>>()
     /** Algum código de elegível ao PEI já bateu com o AlunoTurmaId do diário nesta leitura (formato confirmado). */
-    private var formatoPeiConfirmado = false
-    private var letivosLidos = false
-    private var letivos: Set<LocalDate>? = null
+    @Volatile private var formatoPeiConfirmado = false
+    @Volatile private var letivosLidos = false
+    @Volatile private var letivos: Set<LocalDate>? = null
 
     /** Dias letivos do calendário da escola (não o "padrão"). Null se o SGE não devolver o calendário. */
     fun diasLetivosEscola(): Set<LocalDate>? {
         if (letivosLidos) return letivos
-        letivosLidos = true
-        letivos = try {
-            val pagina = Jsoup.parse(htmlDe(request("/calendarioescolar/calendarioescolar")))
-            SgeComplementos.calendarioDaEscola(pagina)?.let { id ->
-                val j = JSONObject(request("/CalendarioEscolar/GetCalculaMesCalendarioEscolar", mapOf("calendarioId" to id)))
-                SgeComplementos.diasLetivos(j.optString("html")).takeIf { it.isNotEmpty() }
-            }
-        } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
-        return letivos
+        return synchronized(letivosLock) {
+            if (letivosLidos) return@synchronized letivos
+            letivos = try {
+                val pagina = Jsoup.parse(htmlDe(request("/calendarioescolar/calendarioescolar")))
+                SgeComplementos.calendarioDaEscola(pagina)?.let { id ->
+                    val j = JSONObject(request("/CalendarioEscolar/GetCalculaMesCalendarioEscolar", mapOf("calendarioId" to id)))
+                    SgeComplementos.diasLetivos(j.optString("html")).takeIf { it.isNotEmpty() }
+                }
+            } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+            letivosLidos = true
+            letivos
+        }
     }
 
     /** Datas dos quatro bimestres da turma, lidas do SGE (os que ele não informar ficam de fora). */
     fun bimestres(turmaId: String): List<Triple<Int, LocalDate, LocalDate>> = try {
-        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
+        val zero = detectarBimestreZero(turmaId)
         (1..4).mapNotNull { n ->
-            janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }?.let { Triple(n, it.first, it.second) }
+            janelaBimestreCache(turmaId, n, zero)?.let { Triple(n, it.first, it.second) }
         }
     } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { emptyList() }
 
     /** Número do bimestre em andamento (o último que já começou), pelas datas do SGE. */
     fun numeroBimestreAtual(turmaId: String): Int? = try {
         val hoje = LocalDate.now()
-        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
+        val zero = detectarBimestreZero(turmaId)
         (1..4).filter { n ->
-            janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }?.let { !hoje.isBefore(it.first) } == true
+            janelaBimestreCache(turmaId, n, zero)?.let { !hoje.isBefore(it.first) } == true
         }.maxOrNull()
     } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
 
@@ -189,7 +234,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     }
 
     private fun horarioHtml(): String {
-        val resposta = request("/horariodeauladoprofessor")
+        val resposta = horarioResposta()
         val json = runCatching { JSONObject(resposta) }.getOrNull()
         return json?.optString("html")?.takeIf { it.isNotBlank() }
             ?: json?.optString("data")?.takeIf { it.isNotBlank() } ?: resposta
@@ -221,7 +266,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         // retorna a página de entrada sem o formulário/identidade do professor.
         // The portal loads this route with jQuery .load(), which normally
         // returns a raw HTML fragment. Some deployments wrap fragments in JSON.
-        val horarioResposta = request("/horariodeauladoprofessor")
+        val horarioResposta = horarioResposta()
         val horarioJson = runCatching { JSONObject(horarioResposta) }.getOrNull()
         val horarioHtml = horarioJson?.optString("html")?.takeIf { it.isNotBlank() }
             ?: horarioJson?.optString("data")?.takeIf { it.isNotBlank() }
@@ -305,7 +350,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     /** GradeEscolarId do componente da turma, ou null se o SGE não informar. Reaproveita o cache das consultas. */
     fun gradeEscolar(t: TurmaMonitorada): String? = try { grade(t) } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
 
-    private fun grade(t: TurmaMonitorada): String = grades.getOrPut(t.id + "/" + t.disciplina) {
+    private fun grade(t: TurmaMonitorada): String = cachePorChave(grades, "grade", t.id + "/" + t.disciplina) {
         val a = gradesDe(t.id)
         (0 until a.length()).map { a.getJSONObject(it) }.singleOrNull {
             it.optString("Descricao").equals(t.disciplina, true)
@@ -380,7 +425,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
         if (tipoNome.startsWith("PLANO DE AULA", true) && SgeAreas.ehProjetoIntegrador(t.disciplina))
             return@consulta ResultadoModulo(0, "Projeto integrador: só o Plano de curso é cobrado.", coberturaCompleta = true)
-        val page = Jsoup.parse(paginaPlanejamento.getOrPut(t.id) { request("/planejamentoturma", mapOf("turmaId" to t.id)) })
+        val page = Jsoup.parse(paginaPlanejamentoDe(t.id))
         val opcoesTipo = page.select("#TipoDeRegistroPedagogicoId option")
         // Nome exato primeiro; depois prefixo (o SGE mostra "PEI - Plano de Ensino Individualizado").
         val tipo = (opcoesTipo.singleOrNull { it.text().trim().equals(tipoNome, true) }
@@ -393,12 +438,13 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         // Referência só para quem não tem nenhum registro deste tipo (nunca cadastrou).
         val emprestada = referencia?.takeIf { existentes.quantidade == 0 && existentes.aguardando == 0 && existentes.aprovados == 0 }
         try {
-            periodicidadeLida = null
             val c = ausentes(t, tipo, Jsoup.parse(html), emprestada)
             val (cobertura, semDatas) = c.ausentes to c.semDatas
             c.codigo?.let { codigosPeriodicidade[chaveVinculo(t.id, t.disciplina) + "|" + tipoNome] = it }
-            val periodicidade = periodicidadeLida?.takeIf { !c.usouReferencia }?.also { periodicidades.getOrPut(t.id + "/" + t.disciplina) { mutableMapOf() }[tipoNome] = it }
-            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${c.base ?: emprestada!!.base} (nenhum cadastro ainda; periodicidade ${periodicidadeLida ?: "de referência"}). " else ""
+            val periodicidade = c.periodicidade?.takeIf { !c.usouReferencia }?.also {
+                periodicidades.computeIfAbsent(t.id + "/" + t.disciplina) { ConcurrentHashMap() }[tipoNome] = it
+            }
+            val estimado = if (c.usouReferencia) "${SgeAreas.PREFIXO_ESTIMADO}${c.base ?: emprestada!!.base} (nenhum cadastro ainda; periodicidade ${c.periodicidade ?: "de referência"}). " else ""
             existentes.copy(quantidade = existentes.quantidade!! + cobertura,
                 detalhe = estimado + (periodicidade?.let { "Periodicidade no SGE: $it. " } ?: "") + "$cobertura documentos ausentes; ${existentes.quantidade} não enviados/reprovados; " +
                     (c.avisoCursando?.let { "$it " } ?: "") +
@@ -413,10 +459,10 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         }
     }
 
-    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?, val base: String? = null)
+    private class Cobertura(val ausentes: Int, val semDatas: List<String>, val codigo: String?, val usouReferencia: Boolean, val avisoCursando: String?, val base: String? = null, val periodicidade: String? = null)
 
     /** Estudantes do Diário de Classe da turma (uma leitura por turma), para o PEI contar só quem está cursando. */
-    private fun alunosParaPei(t: TurmaMonitorada): List<AlunoDaTurma> = alunosPei.getOrPut(t.id) {
+    private fun alunosParaPei(t: TurmaMonitorada): List<AlunoDaTurma> = cachePorChave(alunosPei, "pei", t.id) {
         try { alunosDaTurma(t) } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { emptyList() }
     }
 
@@ -454,7 +500,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 periodos = JSONArray((1..4).map { JSONObject().put("Codigo", "bimestre-$it").put("Descricao", "${it}º Bimestre") }) // sem código no SGE: os 4 bimestres
             check(periodos.length() > 0) { "O SGE não devolveu os períodos da periodicidade de referência" }
         }
-        periodicidadeLida = SgeComplementos.periodicidade((0 until periodos.length()).map { periodos.getJSONObject(it).optString("Descricao") })
+        val periodicidadeDesc = SgeComplementos.periodicidade((0 until periodos.length()).map { periodos.getJSONObject(it).optString("Descricao") })
         val calendario = Jsoup.parse(conteudosHtml[t.id + "/" + t.disciplina] ?: error("Calendário de aulas não verificado"))
         val mesesComAula = SgeParsing.mesesComAula(calendario)
         val limites = periodoLetivoDe(t.id)
@@ -518,21 +564,40 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 ausentes += (alunos - (atribuicoes[codigo] ?: emptySet())).size
             }
         }
-        if (semDatas.isNotEmpty()) historico.add("Períodos sem datas (${t.disciplina}): " + semDatas.joinToString(" | "))
-        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando, baseUsada.takeIf { !definida })
+        if (semDatas.isNotEmpty()) adicionarHistorico("Períodos sem datas (${t.disciplina}): " + semDatas.joinToString(" | "))
+        return Cobertura(ausentes, semDatas, periodicidade.takeIf { definida }, !definida, avisoCursando, baseUsada.takeIf { !definida }, periodicidadeDesc)
     }
-    private var bimestreZero: Boolean? = null
+    @Volatile private var bimestreZero: Boolean? = null
     /** 0 = bimestre atual (pela data de hoje); 1 a 4 = bimestre escolhido pelo usuário. */
-    var bimestreFiltro: Int = 0
-    private val janelasBim = mutableMapOf<String, Pair<LocalDate, LocalDate>?>()
+    @Volatile var bimestreFiltro: Int = 0
+    private val janelasBim = ConcurrentHashMap<String, java.util.Optional<Pair<LocalDate, LocalDate>>>()
+    private fun detectarBimestreZero(turmaId: String): Boolean {
+        bimestreZero?.let { return it }
+        return synchronized(bimestreLock) {
+            bimestreZero ?: run {
+                val r = janelaDoBimestre("0", turmaId)
+                if (r != null) janelasBim["$turmaId|1"] = java.util.Optional.of(r)
+                (r != null).also { bimestreZero = it }
+            }
+        }
+    }
+    private fun janelaBimestreCache(turmaId: String, n: Int, zero: Boolean): Pair<LocalDate, LocalDate>? {
+        val chave = "$turmaId|$n"
+        janelasBim[chave]?.let { return it.orElse(null) }
+        val trava = chavesLock.computeIfAbsent("bim|$chave") { Any() }
+        return synchronized(trava) {
+            janelasBim[chave]?.orElse(null) ?: janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId).also {
+                janelasBim[chave] = java.util.Optional.ofNullable(it)
+            }
+        }
+    }
     /** Datas do bimestre do filtro, lidas do próprio SGE. Null = sem recorte (ano inteiro). */
     fun janelaDoFiltro(turmaId: String): Pair<LocalDate, LocalDate>? {
         if (bimestreFiltro == 5) return null
         val hoje = LocalDate.now()
-        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
-        fun janelaN(n: Int) = janelasBim.getOrPut("$turmaId|$n") { janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId) }
-        if (bimestreFiltro in 1..4) return janelaN(bimestreFiltro) ?: error("Não encontrei as datas do ${bimestreFiltro}º bimestre no SGE")
-        return (1..4).asSequence().map { janelaN(it) }.firstOrNull { it != null && !hoje.isBefore(it.first) && !hoje.isAfter(it.second) }
+        val zero = detectarBimestreZero(turmaId)
+        if (bimestreFiltro in 1..4) return janelaBimestreCache(turmaId, bimestreFiltro, zero) ?: error("Não encontrei as datas do ${bimestreFiltro}º bimestre no SGE")
+        return (1..4).asSequence().map { janelaBimestreCache(turmaId, it, zero) }.firstOrNull { it != null && !hoje.isBefore(it.first) && !hoje.isAfter(it.second) }
     }
     private fun janelaDoBimestre(param: String, turmaId: String): Pair<LocalDate, LocalDate>? = runCatching {
         val j = JSONObject(request("/NotasFaltas/ObtenhaInicioFimParametros", mapOf("turmaId" to turmaId, "bimestre" to param, "mes" to "")))
@@ -544,8 +609,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     private fun janelaBimestre(descricao: String, turmaId: String): Pair<LocalDate, LocalDate>? {
         val n = SgeParsing.numeroBimestre(descricao) ?: return null
         if (n !in 1..4) return null
-        val zero = bimestreZero ?: (janelaDoBimestre("0", turmaId) != null).also { bimestreZero = it }
-        return janelaDoBimestre((if (zero) n - 1 else n).toString(), turmaId)
+        return janelaBimestreCache(turmaId, n, detectarBimestreZero(turmaId))
     }
 }
 

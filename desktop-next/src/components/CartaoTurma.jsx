@@ -29,26 +29,34 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
     <button
       type="button"
       onClick={() => aoAbrir?.(turma)}
-      style={{ '--atraso': `${Math.min(indice, 8) * 30}ms` }}
-      aria-label={`Turma ${turma.nome}, ${turma.disciplina}. ${estado.rotulo}. ${situacao}`}
-      className="surgir vidro group flex w-full flex-col rounded-2xl p-4 text-left transition duration-200 ease-(--ease-padrao)
-                 hover:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.18)] active:scale-[0.99]"
+      style={{ '--atraso': `${Math.min(indice, 10) * 26}ms` }}
+      aria-label={`Turma ${turma.nome}, ${turma.disciplina}. ${turma.carregando ? 'Verificando no SGE.' : `${estado.rotulo}. ${situacao}`}`}
+      className="surgir vidro cartao-fluido group flex w-full flex-col rounded-2xl p-4 text-left"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-tinta-suave uppercase">{turma.disciplina}</p>
-        <ChevronRight size={16} className="shrink-0 text-tinta-suave/50 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+        <ChevronRight size={16} className="shrink-0 text-tinta-suave/50 transition-transform duration-200 ease-(--ease-mola) group-hover:translate-x-1 group-hover:text-lavanda-texto" aria-hidden />
       </div>
       <h2 className="mt-1 text-2xl leading-tight font-semibold tracking-tight">{codigo}</h2>
       <p className="truncate text-xs text-tinta-suave">{turno || turma.escola}</p>
-      <div className="mt-4 flex items-center gap-2 text-sm">
-        <span className={`size-2 shrink-0 rounded-full ${estado.ponto}`} aria-hidden />
-        <span className={`font-medium ${turma.status === 'em-dia' ? 'text-tinta' : estado.texto}`}>
-          {turma.status === 'pendente' ? `${total} ${total === 1 ? 'pendência' : 'pendências'}` : estado.rotulo}
-        </span>
-      </div>
-      <p className="mt-1 truncate text-xs text-tinta-suave" title={situacao}>
-        {turma.status === 'pendente' ? (modulos.join(' · ') || turma.pendentes.slice(0, 3).map(diaMes).join(', ')) : situacao}
-      </p>
+      {turma.carregando ? (
+        <div className="mt-4 space-y-2">
+          <div className="esqueleto h-4 w-24 rounded-full" />
+          <div className="esqueleto h-3 w-36 rounded-full" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 flex items-center gap-2 text-sm">
+            <span className={`size-2 shrink-0 rounded-full transition-colors duration-300 ${estado.ponto}`} aria-hidden />
+            <span className={`font-medium transition-colors duration-300 ${turma.status === 'em-dia' ? 'text-tinta' : estado.texto}`}>
+              {turma.status === 'pendente' ? `${total} ${total === 1 ? 'pendência' : 'pendências'}` : estado.rotulo}
+            </span>
+          </div>
+          <p className="mt-1 truncate text-xs text-tinta-suave" title={situacao}>
+            {turma.status === 'pendente' ? (modulos.join(' · ') || turma.pendentes.slice(0, 3).map(diaMes).join(', ')) : situacao}
+          </p>
+        </>
+      )}
     </button>
   );
 }

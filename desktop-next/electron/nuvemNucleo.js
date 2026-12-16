@@ -4,7 +4,9 @@ const crypto = require('node:crypto');
 
 const CLIENT_ID = '1084707556524-kb7hv01ho61aqqh5ur99sibr7ii7ulhe.apps.googleusercontent.com';
 const ESCOPOS = ['https://www.googleapis.com/auth/drive.appdata', 'openid', 'email'];
-const ARQUIVO = 'sge-diario-backup.json';
+const ARQUIVO = 'sge-diario-backup-desktop.json';
+/** Nome anterior (compartilhado com o Android); lido apenas na migração se for formato do desktop. */
+const ARQUIVO_LEGADO = 'sge-diario-backup.json';
 
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -41,4 +43,9 @@ function fundir(local, remoto) {
   };
 }
 
-module.exports = { CLIENT_ID, ESCOPOS, ARQUIVO, gerarPkce, urlDeLogin, unirHistorico, fundir };
+/** Verifica se o JSON baixado do Drive pertence ao formato do Desktop (evita ler backup do Android). */
+function ehFormatoDesktop(remoto) {
+  return Boolean(remoto && typeof remoto === 'object' && (remoto.origem === 'desktop' || remoto.formato === 1));
+}
+
+module.exports = { CLIENT_ID, ESCOPOS, ARQUIVO, ARQUIVO_LEGADO, ehFormatoDesktop, gerarPkce, urlDeLogin, unirHistorico, fundir };

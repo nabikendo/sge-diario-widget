@@ -7,26 +7,30 @@ const brData = (iso) => iso.split('-').reverse().join('/');
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STATUS = { 'em-dia': 'Em dia', pendente: 'Pendente', erro: 'Não lido' };
 
+const campoCsv = (v) => {
+  const s = String(v ?? '');
+  const seguro = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${seguro.replace(/"/g, '""')}"`;
+};
+
 function csv(painel) {
-  const campo = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const linhas = [['Escola', 'Turma', 'Componente', 'Situação', 'Aulas registradas', 'Dias sem conteúdo', 'Datas sem conteúdo', '% registrado']];
   for (const t of painel.turmas ?? []) {
     linhas.push([t.escola, t.nome, t.disciplina, STATUS[t.status] ?? t.status, t.registradas,
       t.pendentes?.length ?? 0, (t.pendentes ?? []).map(brData).join(', '), t.status === 'erro' ? '' : Math.round((t.progresso ?? 0) * 100)]);
   }
   // BOM + ponto e vírgula: o Excel em português abre com acentos e colunas certas.
-  return '﻿' + linhas.map((l) => l.map(campo).join(';')).join('\r\n');
+  return '﻿' + linhas.map((l) => l.map(campoCsv).join(';')).join('\r\n');
 }
 
 /** Coordenação: uma linha por professor × turma × componente, com as datas sem conteúdo. */
 function csvCoordenacao(painel) {
-  const campo = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const linhas = [['Professor', 'Turma', 'Componente', 'Aulas sem conteúdo', 'Datas sem conteúdo']];
   for (const p of painel.professores ?? []) {
     for (const i of p.itens) linhas.push([p.nome, i.turma, i.componente, i.datas.length, i.datas.map(brData).join(', ')]);
   }
   for (const nome of painel.semPendencia ?? []) linhas.push([nome, '', '', 0, '']);
-  return '﻿' + linhas.map((l) => l.map(campo).join(';')).join('\r\n');
+  return '﻿' + linhas.map((l) => l.map(campoCsv).join(';')).join('\r\n');
 }
 
 function htmlCoordenacao(painel) {

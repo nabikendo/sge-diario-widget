@@ -12,6 +12,9 @@ import br.to.seduc.sgediariowidget.widget.SgeWidgets
 import org.json.JSONArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -20,7 +23,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import java.util.Collections
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -48,6 +54,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         if (filaInicial?.pausada == true || rodada != null && filaInicial?.let { it.rodada == rodada && alvo != null && alvo in it.ids } != true)
             return Result.success()
         val manual = if (coordenacao) !inputData.getBoolean("auto", false) else inputData.getBoolean("manual", false)
+        val rapido = !coordenacao && inputData.getBoolean("rapido", false)
         val notificacao = if (manual) SgeProgressoNotificacao(ctx, id.toString(), coordenacao) else null
         val inicioWorker = System.currentTimeMillis()
         val retomando = inputData.getBoolean("retomar", false) || runAttemptCount > 0
@@ -56,11 +63,12 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         if (!coordenacao && !retomando && inputData.getStringArray("alvos_pessoal") == null) {
             SgePausaPessoal.limpar(ctx)
         }
-        if (!coordenacao) mostrar(antigo.copy(sincronizando = true, inicioConsulta = System.currentTimeMillis(), mensagem = "Consultando o horário do professor…"))
+        if (!coordenacao) mostrar(antigo.copy(sincronizando = true, inicioConsulta = System.currentTimeMillis(),
+            mensagem = if (rapido) "Verificação rápida: consultando seu horário…" else "Consultando o horário do professor…"))
         var cliente: SgeReadClient? = null
         var cancelado = false
         var bloqueada = false
-        val updatedCookies = mutableListOf<String>()
+        val updatedCookies = Collections.synchronizedList(mutableListOf<String>())
         try {
             notificacao?.mostrar(filaInicial?.resolvidas ?: 0, filaInicial?.total ?: 0)
             val cookies = withContext(Dispatchers.Main) { CookieManager.getInstance().getCookie(BASE) }
@@ -107,27 +115,47 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             val resultados = antigo.turmas.filter { chaveResultado(it) in feitasAntes }.toMutableList()
             val novos = mutableListOf<ResultadoTurma>()
             var pausou = false
-            for (turma in turmas) {
-                val chave = chaveVinculo(turma.id, turma.disciplina)
-                if (chave in feitasAntes) continue
-                if (pausaPedida()) { pausou = true; break }
-                notificacao?.mostrar(resultados.size, turmas.size)
-                val parcial = SgeDashboard.progresso(antigo.turmas, resultados, todosIds)
-                val mudancasParciais = mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)
-                val modulos = withTimeout(90_000L) {
-                    consultarModulos(client, turma, antigo.turmas, ::pausaPedida) { etapa ->
-                        SgePainelStore.salvar(ctx, PainelSge(parcial, "${resultados.size}/${turmas.size} consultas processadas · ${turma.nome} · $etapa",
-                            true, true, System.currentTimeMillis(), mudancasParciais))
+            val pendentesTurmas = turmas.filter { chaveVinculo(it.id, it.disciplina) !in feitasAntes }
+            val semaforo = Semaphore(3)
+            val estadoLock = Mutex()
+            val ordemChaves = turmas.withIndex().associate { (idx, t) -> chaveVinculo(t.id, t.disciplina) to idx }
+            coroutineScope {
+                pendentesTurmas.map { turma ->
+                    async {
+                        semaforo.withPermit {
+                            if (pausaPedida()) {
+                                estadoLock.withLock { pausou = true }
+                                return@withPermit
+                            }
+                            val chave = chaveVinculo(turma.id, turma.disciplina)
+                            val modulos = withTimeout(90_000L) {
+                                consultarModulos(client, turma, antigo.turmas, ::pausaPedida, rapido = rapido) { etapa ->
+                                    estadoLock.withLock {
+                                        val parcial = SgeDashboard.progresso(antigo.turmas, resultados, todosIds)
+                                        val mudancasParciais = mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)
+                                        SgePainelStore.salvar(ctx, PainelSge(parcial, "${resultados.size}/${turmas.size} consultas · ${turma.nome.substringBefore('/')} · $etapa",
+                                            true, true, System.currentTimeMillis(), mudancasParciais))
+                                    }
+                                }
+                            }
+                            if (modulos == null) {
+                                estadoLock.withLock { pausou = true }
+                                return@withPermit
+                            }
+                            val lida = ResultadoTurma(turma, modulos, LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")))
+                            if (!rapido) registrarParaLancamento(client, turma)
+                            estadoLock.withLock {
+                                resultados.add(lida); novos.add(lida)
+                                resultados.sortBy { ordemChaves[chaveResultado(it)] ?: Int.MAX_VALUE }
+                                notificacao?.mostrar(resultados.size, turmas.size)
+                                SgePainelStore.salvar(ctx, PainelSge(SgeDashboard.progresso(antigo.turmas, resultados, todosIds),
+                                    "${resultados.size}/${turmas.size} consultas processadas.", true, true, System.currentTimeMillis(),
+                                    mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)))
+                                SgePausaPessoal.marcarFeita(ctx, chave)
+                            }
+                        }
                     }
-                }
-                if (modulos == null) { pausou = true; break } // pausa no meio da turma: ela é refeita ao continuar
-                val lida = ResultadoTurma(turma, modulos, LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")))
-                resultados.add(lida); novos.add(lida)
-                registrarParaLancamento(client, turma)
-                mostrar(PainelSge(SgeDashboard.progresso(antigo.turmas, resultados, todosIds),
-                    "${resultados.size}/${turmas.size} consultas processadas.", true, true, System.currentTimeMillis(),
-                    mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)))
-                SgePausaPessoal.marcarFeita(ctx, chave)
+                }.awaitAll()
             }
             val mudancas = mudancasAnteriores + SgeComparacao.calcular(antigo.turmas, novos)
             if (pausou) {
@@ -136,13 +164,14 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
                     "Pausado: ${resultados.size}/${turmas.size} consultas feitas. Toque em Continuar para seguir de onde parou.", false, true, 0L, mudancas))
                 return Result.success()
             }
-            SgeHistoricoStore.registrar(ctx, FontePainel.PESSOAL, resultados)
+            if (!rapido) SgeHistoricoStore.registrar(ctx, FontePainel.PESSOAL, resultados)
             SgePausaPessoal.limpar(ctx)
             val falhas = resultados.sumOf { r -> r.modulos.count { it.quantidade == null } }
             val parciais = resultados.sumOf { r -> r.modulos.count { !it.coberturaCompleta } }
-            guardarDiagnostico(if (falhas > 0 || parciais > 0) "Módulos com falha ou cobertura parcial" else "Consulta completa", cliente, resultados)
+            guardarDiagnostico(if (rapido) "Verificação rápida (Conteúdo e Chamada)" else if (falhas > 0 || parciais > 0) "Módulos com falha ou cobertura parcial" else "Consulta completa", cliente, resultados)
             mostrar(PainelSge(resultados, "${turmas.map { it.id }.distinct().size} turmas consultadas. " +
-                if (falhas > 0) "$falhas consultas não verificadas. Toque na turma para conferir os detalhes." else
+                if (rapido) "Verificação rápida concluída (Conteúdo e Chamada; planos anteriores mantidos)."
+                else if (falhas > 0) "$falhas consultas não verificadas. Toque na turma para conferir os detalhes." else
                     if (parciais > 0) "$parciais consultas com cobertura parcial (*). Confira os detalhes." else
                         "Documentos ausentes e registros não enviados/reprovados conferidos nos períodos iniciados.", false, true, mudancas = mudancas))
             // Dados novos substituem as marcas "feito" do widget e disparam os alertas opcionais.
@@ -183,7 +212,8 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             // launcher widget never stays visually stuck on a stale loading view.
             withContext(NonCancellable + Dispatchers.Main) {
                 if (!cancelado && !bloqueada && SgeSessaoStore.geracao(ctx) == geracao) {
-                    updatedCookies.forEach { CookieManager.getInstance().setCookie(BASE, it) }
+                    val cookiesFinais = synchronized(updatedCookies) { updatedCookies.toList() }
+                    cookiesFinais.forEach { CookieManager.getInstance().setCookie(BASE, it) }
                     CookieManager.getInstance().flush()
                 }
                 SgeWidgets.atualizar(ctx)
@@ -255,19 +285,33 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         }
         val chaves = nomes.map { chaveVinculo(alvo, it) }.toSet()
         val feitas = mutableListOf<ResultadoTurma>()
-        for ((i, d) in nomes.withIndex()) {
-            val t = TurmaMonitorada(alvo, nome, "", d)
-            val parcial = anterior.copy(disciplinas = mantidas + SgeDashboard.progresso(anterior.disciplinas, feitas, chaves), erro = null)
-            val modulos = try {
-                withTimeout(180_000L) {
-                    consultarModulos(client, t, anterior.disciplinas) { etapa ->
-                        val atual = "$nome • $d (${i + 1}/${nomes.size}) • $etapa"
-                        gravar(parcial, SgeFila.ler(ctx)?.let { SgeFila.textoAndamento(it, atual) } ?: atual, true,
-                            atualizarWidget = etapa == SgePainelStore.NOMES_MODULOS.first())
-                    }.orEmpty()
+        val semaforoCoord = Semaphore(3)
+        val coordLock = Mutex()
+        val ordemDisciplinas = nomes.withIndex().associate { (idx, d) -> d to idx }
+        coroutineScope {
+            nomes.mapIndexed { i, d ->
+                async {
+                    semaforoCoord.withPermit {
+                        val t = TurmaMonitorada(alvo, nome, "", d)
+                        val modulos = try {
+                            withTimeout(180_000L) {
+                                consultarModulos(client, t, anterior.disciplinas) { etapa ->
+                                    coordLock.withLock {
+                                        val parcial = anterior.copy(disciplinas = mantidas + SgeDashboard.progresso(anterior.disciplinas, feitas, chaves), erro = null)
+                                        val atual = "$nome • $d (${feitas.size + 1}/${nomes.size}) • $etapa"
+                                        gravar(parcial, SgeFila.ler(ctx)?.let { SgeFila.textoAndamento(it, atual) } ?: atual, true,
+                                            atualizarWidget = false)
+                                    }
+                                }.orEmpty()
+                            }
+                        } catch (e: TimeoutCancellationException) { List(5) { ResultadoModulo(detalhe = "Não verificado: tempo esgotado") } }
+                        coordLock.withLock {
+                            feitas.add(ResultadoTurma(t, modulos, agora()))
+                            feitas.sortBy { ordemDisciplinas[it.turma.disciplina] ?: Int.MAX_VALUE }
+                        }
+                    }
                 }
-            } catch (e: TimeoutCancellationException) { List(5) { ResultadoModulo(detalhe = "Não verificado: tempo esgotado") } }
-            feitas.add(ResultadoTurma(t, modulos, agora()))
+            }.awaitAll()
         }
         estimarPorArea(client, alvo, nome, mantidas, feitas) { msg -> gravar(anterior.copy(disciplinas = mantidas + feitas, erro = null), msg, true, atualizarWidget = false) }
         val temModuloFalho = feitas.any { r -> r.modulos.any { it.quantidade == null } }
@@ -307,21 +351,32 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
     }
 
     private suspend fun consultarModulos(client: SgeReadClient, turma: TurmaMonitorada, anteriores: List<ResultadoTurma>,
-        interromper: () -> Boolean = { false }, status: suspend (String) -> Unit): List<ResultadoModulo>? {
-        val etapas = listOf<() -> ResultadoModulo>(
-            { client.conteudos(turma).carimbar() },
-            { client.frequencia(turma).carimbar() },
-            { planosComCache(client, turma, "PLANO DE AULA", 2, anteriores) },
-            { planosComCache(client, turma, "PLANO DE CURSO", 3, anteriores) },
-            { planosComCache(client, turma, "PEI - Plano de Ensino Individualizado", 4, anteriores) }
-        )
-        val resultados = mutableListOf<ResultadoModulo>()
-        for ((indice, etapa) in etapas.withIndex()) {
-            currentCoroutineContext().ensureActive()
-            if (interromper()) return null
-            status(SgePainelStore.NOMES_MODULOS[indice])
-            resultados.add(withContext(Dispatchers.IO) { etapa() })
+        interromper: () -> Boolean = { false }, rapido: Boolean = false, status: suspend (String) -> Unit): List<ResultadoModulo>? {
+        currentCoroutineContext().ensureActive()
+        if (interromper()) return null
+        status("Conteúdo e Chamada")
+        val (conteudo, chamada) = coroutineScope {
+            val c = async(Dispatchers.IO) { client.conteudos(turma).carimbar() }
+            val f = async(Dispatchers.IO) { client.frequencia(turma).carimbar() }
+            c.await() to f.await()
         }
+        if (interromper()) return null
+        if (rapido) {
+            val prev = anteriores.firstOrNull { it.turma.id == turma.id && it.turma.disciplina == turma.disciplina }?.modulos
+            val planosMantidos = (2..4).map { idx ->
+                prev?.getOrNull(idx) ?: ResultadoModulo(detalhe = "Não verificado na consulta rápida. Use Atualizar para incluir planos.")
+            }
+            return listOf(conteudo, chamada) + planosMantidos
+        }
+        status("Planos e PEI")
+        val (planoAula, planoCurso, pei) = coroutineScope {
+            val a = async(Dispatchers.IO) { planosComCache(client, turma, "PLANO DE AULA", 2, anteriores) }
+            val c = async(Dispatchers.IO) { planosComCache(client, turma, "PLANO DE CURSO", 3, anteriores) }
+            val p = async(Dispatchers.IO) { planosComCache(client, turma, "PEI - Plano de Ensino Individualizado", 4, anteriores) }
+            Triple(a.await(), c.await(), p.await())
+        }
+        val resultados = listOf(conteudo, chamada, planoAula, planoCurso, pei)
+        if (interromper()) return null
         // Leituras complementares (resumo de registros, situação, notas, periodicidade, calendário). Falha aqui não derruba os módulos.
         currentCoroutineContext().ensureActive()
         status("Notas e resumo")
@@ -527,6 +582,12 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
         fun sincronizarAgora(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork("sge_sync_now", ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<SgeSyncWorker>().setConstraints(rede()).setInputData(workDataOf("manual" to true)).build())
+        }
+        /** Verificação rápida: consulta apenas Conteúdo Aplicado e Chamada em paralelo (planos anteriores mantidos). */
+        fun sincronizarRapido(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork("sge_sync_now", ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<SgeSyncWorker>().setConstraints(rede())
+                    .setInputData(workDataOf("manual" to true, "rapido" to true)).build())
         }
     }
 }

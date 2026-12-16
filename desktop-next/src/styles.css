@@ -17,6 +17,8 @@
   --color-alerta-texto: #8a5a00;     /* âmbar para TEXTO: 5,6:1 sobre branco */
   --ease-padrao: cubic-bezier(0.2, 0, 0, 1);
   --ease-entrada: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-mola: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-saida: cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
 html, body, #root { height: 100%; }
@@ -42,9 +44,56 @@ body {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
 }
 
-/* Entrada dos cartões: sobe 8px e aparece, em cascata curta (definida por --atraso). */
-@keyframes surgir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.surgir { animation: surgir 320ms var(--ease-entrada) both; animation-delay: var(--atraso, 0ms); }
+/* Transições fluidas: página, cartões em cascata, painéis laterais, modais e banners. */
+@keyframes surgir { from { opacity: 0; transform: translateY(10px) scale(0.992); } to { opacity: 1; transform: none; } }
+.surgir { animation: surgir 340ms var(--ease-mola) both; animation-delay: var(--atraso, 0ms); }
+
+@keyframes pagina-entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.pagina-entrar { animation: pagina-entrar 280ms var(--ease-mola) both; }
+
+@keyframes fundo-entrar { from { opacity: 0; } to { opacity: 1; } }
+.fundo-entrar { animation: fundo-entrar 220ms var(--ease-padrao) both; }
+
+@keyframes modal-entrar { from { opacity: 0; transform: translateY(12px) scale(0.975); } to { opacity: 1; transform: none; } }
+.modal-entrar { animation: modal-entrar 260ms var(--ease-mola) both; }
+
+/* Painel lateral de detalhe: entra pela direita com desaceleração orgânica. */
+@keyframes deslizar { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+.deslizar { animation: deslizar 300ms var(--ease-mola) both; }
+
+/* Esqueleto cintilante para carregamento inicial sem bloqueio visual. */
+@keyframes esqueleto-brilho {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.esqueleto {
+  background: linear-gradient(90deg, rgb(120 115 150 / 0.08) 25%, rgb(120 115 150 / 0.16) 50%, rgb(120 115 150 / 0.08) 75%);
+  background-size: 200% 100%;
+  animation: esqueleto-brilho 1.4s ease-in-out infinite;
+}
+
+/* Barra indeterminada fluida enquanto aguarda o primeiro lote do SGE. */
+@keyframes barra-correr {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+.barra-indeterminada {
+  width: 34%;
+  animation: barra-correr 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Micro-interação fluida para cartões e controles clicáveis. */
+.cartao-fluido {
+  transition: transform 220ms var(--ease-mola), box-shadow 220ms var(--ease-padrao), border-color 220ms var(--ease-padrao), background-color 180ms var(--ease-padrao);
+}
+.cartao-fluido:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgb(30 22 70 / 0.22);
+  border-color: rgb(107 84 238 / 0.22);
+}
+.cartao-fluido:active {
+  transform: translateY(0) scale(0.988);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
@@ -52,10 +101,6 @@ body {
 
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(80 70 140 / 0.18); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
-
-/* Painel lateral de detalhe: entra pela direita. */
-@keyframes deslizar { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-.deslizar { animation: deslizar 320ms var(--ease-entrada) both; }
 
 /* ---------- Modo escuro ----------
    Grafite neutro, com um toque suave de lavanda só no destaque. Segue o Windows (ou a escolha nas Configurações,

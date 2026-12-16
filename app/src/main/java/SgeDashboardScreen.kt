@@ -4,6 +4,8 @@ package br.to.seduc.sgediariowidget
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
@@ -17,6 +19,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -105,9 +108,17 @@ fun CartaoGrupo(grupo: GrupoPendencias, por: Agrupamento, selecionado: Boolean =
         append(". Toque para ver detalhes.")
     }
     val escuroCartao = MaterialTheme.colorScheme.background.luminance() < .5f
-    Surface(onClick = abrir, modifier = Modifier.vidro(RoundedCornerShape(RaioCartao), escuroCartao, 5.dp).semantics(mergeDescendants = true) { contentDescription = descricao },
+    val interacao = remember { MutableInteractionSource() }
+    val corBorda by animateColorAsState(
+        if (selecionado) MaterialTheme.colorScheme.primary else Color.Transparent,
+        SgeMotion.padrao(SgeMotion.PADRAO), label = "bordaGrupo"
+    )
+    Surface(onClick = abrir, interactionSource = interacao,
+        modifier = Modifier.escalaToque(interacao, 0.985f).vidro(RoundedCornerShape(RaioCartao), escuroCartao, 5.dp)
+            .animateContentSize(SgeMotion.mola())
+            .semantics(mergeDescendants = true) { contentDescription = descricao },
         color = Color.Transparent, shape = RoundedCornerShape(RaioCartao),
-        border = if (selecionado) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null) {
+        border = if (selecionado) BorderStroke(1.5.dp, corBorda) else null) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(22.dp)) {
@@ -207,7 +218,8 @@ fun TelaCartoes(
     aoAtualizarDocentes: () -> Unit, aoAbrirSge: () -> Unit, aoAjuda: () -> Unit, selecionada: String? = null, filtroAvancado: FiltroAvancado = FiltroAvancado(), organizacao: Map<String,DadosTurma> = emptyMap(), aoFiltros: ()->Unit = {}, aoMapa: ()->Unit = {}, aoLote: ()->Unit = {}, aoSemana: ()->Unit = {}, aoFrequencia: ()->Unit = {}, aoHorario: ()->Unit = {},
     filtrosSalvos: List<FiltroSalvo> = emptyList(), aoAplicarFiltro: (FiltroAvancado)->Unit = {}, aoSalvarFiltro: (FiltroSalvo)->Unit = {}, aoExcluirFiltro: (String)->Unit = {},
     filaCoord: FilaCoord? = null, aoPausarFila: ()->Unit = {}, aoRetomarFila: ()->Unit = {}, aoTentarFalhas: ()->Unit = {}, pausaDiario: PausaPessoal? = null, aoPausarDiario: ()->Unit = {}, aoRetomarDiario: ()->Unit = {}, perfil: PerfilSge? = null,
-    aoLembrete: (() -> Unit)? = null, aoHistorico: (() -> Unit)? = null, aoMatriz: (() -> Unit)? = null
+    aoLembrete: (() -> Unit)? = null, aoHistorico: (() -> Unit)? = null, aoMatriz: (() -> Unit)? = null,
+    aoSincronizarRapido: (() -> Unit)? = null
 ) {
     var busca by rememberSaveable(fonte.name) { mutableStateOf("") }
     val filtro = filtroAvancado.estado
@@ -302,7 +314,7 @@ fun TelaCartoes(
             SeletorBimestre(fonte, conhecidas.map { it.first })
         }
         if (!escola) item(span = { GridItemSpan(maxLineSpan) }) {
-            ResumoDiario(totalPendencias, pendentes, emDia, porTurma.size, coberturaParcial, carregando, aoSincronizar)
+            ResumoDiario(totalPendencias, pendentes, emDia, porTurma.size, coberturaParcial, carregando, aoSincronizar, aoSincronizarRapido)
         }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
             HeroResumo(totalPendencias, pendentes, conferir, emDia, porTurma.size + naoConsultadas, porTurma.size, coberturaParcial, escola, carregando,
@@ -515,7 +527,7 @@ fun TelaCartoes(
             MensagemVazia("Nenhum cartão neste filtro", "Mude a busca ou o estado selecionado para visualizar outros resultados.")
         }
         items(visiveis, key = { it.chave }) { grupo ->
-            Box(Modifier.animateItemPlacement(SgeMotion.padrao(SgeMotion.PADRAO)).graphicsLayer { alpha = alphaCartoes.value }) {
+            Box(Modifier.animateItemPlacement(SgeMotion.mola()).graphicsLayer { alpha = alphaCartoes.value }) {
                 if (escola) CartaoGrupo(grupo, por, selecionado = grupo.chave == selecionada, mudancas = mudancas, modulo = modulo) { aoAbrir(grupo) }
                 else CartaoCompacto(grupo, por, modulo, selecionado = grupo.chave == selecionada) { aoAbrir(grupo) }
             }
@@ -662,33 +674,53 @@ private fun BimestrePilula(fonte: FontePainel, turmasIds: List<String>) {
     }
 }
 
-/** Resumo em um cartão branco: número de pendências, turmas em dia numa barra fina e o botão de atualizar. */
+/** Resumo em um cartão branco: número de pendências, turmas em dia numa barra fina e ações de consulta (rápida e completa). */
 @Composable
-private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: Int, parcial: Boolean, carregando: Boolean, aoAtualizar: () -> Unit) {
+private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: Int, parcial: Boolean, carregando: Boolean, aoAtualizar: () -> Unit, aoAtualizarRapido: (() -> Unit)? = null) {
     val semDados = turmas == 0
-    val fracao = if (turmas > 0) emDia.toFloat() / turmas else 0f
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (semDados) "—" else "$total${if (parcial) "*" else ""}",
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(when {
-                    semDados -> "Nenhuma turma consultada ainda"
-                    total == 0 -> "Nada pendente no diário"
-                    else -> "${if (total == 1) "pendência" else "pendências"} em ${contarSge(turmasPendentes, "turma", "turmas")}"
-                }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    Box(Modifier.fillMaxWidth(fracao).fillMaxHeight().clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+    val fracaoAlvo = if (turmas > 0) emDia.toFloat() / turmas else 0f
+    val fracao by animateFloatAsState(fracaoAlvo, SgeMotion.mola(), label = "progressoEmDia")
+    val interacaoAtualizar = remember { MutableInteractionSource() }
+    val interacaoRapida = remember { MutableInteractionSource() }
+    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().animateContentSize(SgeMotion.mola())) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AnimatedContent(targetState = if (semDados) "—" else "$total${if (parcial) "*" else ""}",
+                        transitionSpec = { SgeMotion.numero() }, label = "totalPendencias") { valor ->
+                        Text(valor,
+                            style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    }
+                    Text(when {
+                        semDados -> "Nenhuma turma consultada ainda"
+                        total == 0 -> "Nada pendente no diário"
+                        else -> "${if (total == 1) "pendência" else "pendências"} em ${contarSge(turmasPendentes, "turma", "turmas")}"
+                    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.fillMaxWidth(fracao.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+                    }
+                    Text("$emDia de ${contarSge(turmas, "turma", "turmas")} em dia", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (parcial && !semDados) Text("* Algumas consultas ficaram incompletas.", style = MaterialTheme.typography.labelSmall, color = corAlerta())
                 }
-                Text("$emDia de ${contarSge(turmas, "turma", "turmas")} em dia", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (parcial && !semDados) Text("* Algumas consultas ficaram incompletas.", style = MaterialTheme.typography.labelSmall, color = corAlerta())
-            }
-            FilledTonalIconButton(onClick = aoAtualizar, enabled = !carregando,
-                modifier = Modifier.size(52.dp).semantics { contentDescription = if (carregando) "Atualizando o diário" else "Atualizar diário" }) {
-                if (carregando) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                else Icon(SgeIcons.Refresh, null, Modifier.size(22.dp))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalIconButton(onClick = aoAtualizar, enabled = !carregando, interactionSource = interacaoAtualizar,
+                        modifier = Modifier.escalaToque(interacaoAtualizar, 0.93f).size(52.dp).semantics { contentDescription = if (carregando) "Atualizando o diário" else "Atualizar diário" }) {
+                        if (carregando) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                        else Icon(SgeIcons.Refresh, null, Modifier.size(22.dp))
+                    }
+                    if (aoAtualizarRapido != null && !semDados) {
+                        Surface(onClick = aoAtualizarRapido, enabled = !carregando, interactionSource = interacaoRapida,
+                            shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = if (carregando) .06f else .12f),
+                            modifier = Modifier.escalaToque(interacaoRapida, 0.94f).semantics { contentDescription = "Verificação rápida: só conteúdo e chamada" }) {
+                            Text("Rápida", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (carregando) .45f else 1f),
+                                maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
             }
         }
     }
@@ -711,7 +743,9 @@ private fun AtalhosDiario(aoHistorico: (() -> Unit)?, aoLembrete: (() -> Unit)?,
 
 @Composable
 private fun AtalhoQuadrado(icone: ImageVector, rotulo: String, aoClicar: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(onClick = aoClicar, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.heightIn(min = 88.dp)) {
+    val interacao = remember { MutableInteractionSource() }
+    Surface(onClick = aoClicar, interactionSource = interacao, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.escalaToque(interacao, 0.96f).heightIn(min = 88.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)) {
                 Icon(icone, null, Modifier.padding(8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -758,21 +792,23 @@ fun CartaoCompacto(grupo: GrupoPendencias, por: Agrupamento, modulo: Int, seleci
     val titulo = tituloVisivel(grupo)
     val topo = if (porTurma) subtituloVisivel(grupo) else contarSge(grupo.turmaIds.size, "turma", "turmas")
     val detalhe = if (porTurma) grupo.resultados.firstOrNull()?.turma?.nome?.substringAfter('/', "").orEmpty() else subtituloVisivel(grupo)
-    val cor = when (estado) {
+    val corAlvo = when (estado) {
         EstadoGrupo.PENDENTE -> MaterialTheme.colorScheme.error
         EstadoGrupo.EM_DIA -> MaterialTheme.colorScheme.tertiary
         EstadoGrupo.CONFERIR -> corAlerta()
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val cor by animateColorAsState(corAlvo, SgeMotion.padrao(SgeMotion.PADRAO), label = "corEstadoCompacto")
     val situacao = when (estado) {
         EstadoGrupo.PENDENTE -> contarSge(total, "pendência", "pendências")
         EstadoGrupo.EM_DIA -> "Em dia"
         EstadoGrupo.CONFERIR -> "A conferir"
         else -> "Não consultada"
     }
-    Surface(onClick = abrir, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+    val interacao = remember { MutableInteractionSource() }
+    Surface(onClick = abrir, interactionSource = interacao, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
         border = if (selecionado) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        modifier = Modifier.escalaToque(interacao, 0.97f).fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = "$titulo, $topo${if (detalhe.isNotBlank()) ", $detalhe" else ""}. $situacao. Toque para ver detalhes."
         }) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

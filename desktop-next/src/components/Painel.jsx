@@ -19,9 +19,9 @@ export default function Painel({ rotulo, lado = 'direita', aoFechar, className =
     <Dialog.Root open onOpenChange={(aberto) => { if (!aberto) aoFechar(); }}>
       <Dialog.Portal>
         <Dialog.Overlay
-          className={`fixed inset-0 z-40 flex bg-tinta/15 backdrop-blur-[2px] ${lateral ? 'justify-end' : 'items-center justify-center bg-tinta/20 p-6'}`}
+          className={`fundo-entrar fixed inset-0 z-40 flex bg-tinta/18 backdrop-blur-[4px] ${lateral ? 'justify-end' : 'items-center justify-center bg-tinta/24 p-6'}`}
         >
-          <Dialog.Content aria-describedby={undefined} style={{ outline: 'none' }} className={`${lateral ? 'deslizar m-3' : 'surgir max-h-full'} vidro-forte flex flex-col rounded-[28px] p-6 shadow-2xl ${className}`}>
+          <Dialog.Content aria-describedby={undefined} style={{ outline: 'none' }} className={`${lateral ? 'deslizar m-3' : 'modal-entrar max-h-full'} vidro-forte flex flex-col rounded-[28px] p-6 shadow-2xl ${className}`}>
             <Dialog.Title className="sr-only">{rotulo}</Dialog.Title>
             {children}
           </Dialog.Content>

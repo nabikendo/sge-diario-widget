@@ -24,8 +24,28 @@ function lerMatriz() {
 }
 
 const STATUS = { PENDENTE: 'PENDENTE', PREENCHIDO: 'PREENCHIDO', ENVIADO: 'ENVIADO', ERRO: 'ERRO' };
-const COMPONENTES = { QUIMICA: 'Química', FISICA: 'Física', BIOLOGIA: 'Biologia' };
-const chaveComponente = (texto = '') => texto.normalize('NFD').replace(/\p{M}+/gu, '').toUpperCase().trim();
+const COMPONENTES = {
+  'LINGUA PORTUGUESA': 'Língua Portuguesa', MATEMATICA: 'Matemática', CIENCIAS: 'Ciências',
+  HISTORIA: 'História', GEOGRAFIA: 'Geografia', ARTE: 'Arte', 'EDUCACAO FISICA': 'Educação Física',
+  'LINGUA INGLESA': 'Língua Inglesa', 'ENSINO RELIGIOSO': 'Ensino Religioso', QUIMICA: 'Química',
+  FISICA: 'Física', BIOLOGIA: 'Biologia', FILOSOFIA: 'Filosofia', SOCIOLOGIA: 'Sociologia',
+  REDACAO: 'Redação',
+};
+const chaveComponente = (texto = '') => texto.normalize('NFD').replace(/\p{M}+/gu, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+function rotuloComponente(texto = '') {
+  const t = chaveComponente(texto);
+  if (!t) return texto;
+  if (COMPONENTES[t]) return COMPONENTES[t];
+  if (t.includes('INGLES')) return COMPONENTES['LINGUA INGLESA'];
+  if (t.includes('PORTUGUES')) return COMPONENTES['LINGUA PORTUGUESA'];
+  if (t.includes('REDACAO') || t.includes('PRODUCAO TEXTUAL') || t.includes('PRODUCAO DE TEXTO')) return COMPONENTES.REDACAO;
+  if (t.includes('EDUCACAO FISICA')) return COMPONENTES['EDUCACAO FISICA'];
+  if (t.includes('RELIGIOSO')) return COMPONENTES['ENSINO RELIGIOSO'];
+  if (t.startsWith('ARTE')) return COMPONENTES.ARTE;
+  if (t.startsWith('MATEMATICA')) return COMPONENTES.MATEMATICA;
+  if (t.startsWith('CIENCIAS') && !t.includes('HUMANAS')) return COMPONENTES.CIENCIAS;
+  return texto;
+}
 
 /** Chama uma função do script na janela do SGE e espera o resultado (pela ponte window.SgeBridge). */
 async function chamar(funcao, payload, tempoMs = 90000) {
@@ -116,7 +136,7 @@ async function enviarConteudo(l, salvar) {
   catch (e) { return { status: 'erro', codigo: e.name === 'SessaoExpirada' ? 'sessao' : 'componente', mensagem: e.message }; }
   const item = (t) => (t ? { texto: t, sgeValue: null } : null);
   const r = await chamar('preencherConteudo', {
-    requestId: `conteudo-${l.id}`, turmaId: l.turmaId, gradeEscolarId, componente: COMPONENTES[chaveComponente(l.componente)] ?? l.componente,
+    requestId: `conteudo-${l.id}`, turmaId: l.turmaId, gradeEscolarId, componente: rotuloComponente(l.componente),
     dataIso: l.dataIso, habilidadeCodigo: h?.codigo ?? null, habilidadeTexto: h ? `(${h.codigo}) ${h.texto}` : null,
     objetoUm: item(l.objetoUm), objetoDois: item(l.objetoDois), outros: l.outros, atividadesObs: l.atividadesObs, navegar: true, salvar,
   });
@@ -157,4 +177,4 @@ async function enviar({ tipo = null, id = null, salvar = true } = {}) {
   return { mensagem, dados: await obter() };
 }
 
-module.exports = { obter, salvarConteudo, salvarChamada, remover, limparEnviados, baixarAlunos, enviar, STATUS };
+module.exports = { obter, salvarConteudo, salvarChamada, remover, limparEnviados, baixarAlunos, enviar, STATUS, rotuloComponente };

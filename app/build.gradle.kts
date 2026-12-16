@@ -72,9 +72,9 @@ android {
                 "Código de versão inválido ($codigoFinal). Passe -Pcodigo=N (N > 0)."
             }
             resValue("string", "app_name", "SGE Diário")
-            // R8 temporariamente desabilitado para diagnóstico — REATIVAR em breve
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }

@@ -238,7 +238,7 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
     }
     val etiquetaDatas = when { datas.isEmpty() -> null; datas.size == 1 -> "Dia ${datas[0].format(diaCurto)}"
         else -> datas.take(3).joinToString(", ") { it.format(diaCurto) } + if (datas.size > 3) "…" else "" }
-    Surface(modifier = Modifier.animateContentSize(SgeMotion.entrada(SgeMotion.PADRAO)),
+    Surface(modifier = Modifier.animateContentSize(SgeMotion.mola()),
         color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
         border = BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column {

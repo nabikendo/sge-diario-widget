@@ -11,6 +11,7 @@ const ouvir = (canal) => (fn) => {
 contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   obterPainel: () => ipcRenderer.invoke('painel:obter'),
   sincronizar: () => ipcRenderer.invoke('sync:agora'),
+  sincronizarRapido: () => ipcRenderer.invoke('sync:rapido'),
   nuvemStatus: () => ipcRenderer.invoke('nuvem:status'),
   nuvemEntrar: () => ipcRenderer.invoke('nuvem:entrar'),
   nuvemSair: () => ipcRenderer.invoke('nuvem:sair'),
@@ -51,6 +52,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   salvarRelatorio: (formato, opcoes) => ipcRenderer.invoke('relatorio:salvar', formato, opcoes),
   obterPerfil: () => ipcRenderer.invoke('perfil:obter'),
   aoProgresso: ouvir('sync:progresso'),
+  aoParcial: ouvir('sync:parcial'),
   aoConcluir: ouvir('sync:concluida'),
   aoSessao: ouvir('sge:sessao'),
   aoErro: ouvir('sge:erro'),

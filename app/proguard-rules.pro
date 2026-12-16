@@ -18,3 +18,13 @@
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 -keep class kotlin.coroutines.Continuation
+
+# Ponte JS do WebView (lançamento assistido de conteúdo e chamada no SGE)
+-keepattributes JavascriptInterface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class br.to.seduc.sgediariowidget.SgeBridge { *; }
+
+# Jsoup 1.17+ referencia anotações JSpecify só em tempo de compilação
+-dontwarn org.jspecify.annotations.**

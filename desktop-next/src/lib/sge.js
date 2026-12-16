@@ -26,6 +26,7 @@ const CONFIG_EXEMPLO = { introVista: !location.search.includes('intro'), tema: '
 export const sge = ponte ?? {
   obterPainel: async () => (location.search.includes('novo') ? null : exemploPainel),
   sincronizar: async () => exemploPainel,
+  sincronizarRapido: async () => ({ ...exemploPainel, rapida: true }),
   nuvemStatus: async () => ({ configurado: true, conectado: false, email: '', ultimoBackup: null }),
   nuvemEntrar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
   nuvemSair: async () => ({ configurado: true, conectado: false }),
@@ -61,7 +62,7 @@ export const sge = ponte ?? {
   abrirPastaDados: async () => {},
   apagarDados: async () => {},
   salvarRelatorio: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
-  aoProgresso: nada, aoConcluir: nada, aoSessao: nada, aoErro: nada,
+  aoProgresso: nada, aoParcial: nada, aoConcluir: nada, aoSessao: nada, aoErro: nada,
 };
 export const modoExemplo = !ponte;
 
