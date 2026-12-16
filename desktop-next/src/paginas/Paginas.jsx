@@ -6,6 +6,7 @@ import { GradeResumo } from '../components/CardsTopo';
 import * as Interruptor from '@radix-ui/react-switch';
 import GraficoBarras from '../components/GraficoBarras';
 import { sge } from '../lib/sge';
+import { aplicarTema } from '../lib/tema';
 
 const PESO = { pendente: 0, erro: 1, 'em-dia': 2 };
 const ordenar = (lista) => [...lista].sort((a, b) => PESO[a.status] - PESO[b.status]
@@ -204,7 +205,11 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
   useEffect(() => { sge.obterConfig().then(setC); }, []);
   if (!c) return null;
   const sistema = c.sistema ?? 'Windows'; // nome do sistema nos textos (Windows ou Linux)
-  const mudar = async (parcial) => setC(await sge.salvarConfig(parcial));
+  const mudar = async (parcial) => {
+    const nova = await sge.salvarConfig(parcial);
+    if ('tema' in parcial) aplicarTema(nova.tema);
+    setC(nova);
+  };
 
   const grupos = {
     geral: (
@@ -250,9 +255,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
     ),
     aparencia: (
       <Grupo titulo="Aparência">
-        <Linha titulo="Tema" texto={`Claro, escuro ou o mesmo do ${sistema}.`}>
+        <Linha titulo="Tema" texto={`Claro, escuro, escuro OLED (preto puro, economiza bateria em telas OLED) ou o mesmo do ${sistema}.`}>
           <select aria-label="Tema" value={c.tema} onChange={(e) => mudar({ tema: e.target.value })} className={CAMPO}>
-            <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option>
+            <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="oled">Escuro OLED</option>
           </select>
         </Linha>
       </Grupo>

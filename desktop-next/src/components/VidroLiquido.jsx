@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { GlassTabs } from './liquid-glass/glass-tabs';
 import { GlassInput } from './liquid-glass/glass-input';
+import { GlassButton } from './liquid-glass/glass-button';
 
 /**
  * Liquid Glass (WebGL2) só na camada que flutua sobre o conteúdo: a barra de bimestres e a busca.
@@ -70,4 +71,51 @@ export function CampoBusca({ valor, aoMudar, refCampo, dica, icone, atalho }) {
       {atalho && <kbd className="hidden rounded-md bg-tinta/5 px-1.5 py-0.5 text-xs xl:inline">{atalho}</kbd>}
     </label>
   );
+}
+
+/**
+ * Botão do topo: vidro líquido (incha sob o cursor, cresce ao apertar). `material="tinted"` pinta o vidro com a cor
+ * do próprio botão (classe bg-*). Sem vidro, o botão sólido de antes (`classeSolida`).
+ */
+export function BotaoVidro({ material = 'clear', className = '', classeSolida = '', icone = null, children, ...resto }) {
+  const vidro = useVidroLiquido();
+  if (vidro) {
+    return (
+      <GlassButton size="lg" material={material} icon={icone} pull={false} className={className} {...resto}>
+        {children}
+      </GlassButton>
+    );
+  }
+  return <button type="button" className={classeSolida} {...resto}>{icone}{children}</button>;
+}
+
+/**
+ * Lente de vidro que acompanha o cursor (e o foco do teclado) sobre as opções de um menu: desliza até o item sob o
+ * mouse e some quando ele sai. Os itens marcam-se com `data-lente`. Só CSS (desfoque e brilho), sem WebGL; com menos
+ * movimento ela pula sem deslizar, e com menos transparência vira um fundo sólido discreto.
+ */
+export function useLenteCursor() {
+  const [alvo, setAlvo] = useState(null); // { x, y, w, h } relativo ao contêiner
+  const ref = useRef(null);
+  useEffect(() => {
+    const caixa = ref.current;
+    if (!caixa) return undefined;
+    const medir = (el) => {
+      const a = caixa.getBoundingClientRect(); const b = el.getBoundingClientRect();
+      setAlvo({ x: b.left - a.left + caixa.scrollLeft, y: b.top - a.top + caixa.scrollTop, w: b.width, h: b.height });
+    };
+    const sobre = (e) => { const el = e.target.closest?.('[data-lente]'); if (el && caixa.contains(el)) medir(el); };
+    const sair = () => setAlvo(null);
+    const foco = (e) => { if (e.target.matches?.(':focus-visible') && e.target.closest?.('[data-lente]')) medir(e.target.closest('[data-lente]')); };
+    caixa.addEventListener('pointerover', sobre);
+    caixa.addEventListener('pointerleave', sair);
+    caixa.addEventListener('focusin', foco);
+    caixa.addEventListener('focusout', sair);
+    return () => { caixa.removeEventListener('pointerover', sobre); caixa.removeEventListener('pointerleave', sair); caixa.removeEventListener('focusin', foco); caixa.removeEventListener('focusout', sair); };
+  }, []);
+  const lente = (
+    <span aria-hidden className="lente-cursor" data-visivel={alvo ? '' : undefined}
+      style={alvo ? { transform: `translate(${alvo.x}px, ${alvo.y}px)`, width: alvo.w, height: alvo.h } : undefined} />
+  );
+  return { ref, lente };
 }

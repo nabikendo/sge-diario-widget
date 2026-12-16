@@ -1,7 +1,10 @@
-SGE Diário 2.17.1
-
-### Android
-- **Corrige o fechamento do app:** a 2.16.0 passou a reduzir o código do APK (R8), e o app começou a fechar sozinho em alguns aparelhos. A redução foi desligada de novo, como nas versões até a 2.15.2. Tudo o que entrou na 2.16.0 continua: consultas mais rápidas, verificação rápida e transições.
+SGE Diário 2.18.0
 
 ### Desktop
-- Sem mudanças (igual à 2.17.0).
+- **Mais Liquid Glass:** os botões do topo (Fazer diário, Rápida, Sincronizar e Trocar de conta) agora são de vidro, como a busca e a barra de bimestres.
+- **Lente que segue o mouse:** ao passar o mouse (ou navegar com Tab) pelas abas e pelo menu lateral da escola, uma lente de vidro desliza até a opção.
+- **Tema Escuro OLED:** novo tema em Configurações › Aparência, com fundo preto puro e cartões quase pretos (economiza bateria em telas OLED).
+- Com "reduzir transparência", "aumentar contraste" ou "reduzir movimento" ligados no sistema, o vidro e a lente ficam sólidos e sem animação.
+
+### Android
+- Sem mudanças (igual à 2.17.1).

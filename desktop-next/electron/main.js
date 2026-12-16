@@ -40,7 +40,7 @@ let bandeja = null;
 let configAtual = null;
 let saindo = false; // true só quando a pessoa escolheu Sair (senão fechar a janela esconde o app na bandeja)
 const iniciouOculto = process.argv.includes('--oculto'); // aberto junto com o sistema
-const TEMAS = { sistema: 'system', claro: 'light', escuro: 'dark' };
+const TEMAS = { sistema: 'system', claro: 'light', escuro: 'dark', oled: 'dark' };
 
 // ---------- Vitrine (janela visível) ----------
 function criarVitrine(config) {

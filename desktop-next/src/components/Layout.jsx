@@ -1,6 +1,6 @@
 import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, LogOut, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation, Zap } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
-import { CampoBusca } from './VidroLiquido';
+import { BotaoVidro, CampoBusca, useLenteCursor } from './VidroLiquido';
 
 /** Perfil Servidor (professor). */
 export const SECOES_PROFESSOR = [
@@ -30,12 +30,13 @@ export const SECOES_ESCOLA = [
  * no limite, a barra rola de lado.
  */
 export function AbasTopo({ ativa, aoTrocar, secoes }) {
+  const { ref, lente } = useLenteCursor();
   const Aba = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
-      <button type="button" onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
-        className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] min-[1200px]:gap-2 min-[1200px]:px-3.5 min-[1200px]:text-[13.5px]
-          ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:bg-tinta/[0.06] hover:text-tinta'}`}>
+      <button type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
+        className={`relative z-10 flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] min-[1200px]:gap-2 min-[1200px]:px-3.5 min-[1200px]:text-[13.5px]
+          ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:text-tinta'}`}>
         <Icone size={17} strokeWidth={sel ? 2.2 : 1.9} aria-hidden />
         <span>{rotulo}</span>
       </button>
@@ -43,7 +44,8 @@ export function AbasTopo({ ativa, aoTrocar, secoes }) {
   };
   return (
     <nav aria-label="Seções" data-nao-imprimir className="sticky top-0 z-20 mb-5 pt-0.5">
-      <div className="vidro-real flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">
+      <div ref={ref} className="vidro-real relative flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">
+        {lente}
         {secoes.map((s) => <Aba key={s.id} {...s} />)}
         <span className="mx-1 h-6 w-px shrink-0 bg-tinta/10" aria-hidden />
         <div className="flex-1" />
@@ -58,19 +60,21 @@ export function AbasTopo({ ativa, aoTrocar, secoes }) {
  * item ativo em pílula sólida. Configurações no fim. No Mac, o topo fica livre para os botões da janela.
  */
 export function BarraLateral({ ativa, aoTrocar, secoes }) {
+  const { ref, lente } = useLenteCursor();
   const Item = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
-      <button type="button" onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined}
-        className={`group flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.98]
-          ${sel ? 'bg-white text-tinta shadow-[0_2px_8px_-4px_rgb(20_18_28/0.25)] ring-1 ring-black/5' : 'text-tinta-suave hover:bg-tinta/[0.05] hover:text-tinta'}`}>
+      <button type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined}
+        className={`group relative z-10 flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.98]
+          ${sel ? 'bg-white text-tinta shadow-[0_2px_8px_-4px_rgb(20_18_28/0.25)] ring-1 ring-black/5' : 'text-tinta-suave hover:text-tinta'}`}>
         <Icone size={18} strokeWidth={sel ? 2.2 : 1.8} className={sel ? 'text-lavanda-texto' : ''} aria-hidden />
         <span className="truncate">{rotulo}</span>
       </button>
     );
   };
   return (
-    <nav aria-label="Seções" data-nao-imprimir className="arrastar-mac flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4">
+    <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
+      {lente}
       <p className="mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] text-tinta-suave uppercase">Escola</p>
       {secoes.map((s) => <Item key={s.id} {...s} />)}
       <div className="flex-1" />
@@ -92,43 +96,48 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
         dica={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'} icone={<Search size={18} aria-hidden />} />
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={aoAbrirSge}
+        <BotaoVidro material="tinted" onClick={aoAbrirSge}
           title={modoEscola ? 'Abrir o SGE dentro do app para consultar e corrigir' : 'Abrir o SGE dentro do app para fazer o diário'}
           aria-label={modoEscola ? 'Consultar no SGE' : 'Fazer diário'}
-          className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-lavanda-solido px-4 text-sm font-semibold xl:px-5 text-[#fff] shadow-[0_8px_20px_-8px_rgb(107_84_238/0.7)] transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:scale-[0.97]">
-          {modoEscola ? <Eye size={18} aria-hidden /> : <BookOpenCheck size={18} aria-hidden />}<span className="hidden lg:inline">{modoEscola ? 'Consultar no SGE' : 'Fazer diário'}</span>
-        </button>
+          className="bg-lavanda-solido px-4 font-semibold text-[#fff] xl:px-5"
+          classeSolida="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-lavanda-solido px-4 text-sm font-semibold xl:px-5 text-[#fff] shadow-[0_8px_20px_-8px_rgb(107_84_238/0.7)] transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:scale-[0.97]"
+          icone={modoEscola ? <Eye size={18} aria-hidden /> : <BookOpenCheck size={18} aria-hidden />}>
+          <span className="hidden lg:inline">{modoEscola ? 'Consultar no SGE' : 'Fazer diário'}</span>
+        </BotaoVidro>
         {logado === false ? (
-          <button type="button" onClick={aoEntrar}
-            className="flex h-12 items-center gap-2 rounded-full bg-tinta px-5 text-sm font-semibold text-white shadow-lg transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0 active:scale-[0.97]">
-            <LogIn size={18} aria-hidden /> Entrar no SGE
-          </button>
+          <BotaoVidro material="tinted" onClick={aoEntrar} className="bg-tinta px-5 font-semibold text-[#fff] dark:text-[#17171b]"
+            classeSolida="flex h-12 items-center gap-2 rounded-full bg-tinta px-5 text-sm font-semibold text-white shadow-lg transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0 active:scale-[0.97]"
+            icone={<LogIn size={18} aria-hidden />}>Entrar no SGE</BotaoVidro>
         ) : (
           <>
             {!modoEscola && aoSincronizarRapido && (
-              <button type="button" onClick={aoSincronizarRapido} disabled={sincronizando}
+              <BotaoVidro onClick={aoSincronizarRapido} disabled={sincronizando}
                 title="Verificação rápida: atualiza só Conteúdo Aplicado e Chamada em poucos segundos (mantém Planos e PEI salvos)."
                 aria-label="Verificação rápida do SGE"
-                className="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium text-lavanda-texto transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-lavanda-clara/70 active:translate-y-0 active:scale-[0.97] disabled:cursor-default disabled:opacity-50">
-                <Zap size={16} className={sincronizando ? 'animate-pulse' : ''} aria-hidden />
+                className="px-4 font-medium text-lavanda-texto disabled:opacity-50"
+                classeSolida="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium text-lavanda-texto transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-lavanda-clara/70 active:translate-y-0 active:scale-[0.97] disabled:cursor-default disabled:opacity-50"
+                icone={<Zap size={16} className={sincronizando ? 'animate-pulse' : ''} aria-hidden />}>
                 <span className="hidden lg:inline">Rápida</span>
-              </button>
+              </BotaoVidro>
             )}
-            <button type="button" onClick={aoSincronizar} disabled={sincronizando}
+            <BotaoVidro onClick={aoSincronizar} disabled={sincronizando}
               title={sincronizando ? 'Sincronizando…' : painel ? `Sincronizado ${tempoRelativo(painel.atualizadoEm)}. Clique para sincronizar tudo agora.` : 'Sincronizar'}
               aria-label={sincronizando ? 'Sincronizando' : 'Sincronizar agora'}
-              className="vidro-forte flex h-12 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-sm font-medium xl:px-5 transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.97] disabled:cursor-default">
+              className="px-4 font-medium xl:px-5"
+              classeSolida="vidro-forte flex h-12 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-sm font-medium xl:px-5 transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.97] disabled:cursor-default">
               <span className={`size-2 rounded-full transition-colors duration-300 ${sincronizando ? 'bg-lavanda-solido animate-pulse' : painel ? 'bg-emdia' : 'bg-tinta-suave/40'}`} aria-hidden />
               <span className="hidden xl:inline">{sincronizando ? 'Sincronizando…' : painel ? `Sincronizado ${tempoRelativo(painel.atualizadoEm)}` : 'Sincronizar'}</span>
               <RefreshCw size={16} className={`text-tinta-suave ${sincronizando ? 'animate-spin' : ''}`} aria-hidden />
-            </button>
+            </BotaoVidro>
           </>
         )}
         {logado !== false && aoSair && (
-          <button type="button" onClick={aoSair} title="Sair do SGE para entrar com outra conta" aria-label="Trocar de conta"
-            className="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.97]">
-            <LogOut size={16} className="text-tinta-suave" aria-hidden /><span className="hidden 2xl:inline">Trocar de conta</span>
-          </button>
+          <BotaoVidro onClick={aoSair} title="Sair do SGE para entrar com outra conta" aria-label="Trocar de conta"
+            className="px-4 font-medium"
+            classeSolida="vidro-forte flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-all duration-200 ease-(--ease-mola) hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.97]"
+            icone={<LogOut size={16} className="text-tinta-suave" aria-hidden />}>
+            <span className="hidden 2xl:inline">Trocar de conta</span>
+          </BotaoVidro>
         )}
       </div>
     </header>
