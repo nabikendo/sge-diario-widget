@@ -120,6 +120,8 @@ export default function App() {
     // Coordenação não tem verificação rápida: Shift+Ctrl/Cmd+R faz a leitura normal.
     rapida: () => { if (!sincronizando && logado !== false) (perfilEscola ? sincronizar : sincronizarRapido)(); },
     buscar: () => setPaleta(true),
+    abrirSge: () => sge.abrirSge(),
+    sair: () => sair(),
   };
   const concluirIntro = async () => { setIntro(false); await sge.salvarConfig({ introVista: true }); };
   // Coordenação: dados para a busca global.

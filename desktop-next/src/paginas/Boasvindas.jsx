@@ -58,7 +58,7 @@ export function Boasvindas({ logado, progresso, aoEntrar, aoVerTutorial }) {
             </button>
             <ul className="mx-auto mt-6 max-w-sm space-y-2 text-left text-sm text-[#5f5a78]">
               <li className="flex gap-2.5"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-emdia-texto" aria-hidden /> Você digita a senha na própria página do SGE. O app nunca vê nem guarda a senha.</li>
-              <li className="flex gap-2.5"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-emdia-texto" aria-hidden /> Somente leitura: o app não grava nada no SGE.</li>
+              <li className="flex gap-2.5"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-emdia-texto" aria-hidden /> Ler as pendências nunca altera o SGE. Só o “Enviar ao SGE” do Lançar aula salva, e sempre depois da sua confirmação.</li>
             </ul>
           </>
         )}

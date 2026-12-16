@@ -106,6 +106,9 @@ function menuDoMac() {
       { label: 'Verificação rápida', accelerator: 'Shift+Command+R', click: atalho('rapida') },
       { type: 'separator' },
       { label: 'Buscar…', accelerator: 'Command+K', click: atalho('buscar') },
+      { type: 'separator' },
+      { label: 'Fazer Diário no SGE', accelerator: 'Shift+Command+O', click: atalho('abrirSge') },
+      { label: 'Trocar de Conta…', click: atalho('sair') },
     ] },
     { label: 'Visualizar', submenu: [
       { role: 'resetZoom', label: 'Tamanho Real' }, { role: 'zoomIn', label: 'Aumentar' }, { role: 'zoomOut', label: 'Reduzir' },

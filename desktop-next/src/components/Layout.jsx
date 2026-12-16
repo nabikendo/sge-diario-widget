@@ -26,18 +26,18 @@ export const SECOES_ESCOLA = [
 
 /**
  * Perfil Servidor: abas em pílula numa barra de vidro, fixa no topo da área rolável (o conteúdo passa por baixo).
- * Configurações fica no fim, separada. Abaixo de 1100 px só a aba ativa mostra o rótulo; as outras mostram o ícone
- * (com nome acessível e dica ao passar o mouse).
+ * Configurações fica no fim, separada. Todas as abas mostram o nome; em janelas estreitas ficam mais compactas e,
+ * no limite, a barra rola de lado.
  */
 export function AbasTopo({ ativa, aoTrocar, secoes }) {
   const Aba = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
       <button type="button" onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
-        className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96]
+        className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] min-[1200px]:gap-2 min-[1200px]:px-3.5 min-[1200px]:text-[13.5px]
           ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:bg-tinta/[0.06] hover:text-tinta'}`}>
         <Icone size={17} strokeWidth={sel ? 2.2 : 1.9} aria-hidden />
-        <span className={sel ? '' : 'hidden min-[1100px]:inline'}>{rotulo}</span>
+        <span>{rotulo}</span>
       </button>
     );
   };
@@ -85,7 +85,7 @@ export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, pa
     <header data-nao-imprimir className="arrastar-mac grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
       <div className="min-w-0">
         <h1 key={titulo} className="pagina-entrar truncate text-[28px] leading-tight font-semibold tracking-tight">{titulo}</h1>
-        {subtitulo && <p className="truncate text-sm text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
+        {subtitulo && <p className="line-clamp-2 text-sm leading-snug text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
       </div>
 
       <CampoBusca valor={busca} aoMudar={aoBuscar} refCampo={refBusca} atalho="/"
