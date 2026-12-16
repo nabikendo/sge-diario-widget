@@ -1,19 +1,7 @@
-SGE Diário 2.17.0
-
-### Visual novo (Desktop)
-- **Professor:** as seções ficam em abas no topo, numa barra de vidro que acompanha a rolagem. Em janelas estreitas, só a aba ativa mostra o nome.
-- **Coordenação:** novo menu lateral, com ícone e nome lado a lado.
-- **Resumo em faixa única:** os quatro números num só cartão, com o andamento do bimestre num arco.
-- **Liquid Glass:** a barra de bimestres e a busca agora são de vidro com refração de verdade (WebGL2). Quem pede menos transparência ou mais contraste no sistema continua com os controles sólidos.
-
-### Atalhos (Windows, Linux e Mac)
-- **Ctrl+,** (Cmd+, no Mac): abre Configurações.
-- **Ctrl+R** (Cmd+R): sincroniza agora. **Shift+Ctrl+R** (Shift+Cmd+R): verificação rápida.
-
-### Mac
-- Barra de título integrada ao app.
-- Na barra de menus, um ícone com o número de pendências, e o mesmo número no ícone do Dock.
-- Menu "Diário" com Sincronizar, Verificação rápida e Buscar.
+SGE Diário 2.17.1
 
 ### Android
-- Sem mudanças nesta versão.
+- **Corrige o fechamento do app:** a 2.16.0 passou a reduzir o código do APK (R8), e o app começou a fechar sozinho em alguns aparelhos. A redução foi desligada de novo, como nas versões até a 2.15.2. Tudo o que entrou na 2.16.0 continua: consultas mais rápidas, verificação rápida e transições.
+
+### Desktop
+- Sem mudanças (igual à 2.17.0).
