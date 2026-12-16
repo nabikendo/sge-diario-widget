@@ -60,6 +60,7 @@ export default function App() {
     sge.obterConfig().then((c) => setIntro(!c.introVista));
     const desligar = [
       sge.aoProgresso((p) => { setSincronizando(true); setProgresso(p); setErro(null); }),
+      sge.aoParcial?.((p) => { if (p) setPainel(p); }) ?? (() => {}),
       sge.aoConcluir((p) => { setPainel(p); setSincronizando(false); setProgresso(null); setLogado(true); }),
       sge.aoSessao(({ logado }) => { setLogado(logado); if (!logado) setSincronizando(false); }),
       sge.aoErro(({ mensagem }) => { setErro(mensagem); setSincronizando(false); }),
@@ -106,6 +107,7 @@ export default function App() {
   const buscar = (texto) => { setBusca(texto); if (texto && !perfilEscola && !['home', 'turmas'].includes(secao)) setSecao('turmas');
     if (texto && perfilEscola && !['professores', 'turmas-escola', 'componentes'].includes(secao)) setSecao('professores'); };
   const sincronizar = async () => { setSincronizando(true); setErro(null); const p = await sge.sincronizar(); if (p) setPainel(p); setSincronizando(false); };
+  const sincronizarRapido = async () => { setSincronizando(true); setErro(null); const p = await (sge.sincronizarRapido?.() ?? sge.sincronizar()); if (p) setPainel(p); setSincronizando(false); };
   const concluirIntro = async () => { setIntro(false); await sge.salvarConfig({ introVista: true }); };
   // Coordenação: dados para a busca global.
   useEffect(() => {
@@ -153,7 +155,7 @@ export default function App() {
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
         busca={busca} aoBuscar={buscar} refBusca={campoBusca} painel={painel} sincronizando={sincronizando} logado={logado}
-        modoEscola={perfilEscola} aoSincronizar={sincronizar} aoEntrar={() => sge.entrar()} aoSair={sair} aoAbrirSge={() => sge.abrirSge()}
+        modoEscola={perfilEscola} aoSincronizar={sincronizar} aoSincronizarRapido={sincronizarRapido} aoEntrar={() => sge.entrar()} aoSair={sair} aoAbrirSge={() => sge.abrirSge()}
       />
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
@@ -177,7 +179,7 @@ export default function App() {
           </p>
         )}
 
-        <div key={secao} className="surgir">
+        <div key={secao} className="pagina-entrar">
           {perfilEscola && secao !== 'configuracoes' && <Escola secao={secao} busca={busca} foco={foco} aoFocar={setFoco} perfilEscola={perfilEscola} sincronizando={sincronizando} aoAbrirSge={() => sge.abrirSge()} />}
           {!perfilEscola && ['home', 'turmas'].includes(secao) && numeroAtual && (
             <SeletorBimestre atual={numeroAtual} escolhido={consultando ? periodoProf : numeroAtual} lendo={lendoPeriodo} aoEscolher={escolherPeriodo} />

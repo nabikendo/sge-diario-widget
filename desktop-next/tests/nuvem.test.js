@@ -27,3 +27,11 @@ test('fusão: históricos somados sem repetir; painel mais recente vence', () =>
   assert.deepEqual(f.historico.map((h) => h.em), ['2026-11-17T10:00:00Z', '2026-11-18T10:00:00Z', '2026-11-20T10:00:00Z']);
   assert.equal(N.fundir({}, { painel: { atualizadoEm: '2026-01-01', v: 'r' } }).painel.v, 'r');
 });
+
+test('backup do desktop usa arquivo próprio no Drive e rejeita formato do Android', () => {
+  assert.equal(N.ARQUIVO, 'sge-diario-backup-desktop.json');
+  assert.notEqual(N.ARQUIVO, N.ARQUIVO_LEGADO);
+  assert.equal(N.ehFormatoDesktop({ formato: 1, origem: 'desktop', painel: null }), true);
+  assert.equal(N.ehFormatoDesktop({ formato: 'sge-diario-backup', schema: 1, dados: {} }), false);
+  assert.equal(N.ehFormatoDesktop(null), false);
+});

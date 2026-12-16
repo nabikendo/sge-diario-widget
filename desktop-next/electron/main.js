@@ -199,13 +199,13 @@ async function esperarRede(limiteMs) {
   return net.isOnline();
 }
 
-async function sincronizarEAvisar({ manual = false } = {}) {
+async function sincronizarEAvisar({ manual = false, rapido = false } = {}) {
   // Automática sem rede: não mostra erro; a próxima tentativa vem no intervalo ou quando a rede voltar.
   if (!manual && !net.isOnline()) { semRede = true; return null; }
   semRede = false;
   try {
     const anterior = ultimoPainel ?? await motor.lerCache();
-    ultimoPainel = await motor.sincronizar((p) => enviar('sync:progresso', p), { manual });
+    ultimoPainel = await motor.sincronizar((p) => enviar('sync:progresso', p), { manual, rapido, aoParcial: (p) => enviar('sync:parcial', p) });
     enviar('sge:perfil', { escola: false });
     armazenamento.gravarEstado({ perfil: 'professor' });
     enviar('sync:concluida', ultimoPainel);
@@ -288,6 +288,7 @@ ipcMain.handle('nuvem:restaurar', async () => {
   } catch (e) { return { ok: false, mensagem: e.message }; }
 });
 ipcMain.handle('sync:agora', () => sincronizarEAvisar({ manual: true }));
+ipcMain.handle('sync:rapido', () => sincronizarEAvisar({ manual: true, rapido: true }));
 ipcMain.handle('sge:entrar', () => abrirLogin());
 ipcMain.handle('sge:abrirWeb', (_e, atalho) => {
   // Só aceita atalhos no formato esperado (vêm da interface, mas a ponte é a fronteira).

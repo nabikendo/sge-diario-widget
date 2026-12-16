@@ -69,7 +69,8 @@ fun AppDiario(
     aoAtalhoSge: (String, String, String, Int, List<String>, String) -> Unit = { _, _, _, _, _, _ -> },
     pedidoHandoff: PedidoHandoff? = null, aoContextoHandoff: (ContextoHandoff?) -> Unit = {},
     semana: LocalDate = LocalDate.now(), aoSemana: (LocalDate) -> Unit = {},
-    aoCsv: (GrupoPendencias) -> Unit = {}, aoTrocarPerfil: () -> Unit = {}
+    aoCsv: (GrupoPendencias) -> Unit = {}, aoTrocarPerfil: () -> Unit = {},
+    aoSincronizarRapido: () -> Unit = {}
 ) {
     val visiveis = remember(papel) { when (papel) { 1 -> setOf(0, 2); 2 -> setOf(1, 2); else -> setOf(0, 1, 2) } }
     var aba by rememberSaveable { mutableStateOf(if (papel == 2) 1 else 0) }
@@ -262,11 +263,16 @@ fun AppDiario(
                 aba == 1 && perfil == PerfilSge.PROFESSOR -> "O SGE está no perfil Servidor. Para verificar turmas, troque para Unidade escolar no SGE Web."
                 else -> null
             }
-            if (avisoPerfil != null && pagina == null && detalhe == null) Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
-                Column(Modifier.padding(10.dp)) {
-                    Text(avisoPerfil, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { aba = 2; aoTrocarPerfil() }) { Text("Trocar de perfil") }
+            AnimatedVisibility(visible = avisoPerfil != null && pagina == null && detalhe == null,
+                enter = SgeMotion.abrirBloco(), exit = SgeMotion.fecharBloco()) {
+                avisoPerfil?.let { msg ->
+                    Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text(msg, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { aba = 2; aoTrocarPerfil() }) { Text("Trocar de perfil") }
+                        }
+                    }
                 }
             }
             if (aba == 1 && pagina == null && detalhe == null && painel.turmas.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
@@ -315,7 +321,8 @@ fun AppDiario(
                                         pausaDiario = recursos.pausaDiario, aoPausarDiario = recursos.aoPausarDiario, aoRetomarDiario = recursos.aoRetomarDiario,
                                         aoHistorico = { abrirPagina("historico") },
                                         aoLembrete = { abrirPagina("ajustes"); categoriaAjustes = CategoriaAjustes.NOTIFICACOES },
-                                        aoMatriz = { abrirPagina("lancamento") })
+                                        aoMatriz = { abrirPagina("lancamento") },
+                                        aoSincronizarRapido = if (rota.aba == 0) aoSincronizarRapido else null)
                                 }
                             }
                             @Composable fun detalhes(g: GrupoPendencias) {

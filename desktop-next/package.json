@@ -63,7 +63,7 @@
       "category": "Education",
       "executableName": "sge-diario",
       "maintainer": "nabikendo <nabikendo@users.noreply.github.com>",
-      "synopsis": "Pendências do diário no SGE 3.0, só leitura",
+      "synopsis": "Pendências e lançamento assistido do diário no SGE 3.0",
       "artifactName": "SGE-Diario-Desktop-${version}-amd64.${ext}"
     },
     "deb": {

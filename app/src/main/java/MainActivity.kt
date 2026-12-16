@@ -387,7 +387,8 @@ class MainActivity : FragmentActivity() {
                     pedidoHandoff = handoffRecebido,
                     aoContextoHandoff = ::atualizarHandoff,
                     aoCsv = { exportarCsv(it) },
-                    aoTrocarPerfil = { trocarPerfil() })
+                    aoTrocarPerfil = { trocarPerfil() },
+                    aoSincronizarRapido = { sincronizarPessoal(rapido = true) })
                 if (!BuildConfig.DISTRIBUICAO_PLAY) AtualizacoesDialog(atualizador) { lifecycleScope.launch {
                     try { val arquivo = atualizador.prepararInstalacao(); lifecycle.withResumed { if(atualizador.aberto) atualizador.instalar(arquivo) } }
                     catch (e: CancellationException) { throw e }
@@ -701,12 +702,13 @@ class MainActivity : FragmentActivity() {
         pedirNotificacaoConsulta.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    private fun sincronizarPessoal() {
+    private fun sincronizarPessoal(rapido: Boolean = false) {
         val p = SgePainelStore.ler(this)
         if (p.sincronizando) return
         oferecerNotificacaoConsulta()
-        SgePainelStore.salvar(this, p.copy(sincronizando = true, inicioConsulta = System.currentTimeMillis(), mensagem = "Iniciando consulta…"))
-        extrairEscola(); extrairTurmas { SgeSyncWorker.sincronizarAgora(this) }
+        SgePainelStore.salvar(this, p.copy(sincronizando = true, inicioConsulta = System.currentTimeMillis(),
+            mensagem = if (rapido) "Verificação rápida: iniciando…" else "Iniciando consulta…"))
+        extrairEscola(); extrairTurmas { if (rapido) SgeSyncWorker.sincronizarRapido(this) else SgeSyncWorker.sincronizarAgora(this) }
     }
     private fun verificarTurmas(ids: List<String>) {
         if (ids.isEmpty()) return

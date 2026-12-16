@@ -2,7 +2,7 @@ name: Build SGE Widget APK
 
 on:
   push:
-    branches: [ main, master, feat/ios-inspired-neutral-ui, feat/tablet-history-coordination, feat/inapp-updates-school-tools, feat/android17-desktop-2-5-5, feat/diagnostico-lancamento, feat/lancamento-matriz, fix/coord-sincroniza-tudo, feat/ajustes-navegacao, feat/motion-guia, feat/frequencia-entre-componentes, feat/lancamento-offline ]
+    branches: [ main, master, 'feat/**', 'fix/**' ]
   pull_request:
     branches: [ main ]
     paths: ['app/**', 'AndroidManifest.xml', '**.gradle.kts', 'gradle.properties', '.github/workflows/build-apk.yml']
@@ -60,72 +60,6 @@ jobs:
           gh release create latest SGE-Diario-teste.apk atualizacao-teste.json --prerelease --target "$GITHUB_SHA" \
             --title "Canal de testes (última versão)" \
             --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y)."
-
-      - name: Publicar teste do lançamento offline
-        if: github.ref == 'refs/heads/feat/lancamento-offline'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-lancamento.apk
-          gh release delete teste-lancamento --cleanup-tag --yes || true
-          gh release create teste-lancamento SGE-Diario-teste-lancamento.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: lançamento offline (conteúdo e chamada)" \
-            --notes "APK de teste: Enviar ao SGE para conteúdos (Matriz) e Chamada offline, com confirmação antes de salvar."
-
-      - name: Publicar teste da frequência entre componentes
-        if: github.ref == 'refs/heads/feat/frequencia-entre-componentes'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-frequencia.apk
-          gh release delete teste-frequencia-componentes --cleanup-tag --yes || true
-          gh release create teste-frequencia-componentes SGE-Diario-teste-frequencia.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: frequência entre componentes" \
-            --notes "APK de teste: frequência entre componentes, notas não lançadas, resumo de registros, situação dos conteúdos, meu horário, calendário da escola, transferidos fora da contagem, fila por faltantes, troca de perfil, periodicidade e professor em cada pendência."
-
-      - name: Publicar teste do branch de diagnóstico
-        if: github.ref == 'refs/heads/feat/diagnostico-lancamento'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-diagnostico.apk
-          gh release delete teste-diagnostico-lancamento --cleanup-tag --yes || true
-          gh release create teste-diagnostico-lancamento SGE-Diario-teste-diagnostico.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: diagnóstico do lançamento" \
-            --notes "APK de teste; instala ao lado do app normal. Use Opções > Copiar página na tela quebrada do Conteúdo Aplicado."
-
-      - name: Publicar teste do lançamento com a Matriz
-        if: github.ref == 'refs/heads/feat/lancamento-matriz'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-matriz.apk
-          gh release delete teste-lancamento-matriz --cleanup-tag --yes || true
-          gh release create teste-lancamento-matriz SGE-Diario-teste-matriz.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: Conteúdo com a Matriz (prévia ${{ github.run_number }})" \
-            --notes "APK de teste; instala ao lado do app normal. SGE Web > Opções > Atualizar aulas da turma; depois Ajustes > Lançamentos offline > Conteúdo com a Matriz."
-
-      - name: Publicar teste da sincronização completa da coordenação
-        if: github.ref == 'refs/heads/fix/coord-sincroniza-tudo'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-coordenacao.apk
-          gh release delete teste-coordenacao --cleanup-tag --yes || true
-          gh release create teste-coordenacao SGE-Diario-teste-coordenacao.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: Coordenação sincroniza professores (prévia ${{ github.run_number }})" \
-            --notes "APK de teste; instala ao lado do app normal. Na Coordenação, toque em Sincronizar: ao fim da fila, o app atualiza também os professores e vínculos (se tiverem mais de 20 h)."
-
-      - name: Publicar teste de Ajustes e navegação
-        if: github.ref == 'refs/heads/feat/ajustes-navegacao'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SGE-Diario-teste-ajustes.apk
-          gh release delete teste-ajustes --cleanup-tag --yes || true
-          gh release create teste-ajustes SGE-Diario-teste-ajustes.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Teste: Ajustes, navegação e sincronizar turma (prévia ${{ github.run_number }})" \
-            --notes "APK de teste; instala ao lado do app normal. Inclui a sincronização dos professores na Coordenação."
 
   ui-previews:
     if: startsWith(github.ref, 'refs/heads/feat/') || github.event_name == 'pull_request'

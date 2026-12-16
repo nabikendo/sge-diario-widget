@@ -25,6 +25,7 @@ const PLANOS = [
   { chave: 'pei', tipo: 'PEI - Plano de Ensino Individualizado' },
 ];
 const VALIDADE_PLANOS_MS = 24 * 60 * 60 * 1000; // planos mudam pouco: na sincronização automática, relê 1x por dia
+const CONCORRENCIA = 4; // paralelismo controlado: bem mais rápido sem sobrecarregar o SGE
 
 /** Executa tarefas com no máximo `limite` ao mesmo tempo (para não sobrecarregar o SGE). */
 async function emParalelo(itens, limite, fn) {
@@ -73,10 +74,15 @@ async function prepararSessao(aoProgresso) {
   const config = await armazenamento.lerConfig();
   const incluir = new Set([config.incluirDiversificada && 'DIVERSIFICADA', config.incluirAee && 'AEE'].filter(Boolean));
   const leitor = criarLeitor(cliente, { incluir });
-  aoProgresso({ etapa: 'Conferindo a sessão do SGE', feitas: 0, total: null });
+  aoProgresso({ etapa: 'Conectando ao SGE', feitas: 0, total: null });
+  return { leitor, config };
+}
+
+/** Fallback: só abre a janela oculta quando o HTML de "/" não trouxe #TurmaContextoId. */
+async function lerOpcoesDaJanelaOculta() {
   const inicial = await janelaOculta.lerPaginaInicial();
   if (!inicial.logado) throw new SessaoExpirada();
-  return { leitor, config, inicial };
+  return inicial.opcoesTurma;
 }
 
 /**
@@ -100,15 +106,17 @@ const exclusivo = (tipo, fn) => {
 /**
  * Painel do professor: Conteúdo, Chamada, Plano de aula, Plano de curso e PEI de cada turma.
  * @param {(p: {etapa: string, feitas: number, total: number|null}) => void} aoProgresso
- * @param {{manual?: boolean}} opcoes manual = relê também os planos
+ * @param {{manual?: boolean, periodo?: number|null, rapido?: boolean, aoParcial?: (painel: object) => void}} opcoes
+ *   manual = relê também os planos; rapido = verifica só Conteúdo e Chamada (muito mais rápido) preservando planos do cache.
  */
-function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } = {}) {
-  return exclusivo(periodo ? `professor-${periodo}` : 'professor', async () => {
-    const { leitor, config, inicial } = await prepararSessao(aoProgresso);
+function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, rapido = false, aoParcial = null } = {}) {
+  const chaveFila = periodo ? `professor-${periodo}` : rapido ? 'professor-rapido' : 'professor';
+  return exclusivo(chaveFila, async () => {
+    const { leitor, config } = await prepararSessao(aoProgresso);
     if ((await leitor.perfil()) === 'escola') throw new PerfilEscola();
 
     aoProgresso({ etapa: 'Lendo suas turmas', feitas: 0, total: null });
-    const turmas = (await leitor.turmas(inicial.opcoesTurma)).turmas.filter((t) => componentePermitido(config)(t.disciplina));
+    const turmas = (await leitor.turmas(lerOpcoesDaJanelaOculta)).turmas.filter((t) => componentePermitido(config)(t.disciplina));
     if (!turmas.length) throw new Error('Nenhuma turma sua foi encontrada no horário do SGE. Confira se o perfil ativo é Servidor (professor).');
     const atual = await leitor.bimestreAtual(turmas[0].id);
     // Outro bimestre (1º a 4º): leitura só de consulta; não substitui o painel salvo, o histórico nem os avisos.
@@ -120,11 +128,30 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
     }
     const anterior = await armazenamento.lerPainel();
     const anteriores = new Map((anterior?.turmas ?? []).map((t) => [P.chaveVinculo(t.id, t.disciplina), t]));
+    const incluiu = [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])];
 
     let feitas = 0;
     const total = turmas.length;
-    aoProgresso({ etapa: 'Lendo Conteúdo, Chamada e Planos', feitas, total });
-    const resultado = await emParalelo(turmas, 2, async (t) => {
+    const etapaAtual = rapido ? 'Verificação rápida (Conteúdo e Chamada)' : 'Lendo Conteúdo, Chamada e Planos';
+    const parciais = new Map();
+    let ultimoEnvioParcial = 0;
+    const emitirParcial = () => {
+      if (!aoParcial || consulta) return;
+      const agora = Date.now();
+      if (agora - ultimoEnvioParcial < 220 && feitas < total) return;
+      ultimoEnvioParcial = agora;
+      const turmasParciais = turmas.map((t) => {
+        const k = P.chaveVinculo(t.id, t.disciplina);
+        return parciais.get(k) ?? anteriores.get(k) ?? {
+          ...t, modulos: {}, contagens: { conteudo: null, frequencia: null, planoAula: null, planoCurso: null, pei: null },
+          totalPendencias: 0, pendentes: [], registradas: 0, progresso: 1, status: 'em-dia', carregando: true,
+        };
+      });
+      aoParcial({ versao: 2, atualizadoEm: anterior?.atualizadoEm ?? new Date().toISOString(), perfil: 'professor', bimestre, horario: anterior?.horario ?? [], incluiu, turmas: turmasParciais, parcial: true });
+    };
+
+    aoProgresso({ etapa: etapaAtual, feitas, total });
+    const resultado = await emParalelo(turmas, CONCORRENCIA, async (t) => {
       const m = {};
       const ler = async (chave, fn) => {
         try { m[chave] = { ...(await fn()), lidoEm: new Date().toISOString() }; } catch (e) {
@@ -132,28 +159,38 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
           m[chave] = { erro: e.message };
         }
       };
-      await ler('conteudo', async () => { const c = await leitor.conteudos(t, bimestre); return { pendentes: c.pendentes, registradas: c.registradas.length }; });
-      await ler('frequencia', () => leitor.frequencia(t, bimestre));
+      // Conteúdo e Chamada rodam em paralelo na mesma turma (2x mais rápido por turma).
+      await Promise.all([
+        ler('conteudo', async () => { const c = await leitor.conteudos(t, bimestre); return { pendentes: c.pendentes, registradas: c.registradas.length }; }),
+        ler('frequencia', () => leitor.frequencia(t, bimestre)),
+      ]);
       const prev = anteriores.get(P.chaveVinculo(t.id, t.disciplina))?.modulos;
-      for (const { chave, tipo } of consulta ? [] : PLANOS) { // planos não dependem do bimestre: só no atual
-        const antigo = prev?.[chave];
-        const recente = antigo && !antigo.erro && antigo.lidoEm && Date.now() - Date.parse(antigo.lidoEm) < VALIDADE_PLANOS_MS;
-        if (!manual && recente && !m.conteudo?.erro) m[chave] = antigo;
-        else await ler(chave, () => leitor.planos(t, tipo));
+      if (rapido) {
+        // Modo rápido: preserva planos e complementos já lidos anteriormente, sem novas chamadas pesadas.
+        for (const { chave } of PLANOS) if (prev?.[chave]) m[chave] = prev[chave];
+        if (prev?.complementos) m.complementos = prev.complementos;
+      } else if (!consulta) {
+        // Planos (3 tipos) e complementos (notas/calendário) rodam em paralelo após o Conteúdo.
+        const tarefasPlanos = PLANOS.map(({ chave, tipo }) => {
+          const antigo = prev?.[chave];
+          const recente = antigo && !antigo.erro && antigo.lidoEm && Date.now() - Date.parse(antigo.lidoEm) < VALIDADE_PLANOS_MS;
+          if (!manual && recente && !m.conteudo?.erro) { m[chave] = antigo; return Promise.resolve(); }
+          return ler(chave, () => leitor.planos(t, tipo));
+        });
+        await Promise.all(tarefasPlanos);
       }
       // Feriados e dias sem aula (e o que a pessoa marcou nas Configurações) não são cobrados.
       if (m.conteudo?.pendentes) m.conteudo.pendentes = calendario.soLetivas(m.conteudo.pendentes, config);
       if (m.frequencia?.datas) m.frequencia.datas = calendario.soLetivas(m.frequencia.datas, config);
-      // Notas, resumo do SGE, situação dos conteúdos, periodicidade e calendário da escola (só no bimestre atual).
-      if (!consulta) {
+      // Notas, resumo do SGE, situação dos conteúdos, periodicidade e calendário da escola (só no bimestre atual e modo completo).
+      if (!consulta && !rapido) {
         try { m.complementos = await leitor.complementos(t, m, bimestre?.numero); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
       }
       const n = contagens(m);
       const totalPendencias = Object.values(n).reduce((s, v) => s + (v ?? 0), 0);
       const reg = m.conteudo?.registradas ?? 0;
       const pend = m.conteudo?.pendentes?.length ?? 0;
-      aoProgresso({ etapa: 'Lendo Conteúdo, Chamada e Planos', feitas: ++feitas, total });
-      return {
+      const item = {
         ...t,
         modulos: m, contagens: n, totalPendencias,
         // Campos de resumo usados nos cartões (Conteúdo Aplicado).
@@ -162,12 +199,16 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null } 
         status: m.conteudo?.erro ? 'erro' : totalPendencias > 0 ? 'pendente' : 'em-dia',
         erro: m.conteudo?.erro,
       };
+      parciais.set(P.chaveVinculo(t.id, t.disciplina), item);
+      aoProgresso({ etapa: etapaAtual, feitas: ++feitas, total });
+      emitirParcial();
+      return item;
     });
 
     let horario = anterior?.horario ?? [];
     if (!consulta) { try { horario = await leitor.horarioSemana(); } catch (e) { if (e instanceof SessaoExpirada) throw e; } }
-    if (!consulta) await guardarAlunos(leitor, turmas);
-    const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, horario, ...(consulta ? { periodo } : {}), incluiu: [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])], turmas: resultado };
+    if (!consulta && !rapido) await guardarAlunos(leitor, turmas);
+    const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, horario, ...(consulta ? { periodo } : {}), ...(rapido ? { rapida: true } : {}), incluiu, turmas: resultado };
     if (consulta) return painel;
     await armazenamento.gravarPainel(painel);
     await armazenamento.registrarHistorico(painel);
@@ -184,13 +225,14 @@ async function guardarAlunos(leitor, turmas) {
     const d = await armazenamento.lerLancamentos();
     const listas = { ...(d.alunos ?? {}) };
     let mudou = false;
-    for (const t of [...new Map(turmas.map((x) => [x.id, x])).values()]) {
+    const unicas = [...new Map(turmas.map((x) => [x.id, x])).values()];
+    await emParalelo(unicas, CONCORRENCIA, async (t) => {
       const velha = !listas[t.id]?.em || Date.now() - Date.parse(listas[t.id].em) > 3 * 86400000;
       let lidos = [];
       try { lidos = await leitor.alunosDaTurma(t, velha); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
       const alunos = lidos.filter((a) => a.cursando).map(({ id, numero, nome }) => ({ id, numero, nome }));
       if (alunos.length) { listas[t.id] = { em: new Date().toISOString(), alunos }; mudou = true; }
-    }
+    });
     if (mudou) await armazenamento.gravarLancamentos({ ...(await armazenamento.lerLancamentos()), alunos: listas });
   } catch (e) { if (e instanceof SessaoExpirada) throw e; }
 }
@@ -221,23 +263,25 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const permitido = componentePermitido(config);
     const diagnosticos = [];
     const comHorario = new Set(); // quem tem aulas no horário de hoje; o SGE também lista professores que já saíram da escola
-    await emParalelo(professores, 2, async (p) => {
-      try {
-        const r = await leitor.vinculosDocente(p, turmasEscola);
-        if (r.vinculos.length || r.diagnosticos.length) comHorario.add(p.id);
-        r.vinculos.filter((v) => permitido(v.componente)).forEach((v) => vinculos.set(P.chaveVinculo(v.turmaId, v.componente), v));
-        diagnosticos.push(...r.diagnosticos);
-      } catch (e) { if (e instanceof SessaoExpirada) throw e; comHorario.add(p.id); diagnosticos.push({ professor: p.nome, tipo: 'erro', erro: e.message }); }
-      passo('Lendo o horário de cada professor');
-    });
-
-    const turmas = await emParalelo(turmasEscola, 2, async (t) => {
-      let item;
-      try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), resumo: c.resumo }; }
-      catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], erro: e.message }; }
-      passo('Lendo o Conteúdo Aplicado das turmas');
-      return item;
-    });
+    // Horários dos professores e Conteúdo Aplicado das turmas rodam ao mesmo tempo (metade do tempo de espera).
+    const [, turmas] = await Promise.all([
+      emParalelo(professores, 3, async (p) => {
+        try {
+          const r = await leitor.vinculosDocente(p, turmasEscola);
+          if (r.vinculos.length || r.diagnosticos.length) comHorario.add(p.id);
+          r.vinculos.filter((v) => permitido(v.componente)).forEach((v) => vinculos.set(P.chaveVinculo(v.turmaId, v.componente), v));
+          diagnosticos.push(...r.diagnosticos);
+        } catch (e) { if (e instanceof SessaoExpirada) throw e; comHorario.add(p.id); diagnosticos.push({ professor: p.nome, tipo: 'erro', erro: e.message }); }
+        passo('Lendo horários e Conteúdo Aplicado');
+      }),
+      emParalelo(turmasEscola, 3, async (t) => {
+        let item;
+        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), resumo: c.resumo }; }
+        catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], erro: e.message }; }
+        passo('Lendo horários e Conteúdo Aplicado');
+        return item;
+      }),
+    ]);
 
     // Um item por (turma, componente): vem do horário dos professores e das aulas sem conteúdo.
     const naoIdentificado = { id: '', nome: 'Professor não identificado' };
@@ -266,23 +310,25 @@ function sincronizarEscola(aoProgresso = () => {}) {
       const lista = [...itens.values()].filter((it) => it.professor.id);
       total += lista.length; // os detalhes entram na barra de progresso
       aoProgresso({ etapa: 'Lendo Chamada e Planos', feitas, total });
-      await emParalelo(lista, 2, async (it) => {
+      await emParalelo(lista, CONCORRENCIA, async (it) => {
         const t = { id: it.turmaId, disciplina: it.componente };
         const tentar = async (fn) => { try { return await fn(); } catch (e) { if (e instanceof SessaoExpirada) throw e; return { erro: e.message }; } };
-        if (config.coordChamada) {
-          const r = await tentar(() => leitor.frequencia(t, bimestre));
-          it.chamada = r.erro ? null : r.datas;
-          if (r.erro) it.erroChamada = r.erro;
-        }
-        if (config.coordPlanos) {
-          await tentar(() => leitor.conteudos(t, bimestre)); // o calendário de aulas é a base da cobertura dos planos
-          it.planos = {};
-          for (const { chave, tipo } of PLANOS) {
-            const r = await tentar(() => leitor.planos(t, tipo));
-            aplicarPlano(it, chave, r);
-            (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
-          }
-        }
+        await Promise.all([
+          config.coordChamada ? (async () => {
+            const r = await tentar(() => leitor.frequencia(t, bimestre));
+            it.chamada = r.erro ? null : r.datas;
+            if (r.erro) it.erroChamada = r.erro;
+          })() : Promise.resolve(),
+          config.coordPlanos ? (async () => {
+            await tentar(() => leitor.conteudos(t, bimestre)); // o calendário de aulas é a base da cobertura dos planos
+            it.planos = {};
+            await Promise.all(PLANOS.map(async ({ chave, tipo }) => {
+              const r = await tentar(() => leitor.planos(t, tipo));
+              aplicarPlano(it, chave, r);
+              (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
+            }));
+          })() : Promise.resolve(),
+        ]);
         passo('Lendo Chamada e Planos');
       });
 
@@ -294,7 +340,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
           .map(({ item, chave, referencia }) => ({ it: item, chave, tipo: tipoDe.get(chave), referencia }));
         if (semPeriodicidade.length) {
           total += semPeriodicidade.length;
-          await emParalelo(semPeriodicidade, 2, async ({ it, chave, tipo, referencia }) => {
+          await emParalelo(semPeriodicidade, CONCORRENCIA, async ({ it, chave, tipo, referencia }) => {
             const t = { id: it.turmaId, disciplina: it.componente };
             let r;
             try { r = await leitor.planos(t, tipo, { referencia }); } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { erro: e.message }; }
@@ -372,15 +418,15 @@ function verificarFrequencia(aoProgresso = () => {}) {
     let feitas = 0;
     const total = turmasEscola.length;
     aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas, total });
-    const turmas = await emParalelo(turmasEscola, 2, async (t) => {
+    const turmas = await emParalelo(turmasEscola, CONCORRENCIA, async (t) => {
       let r;
       try {
         const comps = await leitor.componentesDoDiario(t.v);
         const falhas = []; const marcas = [];
-        for (const c of comps) {
+        await emParalelo(comps, 3, async (c) => {
           try { marcas.push(...C.marcasFrequencia(await leitor.diarioDoPeriodo(t.v, c.id, janela.inicio, janela.fim), c.nome)); }
           catch (e) { if (e instanceof SessaoExpirada) throw e; falhas.push(c.nome); }
-        }
+        });
         const itens = C.analisarConsistencia(t.v, t.t, marcas).map((i) => ({
           ...i, destoantes: i.destoantes.map((a) => ({ ...a, professor: professorDe.get(P.chaveVinculo(t.v, a.componente)) ?? null })),
         }));

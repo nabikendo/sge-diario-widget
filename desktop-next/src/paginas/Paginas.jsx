@@ -32,11 +32,25 @@ function Titulo({ children, direita }) {
 /* ---------- Home ---------- */
 export function Inicio({ painel, turmas, progresso, sincronizando, aoAbrir }) {
   const urgentes = turmas.filter((t) => t.status !== 'em-dia');
+  const carregandoInicial = sincronizando && !turmas.length;
   return (
     <>
       <GradeResumo painel={painel} progresso={progresso} sincronizando={sincronizando} />
-      <Titulo direita={`${urgentes.length} de ${turmas.length}`}>Precisam de atenção</Titulo>
-      <GradeTurmas turmas={urgentes} aoAbrir={aoAbrir} vazio="Todas as turmas estão em dia." />
+      <Titulo direita={carregandoInicial ? 'verificando…' : `${urgentes.length} de ${turmas.length}`}>Precisam de atenção</Titulo>
+      {carregandoInicial ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="vidro rounded-2xl p-4 space-y-2.5">
+              <div className="esqueleto h-3 w-24 rounded-full" />
+              <div className="esqueleto h-7 w-20 rounded-xl" />
+              <div className="esqueleto h-3 w-32 rounded-full" />
+              <div className="pt-2"><div className="esqueleto h-4 w-28 rounded-full" /></div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <GradeTurmas turmas={urgentes} aoAbrir={aoAbrir} vazio="Todas as turmas estão em dia." />
+      )}
     </>
   );
 }
@@ -62,7 +76,7 @@ export function Turmas({ turmas, aoAbrir }) {
           const sel = filtro === x.id;
           return (
             <button key={x.id} type="button" onClick={() => setFiltro(x.id)} aria-pressed={sel}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition ${sel ? 'bg-tinta text-white' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:bg-white'}`}>
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] ${sel ? 'bg-tinta text-white shadow-sm' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:-translate-y-0.5 hover:bg-white'}`}>
               {x.rotulo} <span className={`ml-1 tabular-nums ${sel ? 'text-white/70' : ''}`}>{n}</span>
             </button>
           );
