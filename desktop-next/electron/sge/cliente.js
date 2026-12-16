@@ -14,7 +14,23 @@ class SessaoExpirada extends Error {
 
 const ESPERAS_MS = [800, 2000, 4500];
 
-function criarCliente(sessao, { registrar = () => {} } = {}) {
+/** Máximo de pedidos simultâneos ao SGE por cliente (as leituras em paralelo não podem sobrecarregar o servidor da Seduc). */
+const MAX_SIMULTANEOS = 5;
+
+/** Fila simples: no máximo `limite` funções rodando ao mesmo tempo; as demais esperam a vez, na ordem de chegada. */
+function criarLimite(limite) {
+  let ativos = 0;
+  const espera = [];
+  const liberar = () => { ativos--; const proximo = espera.shift(); if (proximo) proximo(); };
+  return async (fn) => {
+    if (ativos >= limite) await new Promise((r) => espera.push(r));
+    ativos++;
+    try { return await fn(); } finally { liberar(); }
+  };
+}
+
+function criarCliente(sessao, { registrar = () => {}, simultaneos = MAX_SIMULTANEOS } = {}) {
+  const naVez = criarLimite(simultaneos);
   async function tentar(fn) {
     let ultimoErro;
     for (let i = 0; i <= ESPERAS_MS.length; i++) {
@@ -39,9 +55,11 @@ function criarCliente(sessao, { registrar = () => {} } = {}) {
     const url = new URL(caminho, SGE);
     if (!post) url.search = corpo.toString();
     const inicio = Date.now();
-    const resposta = await tentar(async () => {
+    // Só a ida ao SGE ocupa uma vaga do limite; a espera entre tentativas, não.
+    const { resposta, texto } = await tentar(() => naVez(async () => {
+      let r;
       try {
-        return await sessao.fetch(url.toString(), {
+        r = await sessao.fetch(url.toString(), {
           method: post ? 'POST' : 'GET',
           credentials: 'include',
           headers: {
@@ -51,11 +69,11 @@ function criarCliente(sessao, { registrar = () => {} } = {}) {
           body: post ? corpo.toString() : undefined,
           signal: AbortSignal.timeout(30_000),
         });
+        return { resposta: r, texto: await r.text() };
       } catch (e) {
         throw new Error(`Falha de rede em ${caminho}: ${e.message}`);
       }
-    });
-    const texto = await resposta.text();
+    }));
     registrar({ caminho, status: resposta.status, ms: Date.now() - inicio, bytes: texto.length });
 
     let caminhoFinal = '';
@@ -78,4 +96,4 @@ function criarCliente(sessao, { registrar = () => {} } = {}) {
   return { requisicao, json };
 }
 
-module.exports = { criarCliente, SessaoExpirada };
+module.exports = { criarCliente, criarLimite, SessaoExpirada, MAX_SIMULTANEOS };

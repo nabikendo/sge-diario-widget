@@ -15,6 +15,9 @@ data class TurmaMonitorada(val id: String, val nome: String, val escola: String,
 class SessaoExpirada : IllegalStateException("Sessão expirada. Entre novamente no SGE.")
 
 /** Only the ListarFrequencia search uses POST; no save endpoint is called. */
+/** Máximo de pedidos simultâneos ao SGE por cliente (igual ao desktop). */
+const val MAX_SIMULTANEOS = 5
+
 class SgeReadClient(cookies: String, private val userAgent: String, private val contextoSalvo: String? = null, private val onCookie: (String) -> Unit) {
     @Volatile
     var perfilObservado: PerfilSge = PerfilSge.DESCONHECIDO
@@ -59,6 +62,12 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         }
     }
     private val base = "https://sge.seduc.to.pontoid.com.br"
+    /** No máximo [MAX_SIMULTANEOS] pedidos ao SGE ao mesmo tempo: as leituras em paralelo não podem sobrecarregar o servidor da Seduc. */
+    private val vagas = java.util.concurrent.Semaphore(MAX_SIMULTANEOS, true)
+    private fun <T> naVez(bloco: () -> T): T {
+        vagas.acquire()
+        try { return bloco() } finally { vagas.release() }
+    }
     /** As consultas só leem dados; repetir é seguro. Cobre DNS/rede instáveis de madrugada ("Unable to resolve host"). */
     private fun <T> comRetentativa(bloco: () -> T): T {
         val esperas = longArrayOf(1_500, 4_000)
@@ -76,9 +85,11 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
     private fun request(path: String, params: Map<String, String> = emptyMap(), post: Boolean = false, ajax: Boolean = true): String {
         val cookiesSnapshot = HashMap(jar)
         val response = try { comRetentativa {
-            Jsoup.connect(base + path).cookies(cookiesSnapshot).apply { if (ajax) header("X-Requested-With", "XMLHttpRequest") }
-            .userAgent(userAgent).data(params).timeout(30000).ignoreContentType(true).maxBodySize(12 * 1024 * 1024)
-            .method(if (post) org.jsoup.Connection.Method.POST else org.jsoup.Connection.Method.GET).execute() }
+            naVez {
+                Jsoup.connect(base + path).cookies(cookiesSnapshot).apply { if (ajax) header("X-Requested-With", "XMLHttpRequest") }
+                    .userAgent(userAgent).data(params).timeout(30000).ignoreContentType(true).maxBodySize(12 * 1024 * 1024)
+                    .method(if (post) org.jsoup.Connection.Method.POST else org.jsoup.Connection.Method.GET).execute().also { it.bufferUp() }
+            } }
         } catch (e: Exception) {
             adicionarHistorico("$path -> falha de rede: ${e.javaClass.simpleName}")
             throw IllegalStateException("Falha de rede em $path: ${e.message ?: e.javaClass.simpleName}", e)

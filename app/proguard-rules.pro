@@ -25,3 +25,6 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 -keep class br.to.seduc.sgediariowidget.SgeBridge { *; }
+
+# Jsoup 1.17+ referencia anotações JSpecify só em tempo de compilação
+-dontwarn org.jspecify.annotations.**

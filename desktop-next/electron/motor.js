@@ -211,7 +211,8 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
     const painel = { versao: 2, atualizadoEm: new Date().toISOString(), perfil: 'professor', bimestre, horario, ...(consulta ? { periodo } : {}), ...(rapido ? { rapida: true } : {}), incluiu, turmas: resultado };
     if (consulta) return painel;
     await armazenamento.gravarPainel(painel);
-    await armazenamento.registrarHistorico(painel);
+    // Verificação rápida não entra no histórico (os planos são os da leitura anterior), como no Android.
+    if (!rapido) await armazenamento.registrarHistorico(painel);
     return painel;
   });
 }
