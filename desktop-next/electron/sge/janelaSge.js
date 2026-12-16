@@ -4,7 +4,8 @@
  *
  * - Abre já logado (mesma partição). Se a sessão expirou, mostra o login do SGE nela mesma.
  * - Atalhos levam direto à tela certa da turma (Conteúdo, Chamada, Planos, PEI), pelo mesmo caminho
- *   que a pessoa faria à mão. É a porta de SgeAtalhoWeb.kt: nunca clica em Salvar nem gera dados.
+ *   que a pessoa faria à mão. É a porta de SgeAtalhoWeb.kt: os atalhos só navegam (quem salva é o
+ *   lançamento confirmado, em lancamento.js, que roda o script de automação nesta janela).
  * - Em Escola → Conteúdo Aplicado (perfil Unidade escolar), lê sozinha a lista de turmas da escola
  *   (#SelecaoDeTurma) para a Coordenação.
  */

@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   aoTurmasEscola: ouvir('coord:turmas'),
   aoFimSync: ouvir('sync:fim'),
   aoAtualizacao: ouvir('app:atualizacao'),
+  aoAtalho: ouvir('app:atalho'),
   obterHistorico: () => ipcRenderer.invoke('historico:obter'),
   zerarHistorico: () => ipcRenderer.invoke('historico:zerar'),
   obterConfig: () => ipcRenderer.invoke('config:obter'),
