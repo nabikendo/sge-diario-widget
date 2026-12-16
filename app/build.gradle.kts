@@ -72,8 +72,10 @@ android {
                 "Código de versão inválido ($codigoFinal). Passe -Pcodigo=N (N > 0)."
             }
             resValue("string", "app_name", "SGE Diário")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 desligado de novo: a 2.16.0 (primeira com R8) fechava sozinha em aparelhos reais.
+            // Só religar depois de testar o APK de produção num celular (widget, Lançar aula, backup no Google).
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
