@@ -1,5 +1,6 @@
 import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, LogOut, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation, Zap } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
+import { CampoBusca } from './VidroLiquido';
 
 /** Perfil Servidor (professor). */
 export const SECOES_PROFESSOR = [
@@ -23,26 +24,54 @@ export const SECOES_ESCOLA = [
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];
 
-/** Menu lateral: ícone + rótulo, item ativo em "pílula" de vidro. */
-export function BarraLateral({ ativa, aoTrocar, secoes }) {
-  const Item = ({ id, rotulo, icone: Icone }) => {
+/**
+ * Perfil Servidor: abas em pílula numa barra de vidro, fixa no topo da área rolável (o conteúdo passa por baixo).
+ * Configurações fica no fim, separada. Abaixo de 1100 px só a aba ativa mostra o rótulo; as outras mostram o ícone
+ * (com nome acessível e dica ao passar o mouse).
+ */
+export function AbasTopo({ ativa, aoTrocar, secoes }) {
+  const Aba = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
-      <button
-        type="button"
-        onClick={() => aoTrocar(id)}
-        aria-current={sel ? 'page' : undefined}
-        className={`group relative flex w-[76px] flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[11.5px] font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.95]
-          ${sel ? 'vidro-forte text-tinta shadow-[0_8px_22px_-10px_rgb(60_45_140/0.42)]' : 'text-tinta-suave hover:bg-white/55 hover:text-tinta'}`}
-      >
-        <span aria-hidden className={`absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-lavanda-solido transition-all duration-250 ease-(--ease-mola) ${sel ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'}`} />
-        <Icone size={22} strokeWidth={sel ? 2.2 : 1.8} className="transition-transform duration-200 ease-(--ease-mola) group-hover:scale-105" aria-hidden />
-        {rotulo}
+      <button type="button" onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
+        className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96]
+          ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:bg-tinta/[0.06] hover:text-tinta'}`}>
+        <Icone size={17} strokeWidth={sel ? 2.2 : 1.9} aria-hidden />
+        <span className={sel ? '' : 'hidden min-[1100px]:inline'}>{rotulo}</span>
       </button>
     );
   };
   return (
-    <nav aria-label="Seções" data-nao-imprimir className="flex h-full flex-col items-center gap-1.5 pt-2 pb-4">
+    <nav aria-label="Seções" data-nao-imprimir className="sticky top-0 z-20 mb-5 pt-0.5">
+      <div className="vidro-real flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">
+        {secoes.map((s) => <Aba key={s.id} {...s} />)}
+        <span className="mx-1 h-6 w-px shrink-0 bg-tinta/10" aria-hidden />
+        <div className="flex-1" />
+        <Aba id="configuracoes" rotulo="Configurações" icone={Settings} />
+      </div>
+    </nav>
+  );
+}
+
+/**
+ * Perfil Unidade escolar: menu lateral com ícone e rótulo lado a lado (como a barra lateral do Finder e do Ajustes),
+ * item ativo em pílula sólida. Configurações no fim. No Mac, o topo fica livre para os botões da janela.
+ */
+export function BarraLateral({ ativa, aoTrocar, secoes }) {
+  const Item = ({ id, rotulo, icone: Icone }) => {
+    const sel = ativa === id;
+    return (
+      <button type="button" onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined}
+        className={`group flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.98]
+          ${sel ? 'bg-white text-tinta shadow-[0_2px_8px_-4px_rgb(20_18_28/0.25)] ring-1 ring-black/5' : 'text-tinta-suave hover:bg-tinta/[0.05] hover:text-tinta'}`}>
+        <Icone size={18} strokeWidth={sel ? 2.2 : 1.8} className={sel ? 'text-lavanda-texto' : ''} aria-hidden />
+        <span className="truncate">{rotulo}</span>
+      </button>
+    );
+  };
+  return (
+    <nav aria-label="Seções" data-nao-imprimir className="arrastar-mac flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4">
+      <p className="mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] text-tinta-suave uppercase">Escola</p>
       {secoes.map((s) => <Item key={s.id} {...s} />)}
       <div className="flex-1" />
       <Item id="configuracoes" rotulo="Configurações" icone={Settings} />
@@ -53,23 +82,14 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
 /** Barra superior: título, busca global e botão de status da sincronização. */
 export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, painel, sincronizando, logado, modoEscola, aoSincronizar, aoSincronizarRapido, aoEntrar, aoSair, aoAbrirSge }) {
   return (
-    <header data-nao-imprimir className="grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
+    <header data-nao-imprimir className="arrastar-mac grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
       <div className="min-w-0">
         <h1 key={titulo} className="pagina-entrar truncate text-[28px] leading-tight font-semibold tracking-tight">{titulo}</h1>
-        {subtitulo && <p className="truncate text-sm text-tinta-suave">{subtitulo}</p>}
+        {subtitulo && <p className="truncate text-sm text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
       </div>
 
-      <label className="vidro-forte flex h-12 items-center gap-3 rounded-full px-5 text-tinta-suave transition-all duration-200 ease-(--ease-mola) focus-within:ring-2 focus-within:ring-lavanda/40 focus-within:shadow-[0_6px_20px_-10px_rgb(107_84_238/0.35)]">
-        <Search size={18} aria-hidden />
-        <input
-          ref={refBusca}
-          value={busca}
-          onChange={(e) => aoBuscar(e.target.value)}
-          placeholder={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'}
-          className="w-full bg-transparent text-[15px] text-tinta outline-none placeholder:text-tinta-suave"
-        />
-        <kbd className="hidden rounded-md bg-tinta/5 px-1.5 py-0.5 text-xs xl:inline">/</kbd>
-      </label>
+      <CampoBusca valor={busca} aoMudar={aoBuscar} refCampo={refBusca} atalho="/"
+        dica={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'} icone={<Search size={18} aria-hidden />} />
 
       <div className="flex justify-end gap-2">
         <button type="button" onClick={aoAbrirSge}

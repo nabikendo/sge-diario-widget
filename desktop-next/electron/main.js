@@ -25,7 +25,7 @@ const atualizador = require('./atualizador');
 const avisos = require('./avisos');
 const calendario = require('./calendario');
 const nuvem = require('./nuvem');
-const { gerarBitmap } = require('./iconeContador');
+const { gerarBitmap, gerarModeloMac } = require('./iconeContador');
 const plataforma = require('./plataforma');
 
 const { icone } = plataforma;
@@ -52,6 +52,8 @@ function criarVitrine(config) {
     ...(area ? { x: area.x, y: area.y, width: area.width, height: area.height } : { width: 1280, height: 820 }),
     minWidth: 960, minHeight: 640,
     title: 'SGE Diário',
+    // Mac: barra de título integrada; os botões de janela ficam sobre o app (a tela reserva o espaço e a área de arrasto).
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 } } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#17171b' : '#eef0fb',
     show: false,
     webPreferences: {
@@ -83,6 +85,35 @@ function criarVitrine(config) {
   if (DEV_URL) vitrine.loadURL(DEV_URL);
   else vitrine.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   vitrine.on('closed', () => { vitrine = null; app.quit(); }); // as janelas ocultas do motor não podem manter o app vivo
+}
+
+/** Atalho escolhido no menu do Mac: a tela decide o que fazer (abrir Ajustes, sincronizar). */
+const atalho = (acao) => () => { mostrarVitrine(); enviar('app:atalho', acao); };
+function menuDoMac() {
+  return [
+    { label: app.name, submenu: [
+      { role: 'about', label: 'Sobre o SGE Diário' },
+      { type: 'separator' },
+      { label: 'Ajustes…', accelerator: 'Command+,', click: atalho('configuracoes') },
+      { type: 'separator' },
+      { role: 'hide', label: 'Ocultar SGE Diário' }, { role: 'hideOthers', label: 'Ocultar Outros' }, { role: 'unhide', label: 'Mostrar Tudo' },
+      { type: 'separator' },
+      { role: 'quit', label: 'Encerrar SGE Diário' },
+    ] },
+    { role: 'editMenu', label: 'Editar' },
+    { label: 'Diário', submenu: [
+      { label: 'Sincronizar agora', accelerator: 'Command+R', click: atalho('sincronizar') },
+      { label: 'Verificação rápida', accelerator: 'Shift+Command+R', click: atalho('rapida') },
+      { type: 'separator' },
+      { label: 'Buscar…', accelerator: 'Command+K', click: atalho('buscar') },
+    ] },
+    { label: 'Visualizar', submenu: [
+      { role: 'resetZoom', label: 'Tamanho Real' }, { role: 'zoomIn', label: 'Aumentar' }, { role: 'zoomOut', label: 'Reduzir' },
+      { type: 'separator' },
+      { role: 'togglefullscreen', label: 'Tela Cheia' },
+    ] },
+    { role: 'windowMenu', label: 'Janela' },
+  ];
 }
 
 const enviar = (canal, dados) => { if (vitrine && !vitrine.isDestroyed()) vitrine.webContents.send(canal, dados); };
@@ -124,13 +155,22 @@ const mostrarVitrine = () => {
   vitrine.show(); vitrine.focus();
 };
 
+const noMac = process.platform === 'darwin';
+/** Mac: ícone modelo (monocromático) na barra de menus, com o número em texto ao lado. */
+function iconeModeloMac() {
+  const img = nativeImage.createFromBitmap(gerarModeloMac(32), { width: 32, height: 32, scaleFactor: 2 });
+  img.setTemplateImage(true);
+  return img;
+}
+
 function criarBandeja() {
-  bandeja = new Tray(nativeImage.createFromBitmap(gerarBitmap(0, 32), { width: 32, height: 32, scaleFactor: 2 }));
+  bandeja = new Tray(noMac ? iconeModeloMac() : nativeImage.createFromBitmap(gerarBitmap(0, 32), { width: 32, height: 32, scaleFactor: 2 }));
   bandeja.setToolTip('SGE Diário');
   bandeja.on('click', mostrarVitrine);
   bandeja.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir SGE Diário', click: mostrarVitrine },
     { label: 'Sincronizar agora', click: () => { mostrarVitrine(); sincronizarEAvisar({ manual: true }); } },
+    { label: 'Verificação rápida', click: () => { mostrarVitrine(); sincronizarEAvisar({ manual: true, rapido: true }); } },
     { type: 'separator' },
     { label: 'Sair', click: () => { saindo = true; app.quit(); } },
   ]));
@@ -139,7 +179,9 @@ function criarBandeja() {
 /** Número de pendências no ícone da bandeja e na barra de tarefas. */
 function atualizarContador(n, rotulo) {
   const img = (t, f) => nativeImage.createFromBitmap(gerarBitmap(n, t), { width: t, height: t, scaleFactor: f });
-  bandeja?.setImage(img(32, 2));
+  if (noMac) bandeja?.setTitle(n > 0 ? ` ${n > 99 ? '99+' : n}` : '', { fontType: 'monospacedDigit' });
+  else bandeja?.setImage(img(32, 2));
+  if (noMac) app.dock?.setBadge(n > 0 ? String(n > 99 ? '99+' : n) : '');
   bandeja?.setToolTip(`SGE Diário · ${rotulo}`);
   if (process.platform === 'win32' && vitrine && !vitrine.isDestroyed()) vitrine.setOverlayIcon(n > 0 ? img(16, 1) : null, rotulo);
 }
@@ -412,11 +454,10 @@ app.on('before-quit', () => { saindo = true; }); // atualização e Sair precisa
 if (unico) app.whenReady().then(async () => {
   const config = configAtual = await armazenamento.lerConfig();
   app.setAppUserModelId('br.to.seduc.sgediariowidget.desktop');
-  // Windows e Linux: sem a barra "File, Edit, View…" do Electron. No Mac o menu é obrigatório
-  // (Cmd+C, Cmd+V, Cmd+Q e Cmd+, dependem dele), então usamos o padrão do sistema.
-  Menu.setApplicationMenu(process.platform === 'darwin'
-    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }])
-    : null);
+  // Windows e Linux: sem a barra "File, Edit, View…" do Electron; os atalhos (Ctrl+, e Ctrl+R) ficam na própria tela.
+  // No Mac o menu é obrigatório (Cmd+C, Cmd+V, Cmd+Q dependem dele): Ajustes… (Cmd+,), Sincronizar (Cmd+R) e
+  // Verificação rápida (Shift+Cmd+R) ficam nele. O "Recarregar" padrão sai, para Cmd+R não recarregar a página.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(menuDoMac()) : null);
   nativeTheme.themeSource = TEMAS[config.tema] ?? 'system';
   criarBandeja();
   criarVitrine(config);

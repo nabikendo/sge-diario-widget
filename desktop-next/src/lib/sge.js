@@ -62,7 +62,7 @@ export const sge = ponte ?? {
   abrirPastaDados: async () => {},
   apagarDados: async () => {},
   salvarRelatorio: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
-  aoProgresso: nada, aoParcial: nada, aoConcluir: nada, aoSessao: nada, aoErro: nada,
+  aoProgresso: nada, aoParcial: nada, aoAtalho: nada, aoConcluir: nada, aoSessao: nada, aoErro: nada,
 };
 export const modoExemplo = !ponte;
 

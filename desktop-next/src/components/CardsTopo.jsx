@@ -17,10 +17,11 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
 
   return (
     <section aria-label="Resumo do diário" className="surgir">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {/* Faixa única: quatro números lado a lado no mesmo cartão, separados por linhas finas. */}
+      <div className="vidro faixa-numeros grid grid-cols-2 overflow-hidden rounded-3xl xl:grid-cols-4">
         {carregandoInicial ? (
           Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="vidro rounded-2xl p-5 space-y-2.5" style={{ '--atraso': `${i * 35}ms` }}>
+            <div key={i} className="space-y-2.5 p-5" style={{ '--atraso': `${i * 35}ms` }}>
               <div className="esqueleto h-3.5 w-28 rounded-full" />
               <div className="esqueleto h-9 w-16 rounded-xl" />
               <div className="esqueleto h-3 w-24 rounded-full" />
@@ -33,13 +34,8 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
             <Indicador indice={1} rotulo="Turmas com pendência" valor={comPendencia} nota={`de ${turmas.length} ${turmas.length === 1 ? 'turma' : 'turmas'}`} />
             <Indicador indice={2} rotulo="Turmas em dia" valor={emDia} cor={emDia ? 'text-emdia-texto' : undefined} nota={turmas.length ? `${Math.round((emDia / turmas.length) * 100)}% das turmas` : null} />
             <Indicador indice={3} rotulo={b ? `${b.numero}º bimestre` : 'Bimestre'} valor={pctBimestre == null ? '—' : `${Math.round(pctBimestre * 100)}%`}
-              nota={b ? `${diaMes(b.inicio)} – ${diaMes(b.fim)}` : 'datas não lidas'}>
-              {pctBimestre != null && (
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-tinta/[0.08]" role="img" aria-label={`Bimestre ${Math.round(pctBimestre * 100)}% concluído`}>
-                  <div className="h-full rounded-full bg-lavanda-solido transition-[width] duration-500 ease-(--ease-mola)" style={{ width: `${pctBimestre * 100}%` }} />
-                </div>
-              )}
-            </Indicador>
+              nota={b ? `${diaMes(b.inicio)} – ${diaMes(b.fim)}` : 'datas não lidas'}
+              lado={pctBimestre != null && <Arco fracao={pctBimestre} rotulo={`${b.numero}º bimestre ${Math.round(pctBimestre * 100)}% concluído`} />} />
           </>
         )}
       </div>
@@ -65,13 +61,28 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
   );
 }
 
-function Indicador({ indice = 0, rotulo, valor, nota, cor = 'text-tinta', children }) {
+function Indicador({ indice = 0, rotulo, valor, nota, cor = 'text-tinta', lado = null }) {
   return (
-    <div style={{ '--atraso': `${indice * 35}ms` }} className="surgir vidro rounded-2xl p-5 transition-shadow duration-200 hover:shadow-[0_6px_18px_-10px_rgb(30_22_70/0.16)]">
-      <p className="text-[13px] text-tinta-suave">{rotulo}</p>
-      <p className={`mt-1 text-[34px] leading-tight font-semibold tracking-tight tabular-nums transition-colors duration-300 ${cor}`}>{valor}</p>
-      {nota && <p className="mt-0.5 text-xs text-tinta-suave">{nota}</p>}
-      {children}
+    <div style={{ '--atraso': `${indice * 35}ms` }} className="surgir flex items-center justify-between gap-3 p-5">
+      <div className="min-w-0">
+        <p className="text-[13px] text-tinta-suave">{rotulo}</p>
+        <p className={`mt-1 text-[34px] leading-tight font-semibold tracking-tight tabular-nums transition-colors duration-300 ${cor}`}>{valor}</p>
+        {nota && <p className="mt-0.5 text-xs text-tinta-suave">{nota}</p>}
+      </div>
+      {lado}
     </div>
+  );
+}
+
+/** Arco de progresso (anel) com a fração do bimestre já passada. */
+function Arco({ fracao, rotulo, tamanho = 64 }) {
+  const r = tamanho / 2 - 5; const c = 2 * Math.PI * r;
+  return (
+    <svg width={tamanho} height={tamanho} viewBox={`0 0 ${tamanho} ${tamanho}`} role="img" aria-label={rotulo} className="shrink-0 -rotate-90">
+      <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" strokeWidth="7" className="stroke-tinta/[0.08]" />
+      <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" strokeWidth="7" strokeLinecap="round"
+        className="stroke-lavanda-solido transition-[stroke-dashoffset] duration-700 ease-(--ease-mola)"
+        strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, fracao)))} />
+    </svg>
   );
 }

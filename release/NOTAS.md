@@ -1,15 +1,19 @@
-SGE Diário 2.16.0
+SGE Diário 2.17.0
 
-### Mais rápido (Desktop e Android)
-- **Consultas em paralelo:** várias turmas ao mesmo tempo e, em cada turma, Conteúdo, Chamada e planos juntos. Respostas repetidas (horário, componentes da turma, bimestres) são reaproveitadas. Há um limite de 5 pedidos simultâneos ao SGE, para não sobrecarregar o servidor da Seduc.
-- **Verificação rápida:** botão "Rápida" que atualiza só Conteúdo Aplicado e Chamada em poucos segundos e mantém os planos e PEIs da última leitura.
-- **Desktop:** os cartões aparecem enquanto a leitura acontece, com esqueletos de carregamento.
+### Visual novo (Desktop)
+- **Professor:** as seções ficam em abas no topo, numa barra de vidro que acompanha a rolagem. Em janelas estreitas, só a aba ativa mostra o nome.
+- **Coordenação:** novo menu lateral, com ícone e nome lado a lado.
+- **Resumo em faixa única:** os quatro números num só cartão, com o andamento do bimestre num arco.
+- **Liquid Glass:** a barra de bimestres e a busca agora são de vidro com refração de verdade (WebGL2). Quem pede menos transparência ou mais contraste no sistema continua com os controles sólidos.
 
-### Visual
-- Transições mais suaves em páginas, cartões, janelas e botões (desktop e Android). "Reduzir movimento" continua desligando as animações.
+### Atalhos (Windows, Linux e Mac)
+- **Ctrl+,** (Cmd+, no Mac): abre Configurações.
+- **Ctrl+R** (Cmd+R): sincroniza agora. **Shift+Ctrl+R** (Shift+Cmd+R): verificação rápida.
 
-### Outros
-- Backup do desktop no Google Drive em arquivo próprio, separado do Android (backups antigos continuam sendo lidos).
-- Planilhas CSV protegidas contra fórmulas.
-- "Enviar ao SGE": nomes de todos os componentes reconhecidos.
-- APK menor e mais rápido (R8 reativado).
+### Mac
+- Barra de título integrada ao app.
+- Na barra de menus, um ícone com o número de pendências, e o mesmo número no ícone do Dock.
+- Menu "Diário" com Sincronizar, Verificação rápida e Buscar.
+
+### Android
+- Sem mudanças nesta versão.

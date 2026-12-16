@@ -6,6 +6,7 @@ import GraficoBarras from '../components/GraficoBarras';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import { mensagensEmLote } from '../lib/mensagens.mjs';
 import { FrequenciaEntreComponentes } from './Complementos';
+import { SegmentosPeriodo } from '../components/VidroLiquido';
 import { visaoPeriodo, porProfessor, porTurma, porComponente, casaBusca, resumoDatas } from '../../electron/escolaVisao.mjs';
 
 const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -56,18 +57,14 @@ export function Escola({ secao, busca, perfilEscola, sincronizando, aoAbrirSge, 
 function Barra({ e, sincronizando, aoCobranca, mostrarAcoes }) {
   const { painel, periodo, setPeriodo, visao } = e;
   const lista = painel.bimestres?.length ? painel.bimestres : painel.bimestre ? [painel.bimestre] : [];
-  const Opcao = ({ id, atual, children, titulo }) => (
-    <button type="button" onClick={() => setPeriodo(id)} aria-pressed={periodo === (id === 'bimestre' ? String(painel.bimestre?.numero) : id)} title={titulo}
-      className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] ${periodo === (id === 'bimestre' ? String(painel.bimestre?.numero) : id) ? 'bg-tinta text-white shadow-sm' : 'bg-white/70 text-tinta-suave ring-1 ring-white hover:-translate-y-0.5 hover:bg-white'}`}>
-      {children}{atual && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-emdia align-middle" aria-label="bimestre atual" />}
-    </button>
-  );
   const j = visao.janela;
   return (
     <div className="mb-5" data-nao-imprimir>
       <div className="flex flex-wrap items-center gap-2">
-        {lista.map((b) => <Opcao key={b.numero} id={String(b.numero)} atual={b.numero === painel.bimestre?.numero} titulo={`${brData(b.inicio)} a ${brData(b.fim)}`}>{b.numero}º bimestre</Opcao>)}
-        <Opcao id="ano">Ano letivo</Opcao>
+        {/* "bimestre" (o padrão) é o bimestre atual: a lente fica nele. */}
+        <SegmentosPeriodo rotulo="Período" valor={periodo === 'bimestre' ? String(painel.bimestre?.numero) : periodo} aoEscolher={setPeriodo}
+          opcoes={[...lista.map((b) => ({ valor: String(b.numero), rotulo: `${b.numero}º bimestre`, atual: b.numero === painel.bimestre?.numero, titulo: `${brData(b.inicio)} a ${brData(b.fim)}` })),
+            { valor: 'ano', rotulo: 'Ano letivo' }]} />
         {mostrarAcoes && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button type="button" onClick={aoCobranca} className="flex items-center gap-1.5 rounded-full bg-lavanda-solido px-4 py-2 text-sm font-semibold text-[#fff] hover:brightness-110">
@@ -102,11 +99,12 @@ function VisaoGeral({ e, aoIr }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Indicador valor={total} rotulo={periodo === 'ano' ? 'pendências no ano letivo' : `pendências no ${periodo}º bimestre`} cor="text-pendente" />
-        <Indicador valor={`${prof.filter((p) => p.id).length}/${visao.totalProfessores}`} rotulo="professores com pendência" />
-        <Indicador valor={`${turmas.length}/${visao.turmas.length}`} rotulo="turmas com pendência" />
-        <Indicador valor={comps.length} rotulo="componentes com pendência" />
+      {/* Faixa única de números, como na Home do professor. */}
+      <div className="surgir vidro faixa-numeros grid grid-cols-2 overflow-hidden rounded-3xl xl:grid-cols-4">
+        <Indicador emFaixa valor={total} rotulo={periodo === 'ano' ? 'pendências no ano letivo' : `pendências no ${periodo}º bimestre`} cor="text-pendente" />
+        <Indicador emFaixa valor={`${prof.filter((p) => p.id).length}/${visao.totalProfessores}`} rotulo="professores com pendência" />
+        <Indicador emFaixa valor={`${turmas.length}/${visao.turmas.length}`} rotulo="turmas com pendência" />
+        <Indicador emFaixa valor={comps.length} rotulo="componentes com pendência" />
       </div>
 
       {semana && (
@@ -497,8 +495,8 @@ function Passo({ n, feito, children }) {
     </li>
   );
 }
-function Indicador({ valor, rotulo, cor = 'text-tinta' }) {
-  return (<div className="surgir vidro rounded-3xl p-5"><b className={`block text-4xl font-semibold tabular-nums ${cor}`}>{valor}</b><span className="text-sm text-tinta-suave">{rotulo}</span></div>);
+function Indicador({ valor, rotulo, cor = 'text-tinta', emFaixa = false }) {
+  return (<div className={emFaixa ? 'p-5' : 'surgir vidro rounded-3xl p-5'}><b className={`block text-4xl font-semibold tabular-nums ${cor}`}>{valor}</b><span className="text-sm text-tinta-suave">{rotulo}</span></div>);
 }
 function Numero({ valor, rotulo, cor = 'text-tinta' }) {
   return (<div className="rounded-2xl bg-white/70 px-2 py-3"><b className={`block text-2xl tabular-nums ${cor}`}>{valor}</b><span className="text-xs text-tinta-suave">{rotulo}</span></div>);

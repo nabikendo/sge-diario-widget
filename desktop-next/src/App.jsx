@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
+import { AbasTopo, BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
@@ -52,6 +52,7 @@ export default function App() {
   const [, tique] = useState(0);
   const campoBusca = useRef(null);
   const conteudo = useRef(null);
+  const acoes = useRef({}); // atalhos de teclado e do menu do Mac chamam as versões mais recentes destas funções
 
   // Assinaturas do motor (progresso, fim, sessão, erros) + cache salvo.
   useEffect(() => {
@@ -67,10 +68,15 @@ export default function App() {
       sge.aoPerfil(({ escola }) => setPerfil(escola ? 'escola' : 'professor')),
       sge.aoFimSync(() => { setSincronizando(false); setProgresso(null); setLogado(true); }),
       sge.aoAtualizacao(setAtualizacao),
+      sge.aoAtalho?.((acao) => acoes.current[acao]?.()) ?? (() => {}),
     ];
     const relogio = setInterval(() => tique((n) => n + 1), 30_000); // atualiza "há X min"
+    const noMac = /Mac/i.test(navigator.platform); // no Mac, Cmd+, e Cmd+R vêm do menu do app (main.js)
     const atalho = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaleta(true); return; }
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaleta(true); return; }
+      if (mod && e.key === ',' && !noMac) { e.preventDefault(); acoes.current.configuracoes?.(); return; }
+      if (mod && e.key.toLowerCase() === 'r' && !noMac) { e.preventDefault(); acoes.current[e.shiftKey ? 'rapida' : 'sincronizar']?.(); return; }
       if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) { e.preventDefault(); campoBusca.current?.focus(); } };
     window.addEventListener('keydown', atalho);
     return () => { desligar.forEach((f) => f()); clearInterval(relogio); window.removeEventListener('keydown', atalho); };
@@ -108,6 +114,13 @@ export default function App() {
     if (texto && perfilEscola && !['professores', 'turmas-escola', 'componentes'].includes(secao)) setSecao('professores'); };
   const sincronizar = async () => { setSincronizando(true); setErro(null); const p = await sge.sincronizar(); if (p) setPainel(p); setSincronizando(false); };
   const sincronizarRapido = async () => { setSincronizando(true); setErro(null); const p = await (sge.sincronizarRapido?.() ?? sge.sincronizar()); if (p) setPainel(p); setSincronizando(false); };
+  acoes.current = {
+    configuracoes: () => setSecao('configuracoes'),
+    sincronizar: () => { if (!sincronizando && logado !== false) sincronizar(); },
+    // Coordenação não tem verificação rápida: Shift+Ctrl/Cmd+R faz a leitura normal.
+    rapida: () => { if (!sincronizando && logado !== false) (perfilEscola ? sincronizar : sincronizarRapido)(); },
+    buscar: () => setPaleta(true),
+  };
   const concluirIntro = async () => { setIntro(false); await sge.salvarConfig({ introVista: true }); };
   // Coordenação: dados para a busca global.
   useEffect(() => {
@@ -148,9 +161,10 @@ export default function App() {
     return <Boasvindas logado={logado} progresso={progresso} aoEntrar={() => sge.entrar()} aoVerTutorial={() => setIntro(true)} />;
   }
 
+  // Professor: abas em pílula no topo do conteúdo. Coordenação (mais seções): menu lateral.
   return (
-    <div className="imprimir-raiz grid h-full grid-cols-[96px_1fr] grid-rows-[auto_1fr] gap-x-2 gap-y-5 p-5 pl-2">
-      <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>
+    <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 ${perfilEscola ? 'grid-cols-[208px_1fr] gap-x-5 pl-3' : 'grid-cols-[1fr] espaco-mac'}`}>
+      {perfilEscola && <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>}
 
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
@@ -159,6 +173,7 @@ export default function App() {
       />
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
+        {!perfilEscola && <AbasTopo ativa={secao} aoTrocar={setSecao} secoes={secoes} />}
         {modoExemplo && <p data-nao-imprimir className="mb-4 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">Modo de exemplo: dados fictícios (aberto fora do Electron).</p>}
         {erro && (
           <p role="alert" className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">

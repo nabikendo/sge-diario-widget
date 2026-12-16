@@ -36,4 +36,22 @@ function gerarBitmap(n, tamanho = 32) {
   return buf;
 }
 
-module.exports = { gerarBitmap };
+/**
+ * Ícone "modelo" da barra de menus do Mac: um anel preto com transparência (o macOS pinta de branco ou preto
+ * conforme o tema). O número de pendências vai em texto ao lado (Tray.setTitle), como nos apps do sistema.
+ */
+function gerarModeloMac(tamanho = 32) {
+  const buf = Buffer.alloc(tamanho * tamanho * 4);
+  const externo = tamanho / 2 - tamanho / 16; const espessura = tamanho / 8;
+  for (let y = 0; y < tamanho; y++) for (let x = 0; x < tamanho; x++) {
+    const d = Math.hypot(x + 0.5 - tamanho / 2, y + 0.5 - tamanho / 2);
+    const borda = Math.min(externo - d, d - (externo - espessura)); // >0 dentro do anel
+    const a = Math.max(0, Math.min(1, borda + 0.5));
+    const ponto = Math.hypot(x + 0.5 - tamanho / 2, y + 0.5 - tamanho / 2) <= tamanho / 10; // ponto central
+    const alfa = Math.max(a, ponto ? 1 : 0);
+    if (alfa > 0) { const i = (y * tamanho + x) * 4; buf[i + 3] = Math.round(255 * alfa); }
+  }
+  return buf;
+}
+
+module.exports = { gerarBitmap, gerarModeloMac };
