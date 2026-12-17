@@ -227,11 +227,14 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
               <option value={60}>A cada 1 hora</option><option value={120}>A cada 2 horas</option><option value={0}>Só manualmente</option>
             </select>
           </Linha>
-          <Linha titulo="Incluir turmas da Parte Diversificada" texto="Turmas com 3 dígitos (ex.: 331.01). Vale a partir da próxima sincronização.">
+          <Linha titulo="Incluir turmas da Parte Diversificada" texto="Turmas do tipo Diversificada no SGE (ex.: 115.01, itinerários formativos). Vale a partir da próxima sincronização.">
             <Chave ligada={c.incluirDiversificada} aoMudar={(v) => mudar({ incluirDiversificada: v })} />
           </Linha>
-          <Linha titulo="Incluir turmas de AEE" texto="Turmas com 4 dígitos.">
+          <Linha titulo="Incluir turmas de AEE" texto="Turmas do tipo AEE no SGE (ex.: 116.01).">
             <Chave ligada={c.incluirAee} aoMudar={(v) => mudar({ incluirAee: v })} />
+          </Linha>
+          <Linha titulo="Incluir turmas de Jornada Ampliada" texto="Turmas do tipo Alternativa no SGE (ex.: 1111.01, Jornada Ampliada). Vale a partir da próxima sincronização.">
+            <Chave ligada={Boolean(c.incluirAlternativa)} aoMudar={(v) => mudar({ incluirAlternativa: v })} />
           </Linha>
           <Linha titulo="Verificar aulas sem descrição" texto="Aponta aulas registradas com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual. Vale para professor e coordenação, a partir da próxima sincronização.">
             <Chave ligada={c.verificarDescricao !== false} aoMudar={(v) => mudar({ verificarDescricao: v })} />

@@ -21,6 +21,7 @@ const CONFIG_PADRAO = Object.freeze({
   incluirDiversificada: false,
   incluirProjetoIntegrador: false,
   incluirAee: false,
+  incluirAlternativa: false, // turmas do tipo Alternativa no SGE (Jornada Ampliada)
   abrirComWindows: false,    // abrir junto com o sistema (nome antigo mantido para não perder a escolha)
   abrirMaximizado: true,
   tema: 'sistema',           // 'sistema' | 'claro' | 'escuro' | 'oled'

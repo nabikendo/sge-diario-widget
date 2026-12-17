@@ -8,7 +8,7 @@ const P = require('./parsing');
 const C = require('./complementos');
 const A = require('./areas');
 
-function criarLeitor(cliente, { incluir = new Set() } = {}) {
+function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) {
   const grades = new Map();
   const gradesTurma = new Map(); // turmaId -> Promise<Array> (evita 1 GET por componente)
   const paginasPlanejamento = new Map(); // turmaId -> Promise<string> (evita 3 GETs por turma)
@@ -70,7 +70,22 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       opcoes = (daJanela ?? []).map((o) => ({ valor: o.v, desc: P.normalizar(o.d), escola: o.e, tipo: o.t }));
     }
     if (!opcoes.length) throw new Error('O SGE não listou as turmas na página inicial. Entre no SGE e tente sincronizar de novo.');
-    return { perfilEscola, turmas: P.turmasDoQuadro(quadro.html, opcoes, incluir) };
+    const tipos = (await tiposDeTurma()) ?? tiposSalvos;
+    return { perfilEscola, turmas: P.turmasDoQuadro(quadro.html, opcoes, incluir, tipos), tipos };
+  }
+
+  /**
+   * Tipo de cada turma pelo cadastro do SGE (tela Turmas): AEE, Parte Diversificada, Jornada Ampliada (Alternativa) ou
+   * Escolarização. Se o perfil não puder abrir essa tela, devolve null e vale o último mapa salvo ou a regra dos dígitos.
+   */
+  async function tiposDeTurma() {
+    try {
+      const m = P.tiposDeTurma(await cliente.requisicao('/turma/indexgrid', { page: '1', adicional: '{}', pageSize: '1000' }));
+      return Object.keys(m).length ? m : null;
+    } catch (e) {
+      if (e.name === 'SessaoExpirada') throw e;
+      return null;
+    }
   }
 
   async function aulasDoDia(iso) {

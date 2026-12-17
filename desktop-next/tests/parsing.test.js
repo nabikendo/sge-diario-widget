@@ -147,3 +147,15 @@ test('habilidades dos conteúdos x plano do período: aponta só o que falta no 
   const r = P.confrontarHabilidades(regs, [{ inicio: '2026-11-29', fim: '2026-12-13', codigos: ['EM13MAT101', 'EM13MAT304'] }]);
   assert.deepEqual(r, { fora: [{ data: '2026-12-03', codigos: ['EM13MAT313'] }], conferidos: 2 }); // 05/11 não tem plano no período: não conta
 });
+
+test('tipos de turma: pela coluna "Tipo de Turma" da tela Turmas do SGE, com a regra dos dígitos só de reserva', () => {
+  const linha = (desc, tipo) => `<tr><td><input type="hidden" value="/turma/editar/1"></td><td>${desc}</td><td>${tipo}</td></tr>`;
+  const html = `<table><thead><tr><th></th><th>Descrição</th><th>Tipo de Turma</th></tr></thead><tbody>
+    ${linha('116.01/MAT-ANL - AEE', 'AEE')}${linha('115.01/MAT.IFA.PAR.ANL- MAT/CNT - BIOTECNOLOGIA', 'Diversificada')}
+    ${linha('1111.01/JA.VESP-ANL - MODELO 11', 'Alternativa')}${linha('13.01/EM.MAT-ANL', 'Escolarização')}</tbody></table>`;
+  const tipos = P.tiposDeTurma(html);
+  assert.deepEqual(tipos, { '116.01': 'AEE', '115.01': 'DIVERSIFICADA', '1111.01': 'ALTERNATIVA', '13.01': 'ESCOLARIZACAO' });
+  assert.equal(P.categoriaTurma('116.01/MAT-ANL', tipos), 'AEE');           // 3 dígitos, mas é AEE no SGE
+  assert.equal(P.categoriaTurma('1111.01/JA.VESP-ANL', tipos), 'ALTERNATIVA'); // 4 dígitos, mas é Jornada Ampliada
+  assert.equal(P.categoriaTurma('116.01/MAT-ANL'), 'DIVERSIFICADA');        // sem o mapa: regra antiga
+});
