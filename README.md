@@ -1,101 +1,93 @@
-# SGE Diário Widget
+# SGE Diário
 
-### O diário da escola no radar — sem caça ao tesouro e sem adivinhar zeros.
+Mostra o que falta lançar no diário do SGE 3.0 (Seduc-TO): para o professor, o próprio diário; para a coordenação, a escola inteira.
 
-O SGE Diário Widget acompanha pendências do **SGE 3.0 da Seduc-TO** por turma e componente. Mostra o que foi conferido, o que ainda precisa de atenção e, principalmente, quando o app **não tem dados suficientes para afirmar alguma coisa**.
+O app **lê** o SGE e, para o professor, também lança chamada e conteúdo feitos sem internet, sempre depois da sua confirmação. O que já está lançado no SGE nunca é alterado.
 
-> O app é somente leitura: não altera registros no SGE. Para corrigir uma pendência, é só abrir o SGE e resolver por lá.
+[![Última versão](https://img.shields.io/github/v/release/nabikendo/sge-diario-widget?label=versão&color=168B75)](https://github.com/nabikendo/sge-diario-widget/releases/latest) [![Licença MIT](https://img.shields.io/badge/licença-MIT-2D7A46)](LICENSE)
 
-[![Versão estável 2.2.1](https://img.shields.io/badge/est%C3%A1vel-2.2.1-168B75)](https://github.com/nabikendo/sge-diario-widget/releases/tag/v2.2.1)
-[![Canal de testes](https://img.shields.io/badge/testes-latest-7466D8)](https://github.com/nabikendo/sge-diario-widget/releases/tag/latest)
-[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-2D7A46)](LICENSE)
+## Baixar
 
-## Baixe e comece
+Todos os arquivos ficam na [última versão](https://github.com/nabikendo/sge-diario-widget/releases/latest), em **Assets**.
 
-- **Uso diário:** [baixar o APK estável 2.2.1](https://github.com/nabikendo/sge-diario-widget/releases/download/v2.2.1/SGE-Diario-2.2.1.apk) ou [ver a release](https://github.com/nabikendo/sge-diario-widget/releases/tag/v2.2.1).
-- **Quer experimentar antes?** [abrir o canal de testes `latest`](https://github.com/nabikendo/sge-diario-widget/releases/tag/latest) e baixar `SGE-Diario-teste.apk` nos Assets.
+| Sistema | Arquivo | Atualiza sozinho |
+|---|---|---|
+| Android 8 ou superior | `SGE-Diario-<versão>.apk` (também na Google Play, teste fechado) | Sim |
+| Windows (x64) | `SGE-Diario-Desktop-Setup-<versão>.exe` | Sim |
+| Mac com chip Apple | `SGE-Diario-Desktop-<versão>-mac-arm64.dmg` | Não |
+| Mac Intel | `SGE-Diario-Desktop-<versão>-mac-x64.dmg` | Não |
+| Linux: Ubuntu, Mint, Zorin, Debian | `SGE-Diario-Desktop-<versão>-amd64.deb` | Sim |
+| Linux: qualquer distribuição | `SGE-Diario-Desktop-<versão>-amd64.AppImage` | Sim |
 
-Para instalar a versão estável, permita a instalação de apps baixados dessa fonte quando o Android perguntar. Depois, abra o app, siga a introdução e entre no SGE pela aba **SGE Web**. Volte a **Meu diário** e toque em atualizar. Pronto: o painel começa a montar o mapa das pendências.
+Pré-versões para teste ficam nos [pré-lançamentos](https://github.com/nabikendo/sge-diario-widget/releases).
 
-O APK de teste tem nome e pacote separados (`SGE Diário (teste)`), então pode ficar instalado ao lado do app estável. Ele é uma prévia: pode mudar com frequência; para o dia a dia, prefira a versão estável.
+## Começar
 
-## O que aparece no painel?
+**Android:** abra o app, entre no SGE pela aba **SGE Web** e toque em atualizar em **Meu diário** ou **Coordenação**.
 
-O app organiza os resultados em cinco módulos:
+**Computador:** instale, abra e clique em **Entrar no SGE**. O app reconhece sozinho o perfil (Servidor ou Unidade escolar).
 
-| Módulo | O que é contado |
+Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certificado pago. O passo a passo, com imagens, está em [Como instalar](docs/instalar.md).
+
+## O que o app mostra
+
+**Professor (perfil Servidor)**
+- Pendências por turma: conteúdos, chamada, plano de aula, plano de curso e PEI.
+- Aulas sem descrição: conteúdo registrado com o campo Atividades/Observações vazio (no computador; desliga nas Configurações; pode valer para todos os bimestres).
+- Habilidade fora do plano: conteúdo do bimestre cuja habilidade não está no plano de aula do mesmo período. É só um aviso, fora do total (no computador; desliga nas Configurações).
+- Notas não lançadas, com destaque para bimestre já encerrado.
+- Resumo do próprio SGE: conteúdos previstos, registrados e faltando do seu componente.
+- Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
+- Seu quadro de horário da semana.
+- **Lançar aula**, mesmo sem internet: marque as faltas (a lista de estudantes fica no aparelho sozinha) e registre o conteúdo com a Matriz de Recomposição 2026 (todas as áreas, Fundamental e Médio). Depois, **Enviar ao SGE** lança tudo de uma vez.
+- Aviso quando uma pendência cai em dia não letivo no calendário da escola.
+
+**Coordenação (perfil Unidade escolar), só consulta**
+- Pendências da escola por turma, componente ou professor, com o nome do professor em cada item.
+- Frequência entre componentes: estudante com presença numa aula e falta em outra no mesmo dia, organizada por bimestre, mês e turma. Por padrão compara a semana; mês e bimestre ficam nas configurações.
+- Conferência semanal e relatórios em texto ou PDF.
+
+Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE. O Projeto Integrador fica fora da contagem; ative nas configurações para verificá-lo.
+
+**No computador**
+- Menu lateral com as seções (Home, Semana, Turmas, Frequência, Configurações...), no professor e na coordenação.
+- Efeito de vidro (Liquid Glass) nos botões do topo, na busca e na barra de bimestres, com uma lente que acompanha o mouse pelas opções. Fica sólido se o sistema pedir menos transparência, mais contraste ou menos movimento.
+- Temas claro, escuro e **Escuro OLED** (fundo preto puro), em Configurações › Aparência.
+- Atalhos: **Ctrl+,** (Cmd+, no Mac) abre as Configurações, **Ctrl+R** sincroniza e **Ctrl+Shift+R** faz a verificação rápida.
+
+## Próximas ideias
+
+- **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
+- **Coordenação por área:** travar o perfil de coordenação para mostrar só os professores e componentes da área do coordenador (por exemplo, Ciências da Natureza), com a área definida pela direção. O app só limitaria o que ele mesmo mostra: no SGE pelo navegador, o perfil Unidade escolar continua vendo a escola inteira.
+
+## Como ler os números
+
+| Símbolo | Significado |
 |---|---|
-| Conteúdos | Dias sem registro no mapa de conteúdos, até hoje. |
-| Frequência | Dias com frequência ainda não concluída, até hoje. |
-| Plano de aula | Documentos ausentes, não enviados ou reprovados. |
-| Plano de curso | Documentos ausentes, não enviados ou reprovados. |
-| PEI | Documentos ausentes, não enviados ou reprovados. |
+| `—` | Não verificado nesta consulta. |
+| `*` | Leitura parcial: pode faltar dado. |
+| `n/c` | O professor ainda não definiu a periodicidade do plano no SGE. |
 
-“**Aguardando avaliação**” aparece à parte e não entra na conta de pendências. O app também mostra cobertura e atualidade dos dados, para a contagem não parecer mais certeira do que realmente é.
+Uma turma só aparece **em dia** quando tudo foi conferido e não há pendência.
 
-### Legenda anti-susto
+Turmas da Parte Diversificada (3 dígitos, ex.: `115.09`) e de AEE (4 dígitos) só entram se você ativar nas configurações.
 
-- `—` significa **não verificado**. O app ainda não conseguiu confirmar esse módulo.
-- `*` significa **cobertura parcial**. Pode haver informações que o SGE não devolveu.
-- `0*` não é “tudo certo”: é zero encontrado numa consulta incompleta.
-- Uma turma só fica **em dia** quando os cinco módulos foram conferidos completamente e todos têm zero pendências.
+## Privacidade
 
-Se um período do PEI ou dos planos vier num formato diferente, o app não inventa datas para preencher a lacuna. Mantém a cobertura parcial e registra o nome do período no diagnóstico — melhor um “preciso conferir” honesto do que um zero de ficção.
+- O app guarda a sessão do SGE no aparelho, nunca a senha.
+- Os dados ficam no aparelho. O backup no Google Drive só acontece se você ligar.
+- Relatórios e backups podem ter dados de estudantes: guarde em local restrito.
 
-## Um passeio rápido pelos recursos
+## Limites
 
-- **Meu diário e Coordenação:** cartões pesquisáveis, filtros e agrupamentos por turma, componente ou vínculo docente.
-- **Comparação:** veja mudanças entre consultas comparáveis. O app só compara módulos completos e os mesmos vínculos; mudança de turma ou cobertura incompleta não vira tendência imaginária.
-- **Filtros salvos:** guarde recortes que você usa com frequência e aplique-os novamente sem remontar o quebra-cabeça.
-- **Mapa da escola e mapa de dias:** encontre padrões por módulo, turma ou professor e abra os detalhes a partir do próprio mapa.
-- **Vínculos docentes:** vínculos ambíguos não são atribuídos automaticamente. Você pode revisar e ajustar vínculos localmente, com a origem indicada.
-- **Fila de coordenação:** acompanhe o progresso, pause ou retome a consulta e tente novamente apenas as turmas que falharam.
-- **Histórico semanal:** confira consultas recentes e compare dados completos no próprio aparelho.
-- **Relatórios:** compartilhe resumo em texto ou PDF; na coordenação há exportações em lote e arquivos de apoio para impressão.
-- **Seis widgets:** resumo do diário, minhas turmas, por componente, coordenação, por professor e cartão em foco. Cada widget pode ter seu recorte e agrupamento.
-- **Aparência renovada na 2.2.1:** tema verde-menta, tipografia Plus Jakarta Sans, filtros e cartões mais claros, detalhes com mapa de dias e ações rápidas.
+- Os números valem para a última sincronização.
+- A frequência entre componentes aponta casos **a conferir**: atraso, saída antecipada e atividade externa explicam parte deles.
+- Não é um app oficial e não tem vínculo com a Seduc-TO nem com a Ponto iD.
 
-## Como o app conversa com o SGE
+## Para quem mantém o projeto
 
-1. Você entra no SGE pela aba **SGE Web**. O app não pede nem guarda sua senha.
-2. A consulta reutiliza a sessão do WebView para ler o horário e buscar os resultados disponíveis.
-3. Os resultados são guardados localmente no aparelho e aparecem nos painéis e widgets.
-4. Você pode atualizar manualmente. A sincronização pessoal também pode rodar automaticamente conforme o intervalo escolhido em **Ajustes → Sincronização econômica**.
-
-O Android controla quando trabalhos em segundo plano realmente executam; bateria, rede e regras do aparelho podem atrasar uma consulta automática. A atualização manual continua sendo o atalho mais direto.
-
-## Privacidade e proteção
-
-- O app é **somente leitura** no SGE. Não grava nem corrige registros por você.
-- Senhas não são lidas nem armazenadas. A sessão permanece no armazenamento de cookies do WebView do Android.
-- Painéis e históricos ficam no aparelho. O backup é acionado por você e exportado pelo seletor de documentos do Android.
-- O backup JSON **não é criptografado pelo app**. Guarde-o num local confiável; ele não inclui senha, cookies nem sessão do SGE.
-- **Proteger coordenação** continua opcional. Usa biometria forte e, em aparelhos compatíveis com Android 11 ou superior, também a credencial do dispositivo. O bloqueio pode abranger coordenação, SGE Web, histórico, diagnósticos e widgets.
-- Os widgets são widgets Android comuns. A tela inicial e o fabricante controlam onde aparecem e quais interações funcionam; o app não atravessa a tela de bloqueio.
-- Revise o diagnóstico antes de compartilhá-lo. Ele ajuda a investigar falhas, mas pode conter informações operacionais da escola.
-
-## Ajuda para investigar um “ué?”
-
-Em **Ajustes → Diagnóstico**, o diagnóstico único reúne perfil observado, estado dos painéis, vínculos, sincronização e falhas. Ele não inclui cookies nem senhas. Em **SGE Web → Copiar página**, você pode copiar a estrutura da página aberta para ajudar a entender mudanças no site.
-
-Quando o SGE muda sua estrutura, uma etapa de leitura pode falhar. O app tenta apontar onde isso aconteceu, em vez de transformar a falha num belo — e enganoso — zero.
-
-## Para quem desenvolve
-
-O projeto usa Kotlin, Jetpack Compose, Material 3, Jetpack Glance, WorkManager e Jsoup. Requer Android 10 (API 29) ou superior e JDK 17.
-
-Para rodar os testes unitários e compilar a variante de teste, com Gradle e Android SDK instalados:
-
-```sh
-gradle testDebugUnitTest assembleDebug
-```
-
-O GitHub Actions executa os testes e compila o APK de teste. A mudança em `release/versao.txt` aciona o workflow que testa e publica o APK estável assinado. A chave de assinatura e suas credenciais ficam fora do repositório — não as coloque em commits, issues ou prints.
-
-## Ideias para depois — sugestões, não promessas
-
-Algumas ideias que podem entrar numa conversa futura: favoritos e ordenação por antiguidade, alertas locais opcionais por módulo, um widget da aula atual/próxima e uma camada monocromática para o ícone. Nada disso tem data ou compromisso de lançamento.
+[Versões e publicação (GitHub e Google Play)](docs/publicacao.md) · [Guia do app de computador](desktop-next/README.md)
 
 ## Licença
 
-MIT. Consulte [LICENSE](LICENSE).
+MIT. Veja [LICENSE](LICENSE).

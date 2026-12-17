@@ -1,6 +1,7 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package br.to.seduc.sgediariowidget
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +23,9 @@ data class RecursosSge(
     val filtros: Map<FontePainel,FiltroAvancado> = emptyMap(), val aoFiltro: (FontePainel,FiltroAvancado)->Unit = {_,_->},
     val filtrosSalvos: Map<FontePainel,List<FiltroSalvo>> = emptyMap(),
     val aoSalvarFiltro: (FontePainel,FiltroSalvo)->Unit = {_,_->}, val aoExcluirFiltro: (FontePainel,String)->Unit = {_,_->},
-    val filaCoord: FilaCoord? = null, val aoPausarFila: ()->Unit = {}, val aoRetomarFila: ()->Unit = {}, val aoTentarFalhas: ()->Unit = {}
+    val filaCoord: FilaCoord? = null, val aoPausarFila: ()->Unit = {}, val aoRetomarFila: ()->Unit = {}, val aoTentarFalhas: ()->Unit = {},
+    val pausaDiario: PausaPessoal? = null, val aoPausarDiario: ()->Unit = {}, val aoRetomarDiario: ()->Unit = {},
+    val aoBackupNuvem: ()->Unit = {}, val aoRestaurarNuvem: ()->Unit = {}
 )
 
 @Composable fun EscolhaFiltro(titulo: String, atual: String, opcoes: List<Pair<String,String>>, escolher: (String)->Unit) {
@@ -41,7 +44,10 @@ data class RecursosSge(
 @Composable fun FiltrosDialog(atual: FiltroAvancado, rs: List<ResultadoTurma>, org: Map<String,DadosTurma>, docentes: PainelDocentes, fechar: ()->Unit, aplicar: (FiltroAvancado)->Unit) {
     var f by remember(atual) { mutableStateOf(atual) }
     fun opcoes(xs: List<String>) = listOf("" to "Todos") + xs.filter { it.isNotBlank() }.distinct().sorted().map { it to it }
-    AlertDialog(onDismissRequest=fechar,title={ Text("Filtros avançados") },text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    ModalBottomSheet(onDismissRequest = fechar) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Filtros avançados", style = MaterialTheme.typography.headlineSmall)
+            Box(Modifier.weight(1f, fill = false)) { Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("O recorte vale para cartões, mapa e relatórios em lote. Série e turno vêm da organização local, sem deduzir pelo código da turma.",style=MaterialTheme.typography.bodySmall)
         EscolhaFiltro("Escola",f.escola,opcoes(rs.map { SgeOrganizacao.dados(it,org).escola })) { f=f.copy(escola=it) }
         EscolhaFiltro("Série / etapa",f.serie,opcoes(org.values.map { it.serie })) { f=f.copy(serie=it) }
@@ -51,7 +57,13 @@ data class RecursosSge(
         EscolhaFiltro("Módulo",f.modulo.toString(),listOf("-1" to "Todos") + SgeDashboard.nomes.mapIndexed { i,n-> i.toString() to n }) { f=f.copy(modulo=it.toInt()) }
         EscolhaFiltro("Situação",f.estado.toString(),listOf("0" to "Todas", "1" to "Com pendências", "2" to "A conferir", "3" to "Em dia no módulo/recorte")) { f=f.copy(estado=it.toInt()) }
         TextButton(onClick={ f=FiltroAvancado() }) { Text("Limpar filtros") }
-    } },confirmButton={ Button(onClick={ aplicar(f);fechar() }) { Text("Aplicar filtros") } },dismissButton={ TextButton(onClick=fechar) { Text("Cancelar") } })
+    } }
+            Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = fechar, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(onClick = { aplicar(f); fechar() }, modifier = Modifier.weight(1f)) { Text("Aplicar filtros") }
+            }
+        }
+    }
 }
 
 @Composable fun BarraRecorte(f: FiltroAvancado, filtrar: ()->Unit, escopo: String = "Toda a escola") {
@@ -86,7 +98,7 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
         } }
         items(grupos,key={it.chave}) { g ->
             Row(Modifier.horizontalScroll(scroll),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.width(176.dp).clickable { abrir(g,-1) }.padding(vertical=10.dp)) { Text(g.titulo,style=MaterialTheme.typography.titleSmall); Text(g.subtitulo,style=MaterialTheme.typography.labelSmall,maxLines=3) }
+                Column(Modifier.width(176.dp).clickable(role = Role.Button) { abrir(g,-1) }.padding(vertical=10.dp)) { Text(g.titulo,style=MaterialTheme.typography.titleSmall); Text(g.subtitulo,style=MaterialTheme.typography.labelSmall,maxLines=3) }
                 g.modulos.forEach { m -> val estado=when { (m.quantidade?:0)>0->EstadoGrupo.PENDENTE; !m.completa->EstadoGrupo.CONFERIR;else->EstadoGrupo.EM_DIA }
                     Surface(onClick={ abrir(g,m.indice) },modifier=Modifier.width(110.dp).heightIn(min=70.dp),color=corEstado(estado).copy(alpha=.09f),shape=MaterialTheme.shapes.medium) {
                         Column(Modifier.padding(10.dp)) { Text(m.valor(),style=MaterialTheme.typography.titleLarge,color=corEstado(estado)); Text(if(m.quantidade==null) "A conferir" else m.unidade(),style=MaterialTheme.typography.labelSmall) }
@@ -133,9 +145,9 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
         if(semVinculo>0) item { Text("$semVinculo turma(s)/componente(s) sem professor identificado ficam fora do lote nominal. Ajuste os vínculos nos cartões.",color=corAlerta()) }
         item { OutlinedTextField(escola,{escola=it.take(200)},Modifier.fillMaxWidth(),label={Text("Escola no cabeçalho (opcional)")}) }
         item { OutlinedTextField(responsavel,{responsavel=it.take(200)},Modifier.fillMaxWidth(),label={Text("Quem entrega (opcional)")}) }
-        item { Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(selecionados.size==grupos.size && grupos.isNotEmpty(),{ selecionados=if(it)grupos.map { g->g.chave }.toSet() else emptySet() });Text("Selecionar todos · ${selecionados.size}/${grupos.size}") } }
-        items(grupos,key={it.chave}) { g-> Surface(shape=MaterialTheme.shapes.medium) { Row(Modifier.fillMaxWidth().clickable { selecionados=if(g.chave in selecionados)selecionados-g.chave else selecionados+g.chave }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            Checkbox(g.chave in selecionados,{selecionados=if(it)selecionados+g.chave else selecionados-g.chave});Column(Modifier.weight(1f)) { Text(g.titulo,style=MaterialTheme.typography.titleSmall);Text(g.subtitulo,style=MaterialTheme.typography.bodySmall);if(g.exigeConferencia)Text("Inclui itens a conferir",style=MaterialTheme.typography.labelSmall,color=corAlerta()) }
+        item { val todos = selecionados.size==grupos.size && grupos.isNotEmpty(); Row(Modifier.heightIn(min = 48.dp).linhaCaixa(todos){ selecionados=if(it)grupos.map { g->g.chave }.toSet() else emptySet() },verticalAlignment=Alignment.CenterVertically) { Checkbox(todos,null);Text("Selecionar todos · ${selecionados.size}/${grupos.size}") } }
+        items(grupos,key={it.chave}) { g-> Surface(shape=MaterialTheme.shapes.medium) { Row(Modifier.fillMaxWidth().linhaCaixa(g.chave in selecionados){ selecionados=if(it)selecionados+g.chave else selecionados-g.chave }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Checkbox(g.chave in selecionados,null);Column(Modifier.weight(1f)) { Text(g.titulo,style=MaterialTheme.typography.titleSmall);Text(g.subtitulo,style=MaterialTheme.typography.bodySmall);if(g.exigeConferencia)Text("Inclui itens a conferir",style=MaterialTheme.typography.labelSmall,color=corAlerta()) }
         } } }
         item { Text("As folhas registram recebimento e ciência. As contagens são da última consulta, e itens parciais continuam sinalizados. Docência compartilhada não atribui autoria individual.",style=MaterialTheme.typography.bodySmall) }
         item { Button(onClick={gerar(grupos.filter {it.chave in selecionados},escola.trim(),responsavel.trim(),descreverFiltro(filtro,docentes))},enabled=selecionados.isNotEmpty(),modifier=Modifier.fillMaxWidth()) { Text("Gerar ${selecionados.size} relatório(s) e recibos") } }
@@ -147,7 +159,7 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Sincronização econômica",style=MaterialTheme.typography.headlineLarge)
         Text("Estas regras valem para consultas automáticas, inclusive a fila noturna. Atualizar manualmente usa a internet disponível. O Android pode adiar os horários para economizar bateria.")
-        @Composable fun opcao(t: String,v: Boolean,alterar:(Boolean)->Unit) { Row(verticalAlignment=Alignment.CenterVertically) {Text(t,Modifier.weight(1f));Switch(v,alterar)} }
+        @Composable fun opcao(t: String,v: Boolean,alterar:(Boolean)->Unit) { Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(v,aoMudar=alterar),verticalAlignment=Alignment.CenterVertically) {Text(t,Modifier.weight(1f));Switch(v,null)} }
         opcao("Somente rede sem franquia (Wi-Fi)",d.wifi){d=d.copy(wifi=it)}
         opcao("Somente enquanto carrega",d.carregando){d=d.copy(carregando=it)}
         opcao("Aguardar bateria suficiente",d.bateria){d=d.copy(bateria=it)}
@@ -157,16 +169,21 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
         Button(onClick={salvar(d)}) { Text("Salvar preferências") }
     }
 }
-@Composable fun TelaBackup(criar:()->Unit,restaurar:()->Unit) {
+@Composable fun TelaBackup(criar:()->Unit,restaurar:()->Unit,criarNuvem:()->Unit={},restaurarNuvem:()->Unit={}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Backup e restauração",style=MaterialTheme.typography.headlineLarge)
         Text("Guarde os painéis, histórico, vínculos de professores, organização das turmas e preferências em um arquivo. Você escolhe a pasta e pode usar o Google Drive se ele estiver disponível no seletor do Android.")
         Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
         Button(onClick=criar,modifier=Modifier.fillMaxWidth()) { Text("Criar backup") }
         OutlinedButton(onClick=restaurar,modifier=Modifier.fillMaxWidth()) { Text("Restaurar de um arquivo") }
+        HorizontalDivider()
+        Text("Google Drive",style=MaterialTheme.typography.titleMedium)
+        Text("O backup na nuvem fica numa pasta oculta do aplicativo no seu Google Drive, que não aparece entre os seus arquivos. Exige internet e a autorização da conta Google. Mantém um único backup, que é substituído a cada envio.")
+        Button(onClick=criarNuvem,modifier=Modifier.fillMaxWidth()) { Text("Fazer Backup na Nuvem") }
+        OutlinedButton(onClick=restaurarNuvem,modifier=Modifier.fillMaxWidth()) { Text("Restaurar da Nuvem") }
         Text("Antes de restaurar, o app valida o arquivo e mostra um resumo para você confirmar a substituição dos dados locais. Depois, entre no SGE para atualizar as consultas.",style=MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text("Sobre entrar com Google",style=MaterialTheme.typography.titleMedium)
-        Text("Uma conta Google não substitui o acesso ao SGE. Para esta versão, o login continua no SGE Web. O seletor de arquivos já permite guardar o backup em provedores instalados, sem criar outra conta no aplicativo.",style=MaterialTheme.typography.bodyMedium)
+        Text("Uma conta Google não substitui o acesso ao SGE, que continua no SGE Web. A conta Google serve apenas para guardar o backup na pasta oculta do Drive; o app não lê nem altera seus outros arquivos.",style=MaterialTheme.typography.bodyMedium)
     }
 }

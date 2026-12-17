@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+/* Tokens do visual "vidro" (glassmorphism), inspirados no painel de referência. */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Inter", "Noto Sans", "Ubuntu", "Cantarell", system-ui, sans-serif; /* Linux: Noto/Ubuntu/Cantarell antes do system-ui, que às vezes cai na DejaVu (larga) */
+  --color-tinta: #14121c;
+  --color-tinta-suave: #5f5a78;
+  --color-lavanda: #6b54ee;
+  --color-lavanda-clara: #eee9ff;
+  --color-emdia: #1f9d6a;
+  --color-pendente: #e0574f;
+  --color-pendente-forte: #c0392b;   /* texto pequeno e fundos com texto branco: contraste AA */
+  --color-lavanda-texto: #6049e0;    /* texto pequeno sobre fundo lavanda-claro: contraste AA */
+  --color-lavanda-solido: #6b54ee;   /* fundo de botão com texto branco */
+  --color-alerta: #e89a2c;
+  --color-emdia-texto: #167a52;      /* verde para TEXTO: 5,3:1 sobre branco (o verde de pontos e barras é mais claro) */
+  --color-alerta-texto: #8a5a00;     /* âmbar para TEXTO: 5,6:1 sobre branco */
+  --ease-padrao: cubic-bezier(0.2, 0, 0, 1);
+  --ease-entrada: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-mola: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-saida: cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  /* Fundo neutro, como no macOS e no HarmonyOS: a cor fica só no que importa (situação das turmas e botões). */
+  background: #f2f2f7;
+}
+
+/* Cartão: branco sólido, borda fina e sombra quase imperceptível. (O nome "vidro" ficou da versão anterior.) */
+@utility vidro {
+  background-color: #fff;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+@utility vidro-forte {
+  background-color: #fff;
+  border: 1px solid rgb(0 0 0 / 0.07);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
+}
+
+/* Vidro de verdade (translúcido): só na camada que flutua sobre o conteúdo (abas e busca). Cartões são opacos. */
+@utility vidro-real {
+  background-color: rgb(255 255 255 / 0.62);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: 0 10px 30px -18px rgb(30 22 70 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+/* Lente que acompanha o cursor sobre as opções do menu (abas e barra lateral). */
+.lente-cursor {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: 999px; opacity: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.35));
+  -webkit-backdrop-filter: blur(10px) saturate(1.9); backdrop-filter: blur(10px) saturate(1.9);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(20 18 28 / 0.06), 0 6px 16px -10px rgb(30 22 70 / 0.45);
+  transition: transform 320ms var(--ease-mola), width 320ms var(--ease-mola), height 320ms var(--ease-mola), opacity 180ms var(--ease-padrao);
+}
+.lente-cursor[data-visivel] { opacity: 1; }
+@media (prefers-color-scheme: dark) {
+  .lente-cursor { background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 16px -10px rgb(0 0 0 / 0.8); }
+}
+@media (prefers-reduced-motion: reduce) { .lente-cursor { transition: opacity 1ms; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .lente-cursor { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(20 18 28 / 0.08); box-shadow: inset 0 0 0 1px var(--color-tinta-suave); }
+}
+
+/* Faixa de números: um cartão só, com divisórias finas (2×2 em janelas estreitas, 4 lado a lado nas largas). */
+.faixa-numeros > * { border-color: rgb(20 18 28 / 0.07); }
+.faixa-numeros > *:nth-child(odd) { border-right-width: 1px; }
+.faixa-numeros > *:nth-child(-n+2) { border-bottom-width: 1px; }
+@media (min-width: 80rem) {
+  .faixa-numeros > * { border-bottom-width: 0; border-right-width: 1px; }
+  .faixa-numeros > *:last-child { border-right-width: 0; }
+}
+@media (prefers-color-scheme: dark) { .faixa-numeros > * { border-color: rgb(255 255 255 / 0.07); } }
+
+/* Mac (barra de título integrada): a faixa do topo arrasta a janela e deixa espaço para os botões vermelho/amarelo/verde. */
+html.mac .arrastar-mac { -webkit-app-region: drag; }
+html.mac .arrastar-mac :is(button, a, input, label, select, kbd) { -webkit-app-region: no-drag; }
+html.mac .espaco-mac > header { padding-left: 72px; }
+html.mac nav.arrastar-mac { padding-top: 44px; }
+
+/* Transições fluidas: página, cartões em cascata, painéis laterais, modais e banners. */
+@keyframes surgir { from { opacity: 0; transform: translateY(10px) scale(0.992); } to { opacity: 1; transform: none; } }
+.surgir { animation: surgir 340ms var(--ease-mola) both; animation-delay: var(--atraso, 0ms); }
+
+@keyframes pagina-entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.pagina-entrar { animation: pagina-entrar 280ms var(--ease-mola) both; }
+
+@keyframes fundo-entrar { from { opacity: 0; } to { opacity: 1; } }
+.fundo-entrar { animation: fundo-entrar 220ms var(--ease-padrao) both; }
+
+@keyframes modal-entrar { from { opacity: 0; transform: translateY(12px) scale(0.975); } to { opacity: 1; transform: none; } }
+.modal-entrar { animation: modal-entrar 260ms var(--ease-mola) both; }
+
+/* Painel lateral de detalhe: entra pela direita com desaceleração orgânica. */
+@keyframes deslizar { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+.deslizar { animation: deslizar 300ms var(--ease-mola) both; }
+
+/* Esqueleto cintilante para carregamento inicial sem bloqueio visual. */
+@keyframes esqueleto-brilho {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.esqueleto {
+  background: linear-gradient(90deg, rgb(120 115 150 / 0.08) 25%, rgb(120 115 150 / 0.16) 50%, rgb(120 115 150 / 0.08) 75%);
+  background-size: 200% 100%;
+  animation: esqueleto-brilho 1.4s ease-in-out infinite;
+}
+
+/* Barra indeterminada fluida enquanto aguarda o primeiro lote do SGE. */
+@keyframes barra-correr {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+.barra-indeterminada {
+  width: 34%;
+  animation: barra-correr 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Micro-interação fluida para cartões e controles clicáveis. */
+.cartao-fluido {
+  transition: transform 220ms var(--ease-mola), box-shadow 220ms var(--ease-padrao), border-color 220ms var(--ease-padrao), background-color 180ms var(--ease-padrao);
+}
+.cartao-fluido:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgb(30 22 70 / 0.22);
+  border-color: rgb(107 84 238 / 0.22);
+}
+.cartao-fluido:active {
+  transform: translateY(0) scale(0.988);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-thumb { background: rgb(80 70 140 / 0.18); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+
+/* ---------- Modo escuro ----------
+   Grafite neutro, com um toque suave de lavanda só no destaque. Segue o Windows (ou a escolha nas Configurações,
+   que ajusta o tema do Electron e portanto esta consulta).
+   Truque: "white" vira a cor de superfície, então bg-white/70 e ring-white viram vidro escuro sem mexer nos componentes;
+   quem precisa de branco de verdade usa text-[#fff]. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-tinta: #ececf0;
+    --color-tinta-suave: #a2a2ad;
+    --color-lavanda: #9a89ff;
+    --color-lavanda-clara: rgb(154 137 255 / 0.16);
+    --color-emdia: #4cc38f;
+    --color-pendente: #f2827a;
+    --color-pendente-forte: #f2827a;
+    --color-lavanda-texto: #9a89ff;
+    --color-lavanda-solido: #6a56f0;
+    --color-alerta: #e8b052;
+    --color-emdia-texto: #4cc38f;
+    --color-alerta-texto: #e8b052;
+    --color-white: rgb(58 58 60);
+    --color-rose-50: rgb(242 130 122 / 0.14);   --color-rose-100: rgb(242 130 122 / 0.2);   --color-rose-200: rgb(242 130 122 / 0.28);   --color-rose-900: #ffd6d2;
+    --color-emerald-50: rgb(76 195 143 / 0.14); --color-emerald-200: rgb(76 195 143 / 0.28); --color-emerald-900: #cdf2e1;
+    --color-amber-50: rgb(232 176 82 / 0.14);   --color-amber-100: rgb(232 176 82 / 0.2);   --color-amber-200: rgb(232 176 82 / 0.28);   --color-amber-900: #fbe5bd;
+  }
+  body { background: #1c1c1e; }
+  .vidro { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.06); box-shadow: none; }
+  .vidro-forte { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.08); box-shadow: none; }
+  /* Componentes Liquid Glass esperam o branco de verdade (o truque acima troca "white" pela superfície escura). */
+  [data-glass-host], .group\/glass { --color-white: #fff; }
+  .vidro-real { background-color: rgb(44 44 46 / 0.6); border-color: rgb(255 255 255 / 0.08); box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.16); }
+  input, select { color: var(--color-tinta); }
+  select option { background: #26262c; color: var(--color-tinta); }
+}
+
+
+/* ---------- Impressão (Painel da direção) ---------- */
+@media print {
+  :root { --color-tinta: #14121c; --color-tinta-suave: #5f5a78; --color-lavanda: #6b54ee; --color-lavanda-clara: #eee9ff; --color-emdia: #1f9d6a; --color-emdia-texto: #167a52; --color-alerta-texto: #8a5a00; --color-pendente: #c0392b; --color-white: #fff; }
+  [data-nao-imprimir] { display: none !important; }
+  html, body, #root { height: auto !important; background: #fff !important; }
+  .imprimir-raiz { display: block !important; height: auto !important; padding: 0 !important; }
+  .imprimir-main { overflow: visible !important; height: auto !important; background: #fff !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; }
+  .vidro, .vidro-forte { background: #fff !important; box-shadow: none !important; backdrop-filter: none !important; border: 1px solid #ddd !important; }
+  * { color-scheme: light; animation: none !important; }
+}
+
+/* Foco por teclado visível em tudo que é clicável. */
+:focus-visible { outline: 2px solid var(--color-lavanda); outline-offset: 2px; }
+
+/* Quem pede menos transparência ou mais contraste no sistema recebe superfícies sólidas. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vidro, .vidro-forte, .vidro-real { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: var(--color-white) !important; border-color: var(--color-tinta-suave) !important; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}
+
+/* Escuro OLED: preto puro no fundo (pixels apagados nas telas OLED) e superfícies quase pretas.
+   Só vale quando o tema escolhido é "oled" (o Electron força o modo escuro, então a mídia "dark" já está ativa). */
+@media (prefers-color-scheme: dark) {
+  html.oled { --color-white: rgb(22 22 24); background: #000; }
+  html.oled body { background: #000; }
+  html.oled .vidro { background-color: #0e0e10; border-color: rgb(255 255 255 / 0.08); }
+  html.oled .vidro-forte { background-color: #121214; border-color: rgb(255 255 255 / 0.1); }
+  html.oled .vidro-real { background-color: rgb(16 16 18 / 0.62); border-color: rgb(255 255 255 / 0.09); }
+  html.oled nav[aria-label="Seções"] { background-color: rgb(255 255 255 / 0.03); }
+  html.oled [data-glass-host], html.oled .group\/glass { --color-white: #fff; }
+}

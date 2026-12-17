@@ -1,18 +1,15 @@
-SGE Diário 2.3
+SGE Diário 2.21.0
 
-### Painel mais claro
-- Resumo, filtros e resultados reorganizados para destacar o que precisa de atenção sem repetir informações.
-- Hierarquia revisada para o modo pessoal e para coordenação; mapa da escola e relatórios em lote ficam mais compactos.
-- Cartão acessível de andamento da verificação escolar no modo coordenação. **Proteger coordenação permanece disponível e não foi removido.**
+### Desktop
+- **Seções no menu lateral:** no professor, Home, Semana, Turmas, Horário, Lançar aula, Histórico, Relatórios e Configurações saem do topo e ficam numa barra lateral, como já era na coordenação.
+- **Prévia do relatório:** a tela Relatórios mostra, antes de exportar, o que sai no relatório: cada turma, a situação e o que falta, com as datas sem conteúdo. Dá para escolher o bimestre na barra de bimestres, e o PDF e a planilha saem do bimestre escolhido.
+- **Menu do botão direito nos cartões de turma:** Ver detalhes, Abrir no SGE, Lançar aula (já com a turma escolhida) e Copiar resumo.
+- **Filtro por tipo de pendência em Turmas:** sem conteúdo, sem descrição, sem chamada, plano de aula, plano de curso ou PEI.
+- **Fechamento do bimestre na Home:** o cartão do bimestre mostra quantos dias úteis faltam para fechar.
+- **Semana mais limpa:** aulas seguidas da mesma turma viram um cartão só ("07:00 até 08:40 · 2 aulas").
+- **Nomes iguais em todo o app:** "3 dias sem conteúdo · 1 dia sem chamada · 2 aulas sem descrição · 1 plano de aula", sempre nessa ordem (antes, "1 chamada" ou "Conteúdo 3").
+- **Um botão Sincronizar:** a verificação rápida foi para o menu ao lado do Sincronizar (Ctrl+Shift+R continua).
+- **Coordenação:** subtítulo mais curto e barras na cor do app, sem degradê.
 
-### Detalhes e mapa do SGE
-- Cartões de módulo com expansão acessível e ações de expansão separadas de “Abrir no SGE”.
-- Mapa dos dias recentes com células mais legíveis e layout adaptável a telefones e tablets.
-- Ações de abrir o SGE e compartilhar ficam separadas e com alvos de toque claros.
-
-### Identidade visual e acessibilidade
-- Paleta verde-menta e verde-floresta harmonizada com neutros; cores de marca e status centralizadas para maior consistência.
-- Ícone do app alinhado à paleta, incluindo camada monocromática para ícones temáticos do Android.
-- Indicadores expansíveis e controles usam semântica acessível e transições discretas.
-
-Os avisos de dados antigos e de cobertura parcial/não verificada foram preservados: um zero parcial não confirma ausência de pendências. O app continua somente leitura no SGE. Versão estável assinada com a chave do app principal; pode instalar por cima da versão anterior.
+### Android
+- Sem mudanças (igual à 2.20.0).

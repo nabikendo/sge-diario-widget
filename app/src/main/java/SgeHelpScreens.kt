@@ -2,15 +2,36 @@ package br.to.seduc.sgediariowidget
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +60,30 @@ import br.to.seduc.sgediariowidget.widget.TipoWidget
 @Composable
 fun TelaIntroducao(concluir: (Boolean) -> Unit) {
     var pagina by rememberSaveable { mutableStateOf(0) }
+    val escopo = rememberCoroutineScope()
+    // Deslocamento da página em px: o dedo o atualiza na hora; ao soltar, o Animatable leva até o alvo.
+    var deslPx by remember { mutableFloatStateOf(0f) }
+    var largura by remember { mutableFloatStateOf(0f) }
+    val anim = remember { Animatable(0f) }
+    val ocupado = remember { mutableStateOf(false) }
+    val arrastoEstado = rememberDraggableState { dx -> if (!ocupado.value) deslPx += dx }
+    suspend fun animarPara(alvo: Float, spec: AnimationSpec<Float>) {
+        anim.snapTo(deslPx)
+        anim.animateTo(alvo, spec) { deslPx = value }
+    }
+    suspend fun trocar(nova: Int) {
+        if (ocupado.value || nova !in 0..2 || nova == pagina) return
+        val sentido = if (nova > pagina) 1 else -1
+        ocupado.value = true
+        try {
+            animarPara(-sentido * largura, tween(SgeMotion.PAGINA, easing = SgeMotion.Saida))
+            pagina = nova
+            deslPx = sentido * largura
+            animarPara(0f, tween(SgeMotion.PAGINA, easing = SgeMotion.Entrada))
+        } finally {
+            ocupado.value = false
+        }
+    }
     // Fundo praticamente opaco (e fosco sobre a tela borrada, no Android 12+) para o texto ficar sempre legível.
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = if (Build.VERSION.SDK_INT >= 31) .92f else 1f))
         .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .45f), MaterialTheme.colorScheme.background.copy(alpha = 0f)))),
@@ -47,36 +92,50 @@ fun TelaIntroducao(concluir: (Boolean) -> Unit) {
             Text("SGE DIÁRIO", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             TextButton(onClick = { concluir(false) }) { Text("Agora não") }
         }
-        AnimatedContent(targetState = pagina, label = "introducao", modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { etapa ->
-            Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
-                    Icon(when(etapa) { 0 -> SgeIcons.Cards; 1 -> SgeIcons.Globe; else -> SgeIcons.Check }, null,
+        Box(Modifier.weight(1f).fillMaxWidth()
+            .onSizeChanged { largura = it.width.toFloat() }
+            .clipToBounds()
+            .draggable(orientation = Orientation.Horizontal, state = arrastoEstado, onDragStopped = {
+                if (!ocupado.value) {
+                    val limite = largura * .25f
+                    when {
+                        deslPx < -limite && pagina < 2 -> trocar(pagina + 1)
+                        deslPx > limite && pagina > 0 -> trocar(pagina - 1)
+                        else -> animarPara(0f, tween(SgeMotion.PADRAO, easing = SgeMotion.Padrao))
+                    }
+                }
+            })) {
+            Column(Modifier.widthIn(max = 640.dp).fillMaxSize().align(Alignment.TopCenter)
+                .graphicsLayer { translationX = deslPx }
+                .verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (pagina == 0) CartoesIntroducao() else Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+                    Icon(if (pagina == 1) SgeIcons.Globe else SgeIcons.Check, null,
                         Modifier.padding(24.dp).size(52.dp), tint = MaterialTheme.colorScheme.primary)
                 }
-                Text(when(etapa) { 0 -> "Seu diário,\ncom clareza."; 1 -> "Conecte. Consulte.\nAcompanhe."; else -> "Cada estado\ntem um significado." }, style = MaterialTheme.typography.displaySmall)
-                Text(when(etapa) {
+                Text(when(pagina) { 0 -> "Seu diário,\ncom clareza."; 1 -> "Conecte. Consulte.\nAcompanhe."; else -> "Cada estado\ntem um significado." }, style = MaterialTheme.typography.displaySmall)
+                Text(when(pagina) {
                     0 -> "Acompanhe conteúdos, frequência e planejamentos em cartões. Toque em uma turma para abrir os detalhes dos cinco módulos."
                     1 -> "O app consulta o SGE usando a sessão do SGE Web. A senha fica na página de login; o app não pede nem guarda sua senha."
                     else -> "Os números mostram a última consulta. Uma informação não verificada nunca aparece como uma pendência igual a zero."
                 }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-                        when(etapa) {
+                        when(pagina) {
                             0 -> {
                                 Text("COMO VOCÊ NAVEGA", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                LinhaExplicacao(SgeIcons.Cards, "Seu diário", "Suas turmas e componentes, com busca e filtros por situação.")
-                                LinhaExplicacao(SgeIcons.People, "Coordenação", "Visões por turma, componente e vínculo do professor.")
-                                LinhaExplicacao(SgeIcons.Settings, "Widgets", "Escolha o recorte e o formato para cada widget.")
+                                Escalonado(0) { LinhaExplicacao(SgeIcons.Cards, "Seu diário", "Suas turmas e componentes, com busca e filtros por situação.") }
+                                Escalonado(1) { LinhaExplicacao(SgeIcons.People, "Coordenação", "Visões por turma, componente e vínculo do professor.") }
+                                Escalonado(2) { LinhaExplicacao(SgeIcons.Settings, "Widgets", "Escolha o recorte e o formato para cada widget.") }
                             }
                             1 -> {
-                                LinhaExplicacao(SgeIcons.Globe, "1. Entre no SGE Web", "Use Servidor para seu diário ou Unidade escolar para a coordenação.")
-                                LinhaExplicacao(SgeIcons.Refresh, "2. Atualize os dados", "Na coordenação, abra Escola → Conteúdo Aplicado e carregue as turmas primeiro.")
-                                LinhaExplicacao(SgeIcons.Book, "3. Resolva no SGE", "O aplicativo só consulta. Os lançamentos e correções continuam no SGE.")
+                                Escalonado(0) { LinhaExplicacao(SgeIcons.Globe, "1. Entre no SGE Web", "Use Servidor para seu diário ou Unidade escolar para a coordenação.") }
+                                Escalonado(1) { LinhaExplicacao(SgeIcons.Refresh, "2. Atualize os dados", "Na coordenação, abra Escola → Conteúdo Aplicado e carregue as turmas primeiro.") }
+                                Escalonado(2) { LinhaExplicacao(SgeIcons.Book, "3. Resolva no SGE", "O aplicativo só consulta. Os lançamentos e correções continuam no SGE.") }
                             }
                             else -> {
-                                EstadoExplicado(EstadoGrupo.PENDENTE, "Há dias ou documentos pendentes conhecidos.")
-                                EstadoExplicado(EstadoGrupo.CONFERIR, "A leitura é parcial ou falta verificar algum módulo. * indica contagem parcial; — indica que não há contagem confirmada.")
-                                EstadoExplicado(EstadoGrupo.EM_DIA, "Todos os módulos consultados têm cobertura completa e nenhuma pendência.")
+                                Escalonado(0) { EstadoExplicado(EstadoGrupo.PENDENTE, "Há algo para resolver no SGE.") }
+                                Escalonado(1) { EstadoExplicado(EstadoGrupo.CONFERIR, "Leitura parcial: confira antes de confiar. * é contagem parcial; — não há contagem confirmada.") }
+                                Escalonado(2) { EstadoExplicado(EstadoGrupo.EM_DIA, "Módulos consultados sem nenhuma pendência.") }
                             }
                         }
                     }
@@ -89,11 +148,57 @@ fun TelaIntroducao(concluir: (Boolean) -> Unit) {
                     if (i == pagina) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)) }
             }
             if (pagina < 2) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pagina > 0) OutlinedButton(onClick = { pagina-- }) { Text("Voltar") }
-                Button(onClick = { pagina++ }, modifier = Modifier.weight(1f)) { Text("Continuar") }
+                if (pagina > 0) OutlinedButton(onClick = { escopo.launch { trocar(pagina - 1) } }) { Text("Voltar") }
+                Button(onClick = { escopo.launch { trocar(pagina + 1) } }, modifier = Modifier.weight(1f)) { Text("Continuar") }
             } else {
                 Button(onClick = { concluir(true) }, modifier = Modifier.fillMaxWidth()) { Text("Conectar ao SGE") }
                 TextButton(onClick = { concluir(false) }, modifier = Modifier.fillMaxWidth()) { Text("Ver meu painel") }
+            }
+        }
+    }
+}
+
+/** Cada linha entra em sequência (fade e subida curta). Com animações desligadas, aparece pronta. */
+@Composable
+private fun Escalonado(indice: Int, conteudo: @Composable () -> Unit) {
+    val contexto = LocalContext.current
+    val densidade = LocalDensity.current
+    val semMovimento = remember { Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val p = remember { Animatable(if (semMovimento) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!semMovimento) p.animateTo(1f, tween(360, delayMillis = 90 * indice, easing = SgeMotion.Entrada)) }
+    Box(Modifier.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * with(densidade) { 16.dp.toPx() } }) { conteudo() }
+}
+
+/** Três cartões de estado que se alinham ao entrar. Decorativo: fica oculto para o TalkBack. */
+@Composable
+private fun CartoesIntroducao() {
+    val contexto = LocalContext.current
+    // Com animações desligadas nas configurações de acessibilidade, os cartões já aparecem prontos.
+    val semMovimento = remember { Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var entrou by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entrou = true }
+    val p by animateFloatAsState(if (entrou || semMovimento) 1f else 0f, tween(600, easing = SgeMotion.Entrada), label = "cartoes")
+    val cartoes = listOf(
+        Triple("Pendências", MaterialTheme.colorScheme.error, "Chamada · 3 dias"),
+        Triple("A conferir", corAlerta(), "Planos · leitura parcial"),
+        Triple("Em dia", MaterialTheme.colorScheme.tertiary, "Conteúdo Aplicado"))
+    // Posição final de cada cartão (dp) e rotação; partem empilhados no centro.
+    val finais = listOf(Triple(14f, 26f, -6f), Triple(50f, 12f, -1f), Triple(86f, 0f, 4f))
+    Box(Modifier.fillMaxWidth().height(170.dp).clearAndSetSemantics { }, contentAlignment = Alignment.TopStart) {
+        cartoes.forEachIndexed { i, (titulo, cor, detalhe) ->
+            val (x, y, giro) = finais[i]
+            Surface(
+                modifier = Modifier
+                    .offset(x = (68f + (x - 68f) * p).dp, y = (30f + (y - 30f) * p).dp)
+                    .width(200.dp)
+                    .graphicsLayer { rotationZ = giro * p; alpha = (0.4f + 0.6f * p) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(titulo, style = MaterialTheme.typography.labelMedium, color = cor)
+                    Text(detalhe, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
     }
@@ -185,87 +290,218 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     papel: Int, aoPapel: (Int) -> Unit, lembrete: Boolean, aoLembrete: (Boolean) -> Unit,
     aoSobre: () -> Unit, aoSair: () -> Unit, aoLimpar: () -> Unit,
     aoHistorico: () -> Unit = {}, bloqueio: Boolean = false, aoBloqueio: (Boolean) -> Unit = {},
-    noturna: Boolean = false, aoNoturna: (Boolean) -> Unit = {}, statusNoturno: String = "", aoEconomia: ()->Unit = {}, aoBackup: ()->Unit = {}, aoAtualizacoes: ()->Unit = {}) {
+    noturna: Boolean = false, aoNoturna: (Boolean) -> Unit = {}, statusNoturno: String = "", aoEconomia: ()->Unit = {}, aoBackup: ()->Unit = {}, aoAtualizacoes: ()->Unit = {},
+    horarioLembrete: String = "17:00", aoEscolherHorarioLembrete: () -> Unit = {},
+    bimestre: Int = 0, aoBimestre: (Int) -> Unit = {}, aoRascunhos: () -> Unit = {}, aoPreenchimento: () -> Unit = {},
+    categoria: String? = null, aoCategoria: (String?) -> Unit = {}) {
     var confirmar by remember { mutableStateOf(0) }
+    var bimestreEscolhido by remember { mutableStateOf(bimestre) }
     var saude by remember { mutableStateOf(false) }
     val ctxUi = LocalContext.current
-    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 320.dp), modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Do seu jeito.", style = MaterialTheme.typography.displaySmall)
-                Text("Preferências reunidas por tema.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            GrupoAjustes("Coordenação") {
-                LinhaChave("Proteger coordenação", "Biometria e, no Android 11+, credencial do aparelho. Protege coordenação, SGE Web, diagnósticos e widgets; bloqueia novamente em segundo plano.", bloqueio, aoBloqueio)
-                HorizontalDivider()
-                LinhaChave("Verificação noturna", "No horário e nas condições escolhidos em Sincronização econômica, consulta turmas conhecidas. Exige sessão Unidade escolar; o Android pode adiar.", noturna, aoNoturna)
-                if (statusNoturno.isNotBlank()) Text(statusNoturno, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            GrupoAjustes("Aparência") {
-                Text("Tema", style = MaterialTheme.typography.titleSmall)
-                Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoTema)
-                Text("Cores", style = MaterialTheme.typography.titleSmall)
-                Segmentado(listOf("Neutras", "Do sistema"), cor, aoCor)
-            }
-        }
-        item {
-            GrupoAjustes("Seu espaço") {
-                Text("Como você usa o app", style = MaterialTheme.typography.titleSmall)
-                Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoPapel)
-                Text(when (papel) { 1 -> "Mostra só seu diário; Coordenação fica oculta."
-                    2 -> "Mostra só Coordenação; seu diário pessoal fica oculto."
-                    else -> "Mostra seu diário e Coordenação." },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            GrupoAjustes("Lembrete diário") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Resumo às 17h", style = MaterialTheme.typography.titleSmall)
-                        Text("Última consulta e variação desde o lembrete anterior.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Tela inicial curta (só as categorias); cada categoria abre a própria página.
+    AnimatedContent(targetState = categoria, label = "ajustes",
+        transitionSpec = {
+            SgeMotion.lateral(if (targetState != null) 1 else -1, fracaoEntra = 3, fracaoSai = 5)
+        }) { cat ->
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        when (cat) {
+            null -> {
+                // Blocos como nos Ajustes do iPhone: o dia a dia primeiro, depois aparência e conta, por último ajuda.
+                BlocosAjustes.forEach { bloco ->
+                    CartaoAjustes {
+                        bloco.mapNotNull { id -> CategoriasAjustes.firstOrNull { it.id == id } }.forEachIndexed { i, c ->
+                            if (i > 0) DivisorAjuste()
+                            LinhaAjuste(c.titulo, if (c.id == CategoriaAjustes.SOBRE) "SGE Diário $versao · atualizações" else c.resumo, c.icone) { aoCategoria(c.id) }
+                        }
                     }
-                    Switch(checked = lembrete, onCheckedChange = aoLembrete)
+                }
+                NotaAjustes("O aplicativo consulta os dados do SGE. Lançamentos e correções são feitos pelo usuário no próprio SGE.")
+            }
+
+            CategoriaAjustes.CONTA -> {
+                GrupoAjustes("Dados") {
+                    CartaoAjustes {
+                        LinhaAjuste("Backup e restauração", "Salvar e recuperar dados sem senha ou sessão", SgeIcons.Export, aoBackup)
+                    }
+                }
+                GrupoAjustes("Sessão e segurança") {
+                    CartaoAjustes {
+                        LinhaChave("Proteger coordenação", "Biometria ou credencial do aparelho para a coordenação, o SGE Web, os diagnósticos e os widgets.", bloqueio, aoBloqueio)
+                        DivisorAjuste()
+                        LinhaAjuste("Sair do SGE", "Encerra a sessão neste aparelho", SgeIcons.Globe) { confirmar = 1 }
+                        DivisorAjuste()
+                        LinhaAjuste("Apagar dados locais", "Painéis, histórico, vínculos e diagnósticos guardados aqui", SgeIcons.Close) { confirmar = 2 }
+                    }
                 }
             }
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) { Text("Acesso rápido", style = MaterialTheme.typography.titleLarge) }
-        item { LinhaAjuste("Histórico semanal", "Consultas e contagens dos últimos sete dias", SgeIcons.Clock, aoHistorico) }
-        item { LinhaAjuste("Galeria de widgets", "Seis formatos e recortes independentes", SgeIcons.Cards, aoWidgets) }
-        item { LinhaAjuste("Como interpretar", "Módulos, estados e símbolos", SgeIcons.Info, aoAjuda) }
-        item { LinhaAjuste("Ver introdução", "O funcionamento do app em três passos", SgeIcons.Book, aoIntroducao) }
-        item { LinhaAjuste("Diagnóstico único", "Professor, coordenação, perfil e agendamentos", SgeIcons.Settings, aoDiagnostico) }
-        item { LinhaAjuste("Saúde do app", "Última consulta, falhas recentes e reparo", SgeIcons.Info, abrir = { saude = true }) }
-        item { LinhaAjuste("Sincronização econômica", "Intervalo, rede, bateria e horário noturno", SgeIcons.Refresh, aoEconomia) }
-        item { LinhaAjuste("Backup e restauração", "Salvar e recuperar dados sem senha ou sessão", SgeIcons.Export, aoBackup) }
-        item { LinhaAjuste("Atualizações do app", "Verificar, baixar e instalar por aqui", SgeIcons.Refresh, aoAtualizacoes) }
-        item(span = { GridItemSpan(maxLineSpan) }) { Text("Privacidade e acessibilidade", style = MaterialTheme.typography.titleLarge) }
-        item { CartaoChave("Modo privacidade", "Esconde o app na tela de recentes, bloqueia capturas e mostra professores só com iniciais.", SgeUi.privacidade) { SgeUi.definir(ctxUi, SgeUi.PRIVACIDADE, it) } }
-        item { CartaoChave("Fonte maior", "Aumenta os textos do app em cerca de 30%.", SgeUi.fonteGrande) { SgeUi.definir(ctxUi, SgeUi.FONTE_GRANDE, it) } }
-        item { CartaoChave("Alto contraste", "Textos e contornos mais fortes; o estado também aparece em texto e ícone.", SgeUi.altoContraste) { SgeUi.definir(ctxUi, SgeUi.ALTO_CONTRASTE, it) } }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                Text("Teclado (notebook ou tablet): Ctrl+R atualiza · Ctrl+F busca · Ctrl+1 Seu diário · Ctrl+2 Coordenação.",
-                    Modifier.fillMaxWidth().padding(15.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            CategoriaAjustes.SINCRONIZACAO -> {
+                GrupoAjustes("Consultas") {
+                    CartaoAjustes {
+                        LinhaAjuste("Sincronização econômica", "Intervalo, rede, bateria e horário noturno", SgeIcons.Refresh, aoEconomia)
+                        DivisorAjuste()
+                        LinhaChave("Verificação noturna", "Consulta as turmas da escola no horário escolhido em Sincronização econômica. Exige o perfil Unidade escolar.", noturna, aoNoturna)
+                        if (statusNoturno.isNotBlank()) Text(statusNoturno, Modifier.padding(12.dp, 0.dp, 12.dp, 10.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                GrupoAjustes("Rede") {
+                    SecaoExtras(parte = PARTE_ECONOMIA)
+                }
+                GrupoAjustes("Turmas e bimestre") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        val ctxTurmas = LocalContext.current
+                        Text("Escolarização (ex.: 13.01) entra sempre. As demais só se você ativar.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        listOf("DIVERSIFICADA" to "Diversificadas (ex.: 115.09)", "AEE" to "AEE (ex.: 1111.01)").forEach { (categoriaTurma, titulo) ->
+                            var ativa by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeEscopo.ativa(ctxTurmas, categoriaTurma)) }
+                            val mudarEscopo: (Boolean) -> Unit = {
+                                ativa = it
+                                br.to.seduc.sgediariowidget.data.SgeEscopo.salvar(ctxTurmas, categoriaTurma, it)
+                                br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctxTurmas)
+                            }
+                            Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(ativa, aoMudar = mudarEscopo), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(titulo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Switch(checked = ativa, onCheckedChange = null)
+                            }
+                        }
+                        run {
+                            var pi by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeEscopo.incluiProjetoIntegrador(ctxTurmas)) }
+                            val mudarPi: (Boolean) -> Unit = {
+                                pi = it
+                                br.to.seduc.sgediariowidget.data.SgeEscopo.salvarProjetoIntegrador(ctxTurmas, it)
+                                br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctxTurmas)
+                            }
+                            Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(pi, aoMudar = mudarPi), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Projeto Integrador", style = MaterialTheme.typography.bodyMedium)
+                                    Text("Oculto por padrão. Ative para verificar chamada, conteúdo e planos dele também.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = pi, onCheckedChange = null)
+                            }
+                        }
+                        HorizontalDivider()
+                        Text("Bimestre do painel", style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "Atual", 1 to "1º", 2 to "2º", 3 to "3º", 4 to "4º", 5 to "Todos").forEach { (valor, rotulo) ->
+                                FilterChip(selected = bimestreEscolhido == valor, onClick = {
+                                    bimestreEscolhido = valor; aoBimestre(valor)
+                                    android.widget.Toast.makeText(ctxUi, "Bimestre: $rotulo. Toque em atualizar para carregar.", android.widget.Toast.LENGTH_SHORT).show()
+                                }, label = { Text(rotulo) })
+                            }
+                        }
+                    }
+                }
+                GrupoAjustes("Frequência entre componentes") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        var periodoConsistencia by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.PeriodoConsistencia.ler(ctxUi)) }
+                        Text("Coordenação: período comparado ao procurar presença numa aula e falta em outra no mesmo dia. Semana é o padrão; mês e bimestre demoram mais.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            br.to.seduc.sgediariowidget.data.PeriodoConsistencia.entries.forEach { p ->
+                                FilterChip(selected = periodoConsistencia == p, onClick = {
+                                    periodoConsistencia = p
+                                    br.to.seduc.sgediariowidget.data.PeriodoConsistencia.salvar(ctxUi, p)
+                                }, label = { Text("${p.titulo} · ${p.resumo}") })
+                            }
+                        }
+                    }
+                }
+            }
+
+            CategoriaAjustes.DIARIO -> {
+                GrupoAjustes("Lançamento") {
+                    CartaoAjustes {
+                        LinhaAjuste("Lançar aula", "Chamada e conteúdo sem internet; envie ao SGE depois", SgeIcons.Book, aoPreenchimento)
+                    }
+                }
+                GrupoAjustes("Acompanhamento") {
+                    CartaoAjustes {
+                        LinhaAjuste("Histórico e ranking semanal", "Comparação por módulo nas últimas quatro semanas", SgeIcons.Clock, aoHistorico)
+                    }
+                }
+            }
+
+            CategoriaAjustes.NOTIFICACOES -> {
+                GrupoAjustes("Alertas") {
+                    SecaoExtras(parte = PARTE_ALERTAS)
+                    CartaoAjustes {
+                        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Lembrete diário", style = MaterialTheme.typography.titleSmall)
+                                Text("Resumo da última consulta, só quando há pendências.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = aoEscolherHorarioLembrete, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
+                                    Text("Horário: $horarioLembrete")
+                                }
+                            }
+                            Switch(checked = lembrete, onCheckedChange = aoLembrete)
+                        }
+                    }
+                }
+            }
+
+            CategoriaAjustes.PERSONALIZACAO -> {
+                GrupoAjustes("Tela inicial") {
+                    CartaoAjustes {
+                        LinhaAjuste("Galeria de widgets", "Seis formatos e recortes independentes", SgeIcons.Cards, aoWidgets)
+                    }
+                }
+                GrupoAjustes("Aparência") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        Text("Tema", style = MaterialTheme.typography.titleSmall)
+                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoTema)
+                        Text("Cores", style = MaterialTheme.typography.titleSmall)
+                        // Ordem na tela: Verde, Lavanda, Do sistema (valores gravados: 0, 2, 1).
+                        val ordemCores = listOf(EstiloCor.VERDE, EstiloCor.LAVANDA, EstiloCor.SISTEMA)
+                        Segmentado(listOf("Verde", "Lavanda", "Do sistema"), ordemCores.indexOf(cor).coerceAtLeast(0)) { aoCor(ordemCores[it]) }
+                    }
+                }
+                GrupoAjustes("Como você usa o app") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(10.dp)) {
+                        Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoPapel)
+                        if (papel != 1) SecaoExtras(parte = PARTE_COORDENACAO)
+                        Text(when (papel) { 1 -> "Mostra só o seu diário. A aba Coordenação fica oculta."
+                            2 -> "Mostra só a coordenação. O seu diário pessoal fica oculto."
+                            else -> "Mostra o seu diário e a coordenação." },
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                GrupoAjustes("Acessibilidade e privacidade") {
+                    CartaoAjustes {
+                        LinhaChave("Modo privacidade", "Esconde o app nos recentes, bloqueia capturas e mostra professores só com iniciais.", SgeUi.privacidade) { SgeUi.definir(ctxUi, SgeUi.PRIVACIDADE, it) }
+                        DivisorAjuste()
+                        LinhaChave("Fonte maior", "Aumenta os textos do app em cerca de 30%.", SgeUi.fonteGrande) { SgeUi.definir(ctxUi, SgeUi.FONTE_GRANDE, it) }
+                        DivisorAjuste()
+                        LinhaChave("Alto contraste", "Textos e contornos mais fortes.", SgeUi.altoContraste) { SgeUi.definir(ctxUi, SgeUi.ALTO_CONTRASTE, it) }
+                    }
+                    NotaAjustes("Teclado: Ctrl+R atualiza · Ctrl+F busca · Ctrl+1 Seu diário · Ctrl+2 Coordenação.")
+                }
+            }
+
+            CategoriaAjustes.AJUDA -> {
+                CartaoAjustes {
+                    LinhaAjuste("Como interpretar", "Módulos, estados e símbolos", SgeIcons.Info, aoAjuda)
+                    DivisorAjuste()
+                    LinhaAjuste("Ver introdução", "O funcionamento do app em três passos", SgeIcons.Book, aoIntroducao)
+                    DivisorAjuste()
+                    LinhaAjuste("Saúde do app", "Última consulta por módulo, falhas recentes e botão reparar", SgeIcons.Alert) { saude = true }
+                    DivisorAjuste()
+                    LinhaAjuste("Diagnóstico único", "Professor, coordenação, perfil e agendamentos em um só texto", SgeIcons.Settings, aoDiagnostico)
+                }
+            }
+
+            CategoriaAjustes.SOBRE -> {
+                CartaoAjustes {
+                    LinhaAjuste("Atualizações do app", "Verificar, baixar e instalar por aqui", SgeIcons.Refresh, aoAtualizacoes)
+                    DivisorAjuste()
+                    LinhaAjuste("Versão", "SGE Diário $versao · créditos, privacidade e licenças", SgeIcons.User, aoSobre)
+                }
+                NotaAjustes("Atalho rápido: mantenha pressionado o ícone do app ou adicione “Meu diário” ao Painel rápido do Android.")
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { Text("Sessão e dados locais", style = MaterialTheme.typography.titleLarge) }
-        item { LinhaAjuste("Sair do SGE", "Encerra a sessão neste aparelho", SgeIcons.Globe, { confirmar = 1 }, perigo = true) }
-        item { LinhaAjuste("Apagar dados locais", "Painéis, histórico, vínculos e diagnósticos guardados aqui", SgeIcons.Close, { confirmar = 2 }, perigo = true) }
-        item { LinhaAjuste("Sobre", "Versão, créditos, privacidade e licenças", SgeIcons.User, aoSobre) }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("SGE Diário · $versao", style = MaterialTheme.typography.labelLarge)
-                Text("O aplicativo consulta os dados do SGE. Lançamentos e correções são feitos pelo usuário no próprio SGE.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    }
     }
     if (saude) SaudeDialog { saude = false }
     if (confirmar != 0) AlertDialog(onDismissRequest = { confirmar = 0 },
@@ -277,52 +513,78 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
 }
 
 @Composable private fun LinhaChave(titulo: String, texto: String, marcado: Boolean, aoMudar: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(12.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().linhaInterruptor(marcado, aoMudar = aoMudar).padding(12.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(titulo, style = MaterialTheme.typography.titleSmall)
             Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = marcado, onCheckedChange = aoMudar)
+        Switch(checked = marcado, onCheckedChange = null)
     }
 }
 
+data class CategoriaAjuste(val id: String, val titulo: String, val resumo: String, val icone: ImageVector)
+
+object CategoriaAjustes {
+    const val CONTA = "conta"
+    const val DIARIO = "diario"
+    const val NOTIFICACOES = "notificacoes"
+    const val SINCRONIZACAO = "sincronizacao"
+    const val PERSONALIZACAO = "personalizacao"
+    const val AJUDA = "ajuda"
+    const val SOBRE = "sobre"
+    fun titulo(id: String?) = CategoriasAjustes.firstOrNull { it.id == id }?.titulo
+}
+
+val CategoriasAjustes = listOf(
+    CategoriaAjuste(CategoriaAjustes.DIARIO, "Diário e lançamentos", "Lançar aula (chamada e conteúdo) e histórico", SgeIcons.Book),
+    CategoriaAjuste(CategoriaAjustes.SINCRONIZACAO, "Sincronização", "Intervalo, economia, turmas e bimestre", SgeIcons.Refresh),
+    CategoriaAjuste(CategoriaAjustes.NOTIFICACOES, "Notificações", "Alertas de pendência e lembrete diário", SgeIcons.Alert),
+    CategoriaAjuste(CategoriaAjustes.CONTA, "Conta e dados", "Backup, sessão e segurança", SgeIcons.User),
+    CategoriaAjuste(CategoriaAjustes.PERSONALIZACAO, "Personalização", "Widgets, tema, uso do app e acessibilidade", SgeIcons.Cards),
+    CategoriaAjuste(CategoriaAjustes.AJUDA, "Ajuda e diagnóstico", "Legendas, introdução, saúde do app e diagnóstico", SgeIcons.Info),
+    CategoriaAjuste(CategoriaAjustes.SOBRE, "Sobre", "Atualizações e versão", SgeIcons.Document),
+)
+
+/** Ordem dos blocos na tela inicial dos Ajustes. */
+private val BlocosAjustes = listOf(
+    listOf(CategoriaAjustes.DIARIO, CategoriaAjustes.SINCRONIZACAO, CategoriaAjustes.NOTIFICACOES),
+    listOf(CategoriaAjustes.PERSONALIZACAO, CategoriaAjustes.CONTA),
+    listOf(CategoriaAjustes.AJUDA, CategoriaAjustes.SOBRE),
+)
+
+/** Grupo no estilo dos Ajustes do iOS/Android: título pequeno acima dos cartões. */
 @Composable private fun GrupoAjustes(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
-        border = androidx.compose.foundation.BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
-            conteudo()
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(titulo.uppercase(), Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        conteudo()
     }
 }
 
-@Composable private fun CartaoChave(titulo: String, texto: String, marcado: Boolean, aoMudar: (Boolean) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
-        border = androidx.compose.foundation.BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(15.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(titulo, style = MaterialTheme.typography.titleSmall)
-                Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = marcado, onCheckedChange = aoMudar)
-        }
+@Composable private fun CartaoAjustes(modifier: Modifier = Modifier.padding(8.dp),
+    arranjo: Arrangement.Vertical = Arrangement.Top, conteudo: @Composable ColumnScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier, verticalArrangement = arranjo, content = conteudo)
     }
 }
 
-@Composable private fun LinhaAjuste(titulo: String, texto: String, icone: ImageVector, abrir: () -> Unit, perigo: Boolean = false) {
-    val tintaIcone = if (perigo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Surface(onClick = abrir, color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
-        border = androidx.compose.foundation.BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 132.dp).padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icone, null, Modifier.size(21.dp), tint = tintaIcone)
-                Spacer(Modifier.weight(1f))
-                Icon(SgeIcons.Chevron, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(titulo, style = MaterialTheme.typography.titleSmall, color = if (perigo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+@Composable private fun DivisorAjuste() {
+    HorizontalDivider(Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+}
+
+@Composable private fun NotaAjustes(texto: String) {
+    Text(texto, Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable private fun LinhaAjuste(titulo: String, texto: String, icone: ImageVector, abrir: () -> Unit) {
+    TextButton(onClick = abrir, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp, 14.dp)) {
+        Icon(icone, null, Modifier.size(23.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(SgeIcons.Chevron, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

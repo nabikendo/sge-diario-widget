@@ -1,11 +1,13 @@
 package br.to.seduc.sgediariowidget
 
+import java.time.LocalDate
 import android.os.Build
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -17,27 +19,37 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import br.to.seduc.sgediariowidget.data.*
 import br.to.seduc.sgediariowidget.widget.TipoWidget
 
-data class PedidoWidget(val fonte: FontePainel, val por: Agrupamento, val grupo: String, val evento: Long = System.nanoTime())
+data class PedidoWidget(val fonte: FontePainel, val por: Agrupamento, val grupo: String, val evento: Long = System.nanoTime(), val modulo: Int = -1)
 private data class RotaSge(val aba: Int, val pagina: String?, val grupo: GrupoPendencias?, val fonte: FontePainel)
+
+/** Turma → disciplinas em que o professor do grupo leciona (vínculos já lidos do horário). */
+fun paresDoProfessor(g: GrupoPendencias, docentes: PainelDocentes): Map<String, Set<String>> =
+    docentes.vinculos.filter { it.docente.id in g.professorIds && it.turmaId in g.turmaIds }
+        .groupBy({ it.turmaId }, { it.componente }).mapValues { it.value.toSet() }
 
 @Composable
 fun AppDiario(
-    web: WebView, painel: PainelSge, coord: CoordPainel, docentes: PainelDocentes, conhecidas: List<Pair<String, String>>,
+    web: WebView, painel: PainelSge, coordTotal: CoordPainel, docentes: PainelDocentes, conhecidas: List<Pair<String, String>>,
     introduzir: Boolean, pedido: PedidoWidget?, tema: Int, cor: Int, versao: String,
     aoTema: (Int) -> Unit, aoCor: (Int) -> Unit, aoIntroduzido: () -> Unit,
     aoSincronizarPessoal: () -> Unit, aoVerificarTurmas: (List<String>) -> Unit, aoCarregarTurmas: () -> Unit,
@@ -50,13 +62,47 @@ fun AppDiario(
     historico: List<DiaHistorico> = emptyList(), perfil: PerfilSge = PerfilSge.DESCONHECIDO,
     bloqueioCoord: Boolean = false, coordDesbloqueada: Boolean = false, aoDesbloquear: () -> Unit = {},
     aoBloqueio: (Boolean) -> Unit = {}, noturna: Boolean = false, aoNoturna: (Boolean) -> Unit = {}, statusNoturno: String = "",
-    aoPdf: (GrupoPendencias, FontePainel, String) -> Unit = { _, _, _ -> }, recursos: RecursosSge = RecursosSge(),
-    modoComputadorWeb: Boolean = false, aoModoComputadorWeb: (Boolean) -> Unit = {}
+    aoPdf: (GrupoPendencias, FontePainel, String) -> Unit = { _, _, _ -> },
+    aoPdfContato: (GrupoPendencias, FontePainel, String) -> Unit = { _, _, _ -> }, recursos: RecursosSge = RecursosSge(),
+    horarioLembrete: String = "17:00", aoEscolherHorarioLembrete: () -> Unit = {},
+    modoComputador: Boolean = true, aoModoComputador: (Boolean) -> Unit = {},
+    aoAtalhoSge: (String, String, String, Int, List<String>, String) -> Unit = { _, _, _, _, _, _ -> },
+    pedidoHandoff: PedidoHandoff? = null, aoContextoHandoff: (ContextoHandoff?) -> Unit = {},
+    semana: LocalDate = LocalDate.now(), aoSemana: (LocalDate) -> Unit = {},
+    aoCsv: (GrupoPendencias) -> Unit = {}, aoTrocarPerfil: () -> Unit = {},
+    aoSincronizarRapido: () -> Unit = {}
 ) {
     val visiveis = remember(papel) { when (papel) { 1 -> setOf(0, 2); 2 -> setOf(1, 2); else -> setOf(0, 1, 2) } }
     var aba by rememberSaveable { mutableStateOf(if (papel == 2) 1 else 0) }
     LaunchedEffect(papel, aba) { if (aba !in visiveis) aba = visiveis.first() }
     var pagina by rememberSaveable { mutableStateOf<String?>(null) }
+    // Pilha das páginas abertas a partir de outra página (ex.: Ajustes › Sincronização › Economia), separadas por "|".
+    var pilhaPaginas by rememberSaveable { mutableStateOf("") }
+    var categoriaAjustes by rememberSaveable { mutableStateOf<String?>(null) }
+    var avancando by remember { mutableStateOf(true) }
+    fun abrirPagina(destino: String) {
+        avancando = true
+        pagina?.let { atual -> pilhaPaginas = if (pilhaPaginas.isEmpty()) atual else "$pilhaPaginas|$atual" }
+        pagina = destino
+    }
+    /** Volta um nível: categoria dos Ajustes → raiz dos Ajustes; subpágina → página de origem. */
+    fun voltarPagina() {
+        avancando = false
+        if (pagina == "ajustes" && categoriaAjustes != null) { categoriaAjustes = null; return }
+        val anterior = pilhaPaginas.substringAfterLast('|').ifEmpty { null }
+        pilhaPaginas = if ('|' in pilhaPaginas) pilhaPaginas.substringBeforeLast('|') else ""
+        pagina = anterior
+    }
+    // "Só o que é meu": na Coordenação, só turmas/componentes que também estão no diário pessoal.
+    val ctxExtras = LocalContext.current
+    var soMeu by remember { mutableStateOf(SgeExtras.ler(ctxExtras).soMeu) }
+    LaunchedEffect(pagina) { soMeu = SgeExtras.ler(ctxExtras).soMeu }
+    val coord = remember(coordTotal, painel, soMeu) {
+        val meus = painel.turmas.map(::chaveResultado).toSet()
+        if (!soMeu || meus.isEmpty()) coordTotal
+        else coordTotal.copy(turmas = coordTotal.turmas.map { t -> t.copy(disciplinas = t.disciplinas.filter { chaveResultado(it) in meus }) }
+            .filter { it.disciplinas.isNotEmpty() })
+    }
     var intro by rememberSaveable { mutableStateOf(introduzir) }
     var porPessoal by rememberSaveable { mutableStateOf(Agrupamento.TURMA) }
     var porCoord by rememberSaveable { mutableStateOf(Agrupamento.TURMA) }
@@ -67,7 +113,6 @@ fun AppDiario(
     var vincular by remember { mutableStateOf<ResultadoTurma?>(null) }
     var filtroPessoal by remember { mutableStateOf(FiltroAvancado()) }
     var filtroCoord by remember { mutableStateOf(FiltroAvancado()) }
-    var confirmarModoComputador by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(recursos.filtros) {
         recursos.filtros[FontePainel.PESSOAL]?.let { filtroPessoal = it }
         recursos.filtros[FontePainel.COORDENACAO]?.let { filtroCoord = it }
@@ -77,6 +122,10 @@ fun AppDiario(
     val rsCoord = coord.turmas.flatMap { it.disciplinas }
     val focus = LocalFocusManager.current
     val largo = LocalConfiguration.current.screenWidthDp >= 840
+    val ctxApp = LocalContext.current
+    var bimestreAjustes by remember { mutableStateOf(SgeBimestre.ler(ctxApp)) }
+    // Com o teclado aberto (login no SGE Web) a pílula sai de cena para não espremer a página.
+    val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val saveable = rememberSaveableStateHolder()
     fun grupos(fonte: FontePainel, por: Agrupamento): List<GrupoPendencias> {
         val rs = if (fonte == FontePainel.PESSOAL) painel.turmas else coord.turmas.flatMap { it.disciplinas }
@@ -88,8 +137,15 @@ fun AppDiario(
         pedido?.let { p ->
             aba = if (p.fonte == FontePainel.COORDENACAO) 1 else 0
             if (aba == 1) porCoord = p.por else porPessoal = if (p.por == Agrupamento.PROFESSOR) Agrupamento.TURMA else p.por
-            pagina = null; fonteDetalhe = p.fonte
+            pagina = null
+            fonteDetalhe = p.fonte
+            origemDetalhe = null
+            moduloDetalhe = p.modulo
             detalhe = grupos(p.fonte, p.por).firstOrNull { it.chave == p.grupo }
+            if (p.modulo >= 0 && detalhe == null) {
+                val recorte = FiltroAvancado(modulo = p.modulo)
+                if (p.fonte == FontePainel.COORDENACAO) filtroCoord = recorte else filtroPessoal = recorte
+            }
         }
     }
     LaunchedEffect(painel, coord, docentes) {
@@ -99,37 +155,91 @@ fun AppDiario(
         }
     }
     val autorizado = !bloqueioCoord || coordDesbloqueada
-    val protegida = !autorizado && ((pagina == null && (aba == 1 || aba == 2 || (detalhe != null && fonteDetalhe == FontePainel.COORDENACAO))) || pagina in setOf("mapa", "lote", "organizacao", "backup"))
+    val protegida = !autorizado && ((pagina == null && (aba == 1 || aba == 2 || (detalhe != null && fonteDetalhe == FontePainel.COORDENACAO))) || pagina in setOf("mapa", "lote", "organizacao", "backup", "semana", "frequencia"))
+    LaunchedEffect(pedidoHandoff) {
+        val contexto = pedidoHandoff?.contexto ?: return@LaunchedEffect
+        if (contexto.aba !in visiveis) return@LaunchedEffect
+        aba = contexto.aba
+        pagina = if (contexto.semana != null) "semana" else null
+        detalhe = null
+        origemDetalhe = null
+        moduloDetalhe = -1
+        if (aba == 1) filtroCoord = filtroCoord.copy(modulo = contexto.modulo)
+        else filtroPessoal = filtroPessoal.copy(modulo = contexto.modulo)
+    }
     val webVisivel = aba == 2 && pagina == null && detalhe == null && !intro && autorizado
     LaunchedEffect(webVisivel) { aoWebVisivel(webVisivel) }
+    SideEffect {
+        val contexto = when {
+            !autorizado || intro || aba !in 0..1 -> null
+            pagina == "semana" -> ContextoHandoff(1, semana = semana)
+            pagina == null && detalhe == null ->
+                ContextoHandoff(aba, if (aba == 1) filtroCoord.modulo else filtroPessoal.modulo)
+            else -> null
+        }
+        aoContextoHandoff(contexto)
+    }
+    LaunchedEffect(pagina) { if (pagina == null) { pilhaPaginas = ""; categoriaAjustes = null } }
     BackHandler(enabled = intro || pagina != null || detalhe != null || aba != 0) {
         when { intro -> { intro = false; aoIntroduzido() }
-            pagina != null -> pagina = null
+            pagina != null -> voltarPagina()
             detalhe != null -> { detalhe = null; pagina = origemDetalhe; origemDetalhe = null }
             aba == 2 && web.canGoBack() -> web.goBack()
             else -> aba = 0 }
     }
     val titulo = when {
-        pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "ajustes" -> "Ajustes"; pagina == "ajuda" -> "Como interpretar"
-        pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
+        pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" || pagina == "lancamento" || pagina == "chamada" -> "Lançar aula"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
+        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
     }
     val cabecalhoNaTela = pagina == null && detalhe == null && aba != 2
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         // Com a introdução aberta, o app por trás fica desfocado (Android 12+).
         Row(Modifier.fillMaxSize().then(if (intro && Build.VERSION.SDK_INT >= 31) Modifier.blur(22.dp) else Modifier)) {
         if (largo) RailDiario(aba, visiveis) { focus.clearFocus(); pagina = null; detalhe = null; aba = it }
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (pagina != null || detalhe != null) IconButton(onClick = { if (pagina != null) pagina = null else { detalhe = null; pagina = origemDetalhe; origemDetalhe = null } }) {
+                if (pagina != null || detalhe != null) IconButton(onClick = { if (pagina != null) voltarPagina() else { detalhe = null; pagina = origemDetalhe; origemDetalhe = null } }) {
                     Icon(SgeIcons.Back, "Voltar", Modifier.size(21.dp))
                 } else if (!cabecalhoNaTela) Icon(SgeIcons.Book, null, Modifier.padding(12.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
                 val emDetalhe = detalhe != null && pagina == null && !largo
-                if (cabecalhoNaTela) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
-                    Text(if (emDetalhe) titulo.uppercase() else titulo,
+                if (cabecalhoNaTela) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f).widthIn(min = 72.dp), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
+                    Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = if (emDetalhe) MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp) else MaterialTheme.typography.titleMedium)
-                    if (!emDetalhe) SeloPerfil(perfil)
+                    if (!emDetalhe && perfil == PerfilSge.EXPIRADO) SeloPerfil(perfil)
                 }
-                if (webVisivel) IconButton(onClick = aoCopiarPagina) { Icon(SgeIcons.Export, "Copiar estrutura da página", Modifier.size(20.dp)) }
+                if (webVisivel) {
+                    val compacto = PaddingValues(horizontal = 8.dp)
+                    if (largo) {
+                        TextButton(onClick = { aoModoComputador(!modoComputador) }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(if (modoComputador) "Celular" else "Computador", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(onClick = aoCopiarPagina, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Copiar página", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                        var menuAutomacao by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { menuAutomacao = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Matriz", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            }
+                            DropdownMenu(expanded = menuAutomacao, onDismissRequest = { menuAutomacao = false }) {
+                                ItensMenuAutomacao({ menuAutomacao = false }) { pagina = "lancamento" }
+                            }
+                        }
+                    } else {
+                        // Em telas estreitas, as duas ações ficam num único menu e o título mantém o espaço dele.
+                        var menuWeb by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { menuWeb = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Opções", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            }
+                            DropdownMenu(expanded = menuWeb, onDismissRequest = { menuWeb = false }) {
+                                DropdownMenuItem(text = { Text(if (modoComputador) "Modo celular" else "Modo computador") }, onClick = { menuWeb = false; aoModoComputador(!modoComputador) })
+                                DropdownMenuItem(text = { Text("Copiar página") }, onClick = { menuWeb = false; aoCopiarPagina() })
+                                ItensMenuAutomacao({ menuWeb = false }) { pagina = "lancamento" }
+                            }
+                        }
+                    }
+                }
                 if (emDetalhe) {
                     var menuTopo by remember { mutableStateOf(false) }
                     Box {
@@ -139,11 +249,13 @@ fun AppDiario(
                             val recorteTopo = if (filtroTopo.ativo) descreverFiltro(filtroTopo, docentes) else ""
                             DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuTopo = false; detalhe?.let { aoCompartilhar(it, recorteTopo) } })
                             DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuTopo = false; detalhe?.let { aoPdf(it, fonteDetalhe, recorteTopo) } })
+                            DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuTopo = false; detalhe?.let { aoPdfContato(it, fonteDetalhe, recorteTopo) } })
+                            DropdownMenuItem(text = { Text("Planilha (CSV)") }, onClick = { menuTopo = false; detalhe?.let { aoCsv(it) } })
                         }
                     }
                 } else {
-                IconButton(onClick = { focus.clearFocus(); pagina = "ajuda" }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
-                IconButton(onClick = { focus.clearFocus(); pagina = "ajustes" }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajuda") abrirPagina("ajuda") }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajustes") abrirPagina("ajustes") }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
                 }
             }
             val avisoPerfil = when {
@@ -151,24 +263,20 @@ fun AppDiario(
                 aba == 1 && perfil == PerfilSge.PROFESSOR -> "O SGE está no perfil Servidor. Para verificar turmas, troque para Unidade escolar no SGE Web."
                 else -> null
             }
-            if (avisoPerfil != null && pagina == null && detalhe == null) Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
-                Text(avisoPerfil, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
-            if (webVisivel) Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer
-            ) {
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Versão para computador", style = MaterialTheme.typography.labelLarge)
-                        Text("Use-a para acessar o seletor de ano letivo.", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+            AnimatedVisibility(visible = avisoPerfil != null && pagina == null && detalhe == null,
+                enter = SgeMotion.abrirBloco(), exit = SgeMotion.fecharBloco()) {
+                avisoPerfil?.let { msg ->
+                    Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text(msg, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { aba = 2; aoTrocarPerfil() }) { Text("Trocar de perfil") }
+                        }
                     }
-                    Switch(checked = modoComputadorWeb, onCheckedChange = { confirmarModoComputador = it },
-                        modifier = Modifier.semantics { contentDescription = "Usar versão para computador" })
                 }
+            }
+            if (aba == 1 && pagina == null && detalhe == null && painel.turmas.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                PilulaFiltro(soMeu, { soMeu = !soMeu; SgeExtras.salvar(ctxExtras, SgeExtras.ler(ctxExtras).copy(soMeu = soMeu)) }) { Text("Só o que é meu") }
             }
             Box(Modifier.weight(1f)) {
                 // O documento do SGE permanece anexado para preservar sessão, rolagem e navegação.
@@ -176,64 +284,79 @@ fun AppDiario(
                     it.visibility = if (webVisivel) View.VISIBLE else View.INVISIBLE
                     it.importantForAccessibility = if (webVisivel) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 })
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (pagina != null || (detalhe != null && !largo)) 820.dp else 1440.dp).fillMaxSize()) {
-                if (protegida) TelaCoordenacaoProtegida(aoDesbloquear) else AnimatedContent(targetState = RotaSge(aba, pagina, detalhe, fonteDetalhe),
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (detalhe != null && !largo) 820.dp else 1440.dp).fillMaxSize()) {
+                if (protegida) TelaCoordenacaoProtegida(aoDesbloquear) else AnimatedContent(targetState = RotaSge(aba, null, detalhe, fonteDetalhe),
                     contentKey = { it.pagina ?: if (largo && it.aba != 2) "aba:${it.aba}" else it.grupo?.let { g -> "detalhe:${g.chave}" } ?: "aba:${it.aba}" },
-                    transitionSpec = { (fadeIn(tween(SgeMotion.duration(170))) + slideInHorizontally(tween(SgeMotion.duration(200))) { it / 14 }) togetherWith fadeOut(tween(SgeMotion.duration(100))) },
+                    transitionSpec = {
+                        when {
+                            // Abrir uma turma: entra pela direita, como uma página nova.
+                            !largo && initialState.grupo == null && targetState.grupo != null -> SgeMotion.avancar()
+                            // Voltar da turma: o painel volta da esquerda e a turma sai pela direita.
+                            !largo && initialState.grupo != null && targetState.grupo == null -> SgeMotion.voltar()
+                            // Trocar de aba: desliza para o lado da aba escolhida.
+                            initialState.aba != targetState.aba -> SgeMotion.lateral(if (targetState.aba > initialState.aba) 1 else -1)
+                            else -> SgeMotion.suave()
+                        }
+                    },
                     label = "navegacao") { rota ->
                     when {
-                        rota.pagina == "ajustes" -> TelaAjustes(tema, cor, versao, aoTema, aoCor, { pagina = "widgets" }, { pagina = "ajuda" },
-                            { intro = true }, { aoCopiarDiagnostico(aba == 1) },
-                            papel, aoPapel, lembrete, aoLembrete, { pagina = "sobre" }, aoSair, aoLimpar,
-                            { fonteHistorico = if (aba == 1) FontePainel.COORDENACAO else FontePainel.PESSOAL; pagina = "historico" },
-                            bloqueioCoord, aoBloqueio, noturna, aoNoturna, statusNoturno, { pagina = "economia" }, { pagina = "backup" }, recursos.aoAtualizacoes)
-                        rota.pagina == "mapa" -> TelaMapa(rsCoord, conhecidas, docentes, filtroCoord, recursos.organizacao,
-                            { filtrosAbertos = true }, { pagina = "organizacao" }) { g, m -> fonteDetalhe = FontePainel.COORDENACAO; detalhe = g; moduloDetalhe = m; aba = 1; origemDetalhe = "mapa"; pagina = null }
-                        rota.pagina == "lote" -> TelaLote(rsCoord, docentes, filtroCoord, recursos.organizacao, { filtrosAbertos = true }, recursos.aoLote)
-                        rota.pagina == "organizacao" -> TelaOrganizacao(conhecidas, rsCoord, recursos.organizacao, recursos.aoOrganizacao)
-                        rota.pagina == "economia" -> TelaEconomia(recursos.economia, recursos.aoEconomia)
-                        rota.pagina == "backup" -> TelaBackup(recursos.aoBackup, recursos.aoRestaurar)
-                        rota.pagina == "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear)
-                        rota.pagina == "sobre" -> TelaSobre(versao, aoUrl)
-                        rota.pagina == "ajuda" -> TelaAjuda()
-                        rota.pagina == "widgets" -> TelaWidgets(aoAdicionarWidget)
                         rota.aba != 2 -> {
                             val fonte = if (rota.aba == 1) FontePainel.COORDENACAO else FontePainel.PESSOAL
                             @Composable fun lista() {
                                 saveable.SaveableStateProvider("painel:${rota.aba}") {
                                     TelaCartoes(fonte, painel, coord, docentes, conhecidas, if (rota.aba == 1) porCoord else porPessoal,
                                         { if (rota.aba == 1) porCoord = it else porPessoal = it; detalhe = null },
-                                        { fonteDetalhe = fonte; detalhe = it; moduloDetalhe = -1; origemDetalhe = null; focus.clearFocus() },
+                                        { fonteDetalhe = fonte; detalhe = it; moduloDetalhe = (if (fonte == FontePainel.COORDENACAO) filtroCoord else filtroPessoal).modulo; origemDetalhe = null; focus.clearFocus() },
                                         { if (rota.aba == 1) aoVerificarTurmas(conhecidas.map { it.first }) else aoSincronizarPessoal() },
                                         aoCarregarTurmas, aoAtualizarDocentes, { aba = 2 }, { pagina = "ajuda" },
                                         selecionada = if (largo) rota.grupo?.chave else null,
                                         filtroAvancado = if (rota.aba == 1) filtroCoord else filtroPessoal, organizacao = recursos.organizacao,
-                                        aoFiltros = { filtrosAbertos = true }, aoMapa = { pagina = "mapa" }, aoLote = { pagina = "lote" },
+                                        aoFiltros = { filtrosAbertos = true }, aoMapa = { pagina = "mapa" }, aoLote = { pagina = "lote" }, aoSemana = { pagina = "semana" }, aoFrequencia = { pagina = "frequencia" }, aoHorario = { pagina = "horario" },
                                         filtrosSalvos = recursos.filtrosSalvos[fonte].orEmpty(),
                                         aoAplicarFiltro = { f -> if (rota.aba == 1) filtroCoord = f else filtroPessoal = f; recursos.aoFiltro(fonte, f) },
                                         aoSalvarFiltro = { recursos.aoSalvarFiltro(fonte, it) },
                                         aoExcluirFiltro = { recursos.aoExcluirFiltro(fonte, it) },
                                         filaCoord = recursos.filaCoord, aoPausarFila = recursos.aoPausarFila,
-                                        aoRetomarFila = recursos.aoRetomarFila, aoTentarFalhas = recursos.aoTentarFalhas, perfil = perfil)
+                                        aoRetomarFila = recursos.aoRetomarFila, aoTentarFalhas = recursos.aoTentarFalhas, perfil = perfil,
+                                        pausaDiario = recursos.pausaDiario, aoPausarDiario = recursos.aoPausarDiario, aoRetomarDiario = recursos.aoRetomarDiario,
+                                        aoHistorico = { abrirPagina("historico") },
+                                        aoLembrete = { abrirPagina("ajustes"); categoriaAjustes = CategoriaAjustes.NOTIFICACOES },
+                                        aoMatriz = { abrirPagina("lancamento") },
+                                        aoSincronizarRapido = if (rota.aba == 0) aoSincronizarRapido else null)
                                 }
                             }
                             @Composable fun detalhes(g: GrupoPendencias) {
                                 val filtroAtual = if (rota.fonte == FontePainel.COORDENACAO) filtroCoord else filtroPessoal
                                 val recorte = if (filtroAtual.ativo) descreverFiltro(filtroAtual, docentes) else ""
                                 TelaDetalhes(g, rota.fonte, docentes,
-                                    { if (rota.fonte == FontePainel.COORDENACAO) aoVerificarTurmas(g.turmaIds.toList()) else aoSincronizarPessoal() },
-                                    { detalhe = null; pagina = null; aba = 2 }, { vincular = it }, { aoCompartilhar(g, recorte) }, { aoPdf(g, rota.fonte, recorte) }, moduloDetalhe,
-                                    mudancas = if (rota.fonte == FontePainel.COORDENACAO) coord.mudancas else painel.mudancas)
+                                    { if ((if (rota.fonte == FontePainel.COORDENACAO) coord.sincronizando else painel.sincronizando)) {
+                                        android.widget.Toast.makeText(ctxApp, "Já há uma consulta em andamento. Aguarde terminar.", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else if (rota.fonte == FontePainel.COORDENACAO) {
+                                        // Grupo de um professor: sincroniza só as disciplinas dele.
+                                        val pares = if (g.professorIds.size == 1) paresDoProfessor(g, docentes) else emptyMap()
+                                        if (pares.isNotEmpty()) br.to.seduc.sgediariowidget.worker.SgeSyncWorker.verificarComponentes(ctxApp, pares)
+                                        else aoVerificarTurmas(g.turmaIds.toList())
+                                        android.widget.Toast.makeText(ctxApp, "Sincronizando ${g.titulo}…", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else if (g.resultados.isNotEmpty() || g.turmaIds.isNotEmpty()) {
+                                        br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarTurmasPessoal(ctxApp,
+                                            g.resultados.map(::chaveResultado).ifEmpty { g.turmaIds.toList() })
+                                        android.widget.Toast.makeText(ctxApp, "Sincronizando ${g.titulo}…", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else aoSincronizarPessoal() },
+                                    { detalhe = null; pagina = null; aba = 2 }, { vincular = it }, { aoCompartilhar(g, recorte) }, { aoPdf(g, rota.fonte, recorte) }, { aoPdfContato(g, rota.fonte, recorte) }, moduloDetalhe,
+                                    mudancas = if (rota.fonte == FontePainel.COORDENACAO) coord.mudancas else painel.mudancas,
+                                    aoAtalhoSge = { r, modulo ->
+                                        detalhe = null; pagina = null; aba = 2
+                                        val mod = r.modulos.getOrNull(modulo)
+                                        val datas = SgeAtalhoWeb.datasPendentes(mod?.detalhe.orEmpty())
+                                        val horario = if (modulo==1) SgeAtalhoWeb.horarioPendente(mod?.detalhe.orEmpty()) else ""
+                                        aoAtalhoSge(r.turma.id, r.turma.nome, r.turma.disciplina, modulo, datas, horario) })
                             }
                             if (largo) Row(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(.43f).fillMaxHeight()) { lista() }
                                 VerticalDivider(Modifier.fillMaxHeight())
                                 Box(Modifier.weight(.57f).fillMaxHeight()) {
                                     AnimatedContent(targetState = rota.grupo, contentKey = { it?.chave },
-                                        transitionSpec = {
-                                            (fadeIn(tween(SgeMotion.duration(150))) + slideInHorizontally(tween(SgeMotion.duration(180))) { it / 20 }) togetherWith
-                                                (fadeOut(tween(SgeMotion.duration(110))) + slideOutHorizontally(tween(SgeMotion.duration(150))) { -it / 24 })
-                                        }, label = "detalheLargo") { grupo ->
+                                        transitionSpec = { SgeMotion.suave() }, label = "detalheLargo") { grupo ->
                                         if (grupo != null) detalhes(grupo) else Column(Modifier.fillMaxSize().padding(30.dp), verticalArrangement = Arrangement.Center) {
                                             Icon(SgeIcons.Cards, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Spacer(Modifier.height(16.dp)); Text("Escolha um cartão", style = MaterialTheme.typography.headlineSmall)
@@ -247,20 +370,50 @@ fun AppDiario(
                     }
                 }
                 } }
+                // Páginas (Ajustes, Mapa, Relatórios…) abrem POR CIMA do painel: o painel não é descartado,
+                // então voltar é instantâneo e mantém a rolagem, sem recalcular agrupamentos e filtros.
+                if (!protegida) AnimatedContent(targetState = pagina, label = "paginas",
+                    transitionSpec = {
+                        val abrindo = when { targetState == null -> false; initialState == null -> true; else -> avancando }
+                        if (abrindo) SgeMotion.avancar() else SgeMotion.voltar()
+                    }) { p ->
+                    if (p != null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = 820.dp).fillMaxSize()) {
+                            when (p) {
+                        "ajustes" -> TelaAjustes(tema, cor, versao, aoTema, aoCor, { abrirPagina("widgets") }, { abrirPagina("ajuda") },
+                            { intro = true }, { aoCopiarDiagnostico(aba == 1) },
+                            papel, aoPapel, lembrete, aoLembrete, { abrirPagina("sobre") }, aoSair, aoLimpar,
+                            { fonteHistorico = if (aba == 1) FontePainel.COORDENACAO else FontePainel.PESSOAL; abrirPagina("historico") },
+                            bloqueioCoord, aoBloqueio, noturna, aoNoturna, statusNoturno, { abrirPagina("economia") }, { abrirPagina("backup") }, recursos.aoAtualizacoes,
+                            horarioLembrete, aoEscolherHorarioLembrete,
+                            bimestre = bimestreAjustes, aoBimestre = { bimestreAjustes = it; SgeBimestre.salvar(ctxApp, it) },
+                            aoRascunhos = { abrirPagina("rascunhos") }, aoPreenchimento = { abrirPagina("lancamento") },
+                            categoria = categoriaAjustes, aoCategoria = { categoriaAjustes = it })
+                        "mapa" -> TelaMapa(rsCoord, conhecidas, docentes, filtroCoord, recursos.organizacao,
+                            { filtrosAbertos = true }, { pagina = "organizacao" }) { g, m -> fonteDetalhe = FontePainel.COORDENACAO; detalhe = g; moduloDetalhe = m; aba = 1; origemDetalhe = "mapa"; pagina = null }
+                        "lote" -> TelaLote(rsCoord, docentes, filtroCoord, recursos.organizacao, { filtrosAbertos = true }, recursos.aoLote)
+                        "organizacao" -> TelaOrganizacao(conhecidas, rsCoord, recursos.organizacao, recursos.aoOrganizacao)
+                        "economia" -> TelaEconomia(recursos.economia, recursos.aoEconomia)
+                        "backup" -> TelaBackup(recursos.aoBackup, recursos.aoRestaurar, recursos.aoBackupNuvem, recursos.aoRestaurarNuvem)
+                        "semana" -> TelaConferenciaSemanal(coord, conhecidas, docentes, semana, aoSemana)
+                        "frequencia" -> TelaConsistenciaFrequencia(docentes)
+                        "horario" -> TelaMeuHorario()
+                        "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear, docentes = docentes)
+                        "rascunhos", "chamada", "lancamento" -> TelaLancarAula { pagina = null; detalhe = null; aba = 2 }
+                        "sobre" -> TelaSobre(versao, aoUrl)
+                        "ajuda" -> TelaAjuda()
+                        "widgets" -> TelaWidgets(aoAdicionarWidget)
+                            }
+                        }
+                    }
+                }
             }
-            if (!largo && pagina == null && detalhe == null) DockDiario(aba, visiveis) { focus.clearFocus(); aba = it }
+            if (!largo && !tecladoAberto && pagina == null && detalhe == null) DockVidro(aba, visiveis) { focus.clearFocus(); aba = it }
         }
         }
         if (intro) TelaIntroducao { abrirSge ->
             intro = false; aoIntroduzido(); pagina = null
             if (abrirSge) { detalhe = null; aba = 2 }
-        }
-        confirmarModoComputador?.let { computador ->
-            AlertDialog(onDismissRequest = { confirmarModoComputador = null },
-                title = { Text(if (computador) "Mudar para a versão para computador?" else "Voltar à versão móvel?") },
-                text = { Text("O SGE Web será recarregado para aplicar a versão escolhida. Salve alterações pendentes antes de continuar; sua sessão será mantida neste aparelho.") },
-                confirmButton = { Button(onClick = { aoModoComputadorWeb(computador); confirmarModoComputador = null }) { Text("Recarregar") } },
-                dismissButton = { TextButton(onClick = { confirmarModoComputador = null }) { Text("Cancelar") } })
         }
         if (filtrosAbertos && autorizado) FiltrosDialog(if (aba == 1) filtroCoord else filtroPessoal,
             if (aba == 1) rsCoord else painel.turmas, recursos.organizacao, docentes, { filtrosAbertos = false }) {
@@ -290,37 +443,14 @@ fun AppDiario(
 }
 
 @Composable private fun RailDiario(aba: Int, visiveis: Set<Int>, escolher: (Int) -> Unit) {
-    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .92f)) {
         Spacer(Modifier.height(12.dp))
         listOf("Meu diário", "Coordenação", "SGE Web").forEachIndexed { i, label ->
             if (i !in visiveis) return@forEachIndexed
             NavigationRailItem(selected = i == aba, onClick = { escolher(i) }, alwaysShowLabel = true,
+                colors = NavigationRailItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = .16f), selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary),
                 icon = { Icon(listOf(SgeIcons.Cards, SgeIcons.People, SgeIcons.Globe)[i], null, Modifier.size(22.dp)) },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) })
-        }
-    }
-}
-
-@Composable private fun DockDiario(aba: Int, visiveis: Set<Int>, escolher: (Int) -> Unit) {
-    Surface(Modifier.padding(horizontal = 18.dp, vertical = 9.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .96f),
-        shadowElevation = 8.dp, border = BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Meu diário", "Coordenação", "SGE Web").forEachIndexed { i, label ->
-            if (i !in visiveis) return@forEachIndexed
-                val ativa = i == aba
-                val fundo by animateColorAsState(if (ativa) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    tween(SgeMotion.duration(160)), label = "fundoAba$i")
-                val corConteudo by animateColorAsState(if (ativa) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    tween(SgeMotion.duration(160)), label = "conteudoAba$i")
-                Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = fundo) {
-                    Column(Modifier.selectable(i == aba, role = Role.Tab, onClick = { escolher(i) }).padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(listOf(SgeIcons.Cards, SgeIcons.People, SgeIcons.Globe)[i], null, Modifier.size(21.dp), tint = corConteudo)
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = corConteudo, maxLines = 1)
-                    }
-                }
-            }
         }
     }
 }

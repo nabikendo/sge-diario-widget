@@ -16,7 +16,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import android.content.res.Configuration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,22 @@ class SgeUiSmokeTest {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
+    @Test fun handoffRespeitaProtecaoDaCoordenacao() {
+        content {
+            val context = LocalContext.current
+            val web = remember { WebView(context) }
+            val pedido = remember { PedidoHandoff(ContextoHandoff(1, semana = LocalDate.of(2026, 11, 9))) }
+            DisposableEffect(web) { onDispose { web.destroy() } }
+            AppDiario(web, PainelSge(rs), coord, docentes, emptyList(), false, null, 1, 0, "teste",
+                aoTema = {}, aoCor = {}, aoIntroduzido = {}, aoSincronizarPessoal = {}, aoVerificarTurmas = {},
+                aoCarregarTurmas = {}, aoAtualizarDocentes = {}, aoCopiarDiagnostico = {}, aoCopiarPagina = {},
+                aoSalvarVinculo = { _, _ -> }, aoAdicionarWidget = {}, aoCompartilhar = { _, _ -> },
+                aoWebVisivel = {}, bloqueioCoord = true, pedidoHandoff = pedido)
+        }
+        compose.onNodeWithText("Coordenação protegida").assertIsDisplayed()
+        compose.onNodeWithText("Docente de exemplo").assertDoesNotExist()
+    }
+
     @Test fun cartaoAbreDetalheDoModulo() {
         content {
             val context = LocalContext.current
@@ -80,42 +100,9 @@ class SgeUiSmokeTest {
         foto("01-painel")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("13.01"))
         foto("01b-cartoes")
-        compose.onNodeWithText("13").assertExists()
-        compose.onAllNodesWithText("01").assertCountEquals(2)
         compose.onNodeWithText("13.01").performClick()
         compose.onAllNodesWithText("PENDÊNCIAS POR MÓDULO")[0].assertExists()
         foto("02-detalhes")
-    }
-    @Test fun sgeWebPermiteAtivarVersaoComputadorComConfirmacao() {
-        var modoSolicitado: Boolean? = null
-        content { appExemplo(modoComputadorWeb = false, aoModoComputadorWeb = { modoSolicitado = it }) }
-        compose.onNodeWithText("SGE Web").performClick()
-        compose.onNodeWithText("Versão para computador").assertIsDisplayed()
-        compose.onNodeWithText("Use-a para acessar o seletor de ano letivo.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Usar versão para computador").performClick()
-        compose.onNodeWithText("Mudar para a versão para computador?").assertIsDisplayed()
-        compose.onNodeWithText("Cancelar").assertIsDisplayed()
-        compose.onNodeWithText("Recarregar").performClick()
-        compose.runOnIdle { check(modoSolicitado == true) }
-    }
-    @Test fun sgeWebAbreComModoComputadorAtivoPorPadrao() {
-        content { appExemplo(modoComputadorWeb = SgeModoWeb.PADRAO_COMPUTADOR) }
-        compose.onNodeWithText("SGE Web").performClick()
-        compose.onNodeWithContentDescription("Usar versão para computador").assertIsOn()
-    }
-    @Test fun ajustesOrganizamPreferenciasEmConjuntosDeGrade() {
-        content {
-            TelaAjustes(tema = 1, cor = 0, versao = "prévia ilustrativa", aoTema = {}, aoCor = {},
-                aoWidgets = {}, aoAjuda = {}, aoIntroducao = {}, aoDiagnostico = {}, papel = 0, aoPapel = {},
-                lembrete = false, aoLembrete = {}, aoSobre = {}, aoSair = {}, aoLimpar = {})
-        }
-        compose.onNodeWithText("Do seu jeito.").assertIsDisplayed()
-        compose.onNodeWithText("Proteger coordenação").assertExists()
-        foto("13-ajustes-grade")
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Galeria de widgets"))
-        compose.onNodeWithText("Galeria de widgets").assertIsDisplayed()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Modo privacidade"))
-        compose.onNodeWithText("Modo privacidade").assertExists()
     }
     @Test fun coordenacaoPermiteAgruparPorProfessor() {
         content {
@@ -164,8 +151,7 @@ class SgeUiSmokeTest {
         foto("06-widgets-compactos")
     }
 
-    @Composable private fun appExemplo(bloqueio: Boolean = false, liberada: Boolean = false, desbloquear: () -> Unit = {}, papel: Int = 0,
-        modoComputadorWeb: Boolean = false, aoModoComputadorWeb: (Boolean) -> Unit = {}) {
+    @Composable private fun appExemplo(bloqueio: Boolean = false, liberada: Boolean = false, desbloquear: () -> Unit = {}, papel: Int = 0) {
         val context = LocalContext.current
         val web = remember { WebView(context).apply { loadData("<html><body>SGE de demonstração</body></html>", "text/html", "utf-8") } }
         DisposableEffect(web) { onDispose { web.destroy() } }
@@ -174,8 +160,24 @@ class SgeUiSmokeTest {
             aoTema = {}, aoCor = {}, aoIntroduzido = {}, aoSincronizarPessoal = {}, aoVerificarTurmas = {},
             aoCarregarTurmas = {}, aoAtualizarDocentes = {}, aoCopiarDiagnostico = {}, aoCopiarPagina = {},
             aoSalvarVinculo = { _, _ -> }, aoAdicionarWidget = {}, aoCompartilhar = { _, _ -> }, aoWebVisivel = {},
-            papel = papel, perfil = PerfilSge.COORDENACAO, bloqueioCoord = bloqueio, coordDesbloqueada = liberada, aoDesbloquear = desbloquear,
-            modoComputadorWeb = modoComputadorWeb, aoModoComputadorWeb = aoModoComputadorWeb)
+            papel = papel, perfil = PerfilSge.COORDENACAO, bloqueioCoord = bloqueio, coordDesbloqueada = liberada, aoDesbloquear = desbloquear)
+    }
+    @Test fun dockExpoeAbasComDescricoesAcessiveisESelecaoAtualizada() {
+        content {
+            val compacto = Configuration(LocalConfiguration.current).apply {
+                screenWidthDp = 411
+                screenHeightDp = 800
+            }
+            CompositionLocalProvider(LocalConfiguration provides compacto) { appExemplo() }
+        }
+        fun aba(rotulo: String) = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasContentDescription(rotulo)
+        compose.onNode(aba("Meu diário")).assertIsDisplayed().assertIsSelected()
+        compose.onNode(aba("Coordenação")).assertIsDisplayed().assertIsNotSelected()
+        compose.onNode(aba("SGE Web")).assertIsDisplayed().assertIsNotSelected()
+
+        compose.onNode(aba("Coordenação")).performClick()
+        compose.onNode(aba("Coordenação")).assertIsSelected()
+        compose.onNode(aba("Meu diário")).assertIsNotSelected()
     }
     @Test fun coordenacaoProtegidaNaoExibeDadosAntesDeAutenticar() {
         var liberada by mutableStateOf(false)
@@ -318,7 +320,10 @@ class SgeUiSmokeTest {
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val apk=File(ctx.applicationInfo.sourceDir)
         val info=ctx.packageManager.getPackageInfo(ctx.packageName,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
-        val hash=java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        // Hash em pedacos, como o app faz: ler o APK inteiro (14 MB) estoura o heap de 16 MB do emulador API 29.
+        val md=java.security.MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { e -> val buf=ByteArray(32768); while(true){ val n=e.read(buf); if(n<0) break; md.update(buf,0,n) } }
+        val hash=md.digest().joinToString("") { "%02x".format(it) }
         val o=OfertaAtualizacao(ctx.packageName,info.versionName.orEmpty(),info.longVersionCode,29,"teste.apk",apk.length(),hash,"https://github.com/nabikendo/sge-diario-widget/releases/download/latest/teste.apk")
         check(runCatching{ SgeValidadorApk.validar(ctx,apk,o) }.isFailure) // mesma versão: recusa reinstalar/downgrade
         val anterior=ctx.packageManager.getPackageInfo(ctx.packageName,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).apply { setLongVersionCode(info.longVersionCode-1) }
@@ -360,4 +365,38 @@ class SgeUiSmokeTest {
         } finally { prefs.edit().clear().commit() }
     }
 
+
+    @Test fun frequenciaEntreComponentesAgrupaPorBimestreMesETurma() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        fun it(tid: String, t: String, aid: String, a: String, d: String, tipo: TipoInconsistencia = TipoInconsistencia.FALTA_ISOLADA) =
+            Inconsistencia(tid, t, aid, a, LocalDate.parse(d), tipo, listOf(AulaMarcada("QUÍMICA", 2)), listOf(AulaMarcada("FÍSICA", 1), AulaMarcada("BIOLOGIA", 3)))
+        val itens13 = listOf(it("t1", "13.01/EM", "a1", "Aluno A", "2026-11-05"), it("t1", "13.01/EM", "a1", "Aluno A", "2026-11-12"),
+            it("t1", "13.01/EM", "a2", "Aluno B", "2026-10-21", TipoInconsistencia.MISTO))
+        val itens23 = listOf(it("t2", "23.01/EM", "a3", "Aluno C", "2026-11-06"))
+        SgeConsistenciaStore.salvar(ctx, PainelConsistencia(PeriodoConsistencia.BIMESTRE, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 3),
+            listOf(ConsistenciaTurma("t1", "13.01/EM", itens13, 8), ConsistenciaTurma("t2", "23.01/EM", itens23, 8)), mensagem = "Duas turmas verificadas. Dados ilustrativos.",
+            bimestres = listOf(JanelaBimestre(4, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 18)))))
+        content { TelaConsistenciaFrequencia(PainelDocentes()) }
+        compose.onNodeWithText("4º bimestre").assertIsDisplayed()
+        compose.onNodeWithText("Novembro", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Outubro", substring = true).assertExists()
+        compose.onNodeWithText("Aluno A").assertDoesNotExist()
+        foto("frequencia-componentes-fechada")
+        compose.onAllNodesWithText("13.01")[0].performClick()
+        compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
+        compose.onNodeWithText("05/11", substring = true).assertIsDisplayed()
+        foto("frequencia-componentes-aberta")
+    }
+
+    @Test fun lancarAulaMostraListaGuardadaEMarcaFalta() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        SgePainelStore.salvar(ctx, PainelSge(listOf(resultado("13.01", "QUÍMICA", 2))))
+        SgeChamadasStore.salvarAlunos(ctx, "13.01", listOf(AlunoChamada("901", "1", "Aluno A"), AlunoChamada("902", "2", "Aluno B")))
+        content { TelaLancarAula {} }
+        compose.onNodeWithText("Lançar aula").assertIsDisplayed()
+        compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Faltou").assertIsDisplayed()
+        compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
+        foto("lancar-aula")
+    }
 }

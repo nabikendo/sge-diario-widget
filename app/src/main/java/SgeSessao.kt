@@ -32,5 +32,10 @@ object SgeSessaoStore {
         if (SgeSessaoStore.perfil(ctx) == perfil && System.currentTimeMillis() - prefs.getLong("perfil_observado_em", 0L) < 60_000L) return
         gravarSeAtual(ctx) { ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).edit()
         .putString("perfil_observado", perfil.name).putLong("perfil_observado_em", System.currentTimeMillis()).apply() } }
+    /** Perfil já confirmado há pouco: a fila da coordenação não repete a checagem a cada turma. */
+    fun confirmadoRecentemente(ctx: Context, perfil: PerfilSge, janelaMs: Long = 10 * 60_000L): Boolean {
+        val prefs = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE)
+        return perfil(ctx) == perfil && System.currentTimeMillis() - prefs.getLong("perfil_observado_em", 0L) in 0 until janelaMs
+    }
     fun protegida(ctx: Context) = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getBoolean("coord_biometria", false)
 }

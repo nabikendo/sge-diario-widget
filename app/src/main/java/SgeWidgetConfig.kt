@@ -44,12 +44,16 @@ object SgeWidgetStore {
 
     fun conhecidas(context: Context): List<Pair<String, String>> = runCatching {
         val a = JSONArray(context.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getString("turmas_escola", "[]"))
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("v") to o.getString("t") } }.distinctBy { it.first }
+        (0 until a.length()).map { a.getJSONObject(it) }.filter { SgeEscopo.permitida(context, it.optString("t")) }
+            .map { o -> o.getString("v") to o.getString("t") }.distinctBy { it.first }
     }.getOrDefault(emptyList())
 
-    fun grupos(context: Context, config: ConfigWidget): List<GrupoPendencias> {
-        val resultados = if (config.fonte == FontePainel.PESSOAL) SgePainelStore.ler(context).turmas
+    fun grupos(
+        context: Context,
+        config: ConfigWidget,
+        resultados: List<ResultadoTurma> = if (config.fonte == FontePainel.PESSOAL) SgePainelStore.ler(context).turmas
             else SgeCoordStore.ler(context).turmas.flatMap { it.disciplinas }
+    ): List<GrupoPendencias> {
         val docentes = SgeDocentesStore.ler(context)
         val gs = SgeDashboard.agrupar(resultados, config.agrupamento, docentes.vinculos, docentes.locais)
         return gs.filter { (config.grupo.isBlank() || it.chave == config.grupo) && (!config.soAtencao || it.estado != EstadoGrupo.EM_DIA) }

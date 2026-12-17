@@ -18,7 +18,7 @@ data class CoordTurma(
 )
 data class CoordPainel(
     val turmas: List<CoordTurma> = emptyList(),
-    val mensagem: String = "Entre com o perfil Unidade escolar, abra Escola → Conteúdo Aplicado na aba SGE Web e toque em Carregar turmas.",
+    val mensagem: String = "Entre com o perfil Unidade escolar, abra Escola → Conteúdo Aplicado na aba SGE Web e toque em Ler turmas do SGE.",
     val sincronizando: Boolean = false,
     val inicioConsulta: Long = 0L,
     val mudancas: List<MudancaModulo> = emptyList()
@@ -45,7 +45,8 @@ object SgeCoordStore {
         val painel = CoordPainel((0 until ts.length()).map { i ->
             val o = ts.getJSONObject(i); val da = o.getJSONArray("disc")
             CoordTurma(o.getString("id"), o.getString("nome"),
-                (0 until da.length()).map { k -> ResultadoTurma.ler(da.getJSONObject(k)) },
+                (0 until da.length()).map { k -> ResultadoTurma.ler(da.getJSONObject(k)) }
+                    .filter { SgeEscopo.componentePermitido(context, it.turma.disciplina) },
                 if (o.isNull("erro")) null else o.getString("erro"), o.optString("atualizado"), o.optLong("ms"))
         }, j.optString("mensagem"), j.optBoolean("sincronizando"), j.optLong("inicio"),
             j.optJSONArray("mudancas")?.let { SgeComparacao.ler(it) }.orEmpty())

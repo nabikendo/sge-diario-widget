@@ -11,19 +11,24 @@ data class ResultadoModulo(
     val aprovados: Int = 0,
     val coberturaCompleta: Boolean = false,
     /** Instante da consulta deste módulo; 0 em registros legados sem timestamp individual. */
-    val atualizadoMs: Long = 0L
+    val atualizadoMs: Long = 0L,
+    val datas: DatasModulo? = null
 ) {
     /** O professor ainda não definiu a periodicidade no SGE: não há como saber quantos documentos deveriam existir. */
     val naoConfigurado get() = quantidade == 0 && !coberturaCompleta && detalhe.contains("periodicidade precisa ser definida", ignoreCase = true)
-    fun resumo(): String = if (naoConfigurado) "n/c" else quantidade?.let { "$it${if (coberturaCompleta) "" else "*"}" } ?: "—"
+    /** Coordenação: contagem estimada pela periodicidade de um colega da mesma área (ou bimestral); nome da base. */
+    val estimadoBase: String? get() = if (!detalhe.startsWith(SgeAreas.PREFIXO_ESTIMADO)) null
+        else detalhe.removePrefix(SgeAreas.PREFIXO_ESTIMADO).substringBefore(" (").trim().ifEmpty { null }
+    fun resumo(): String = if (naoConfigurado) "n/c" else quantidade?.let { "${if (estimadoBase != null) "≈" else ""}$it${if (coberturaCompleta) "" else "*"}" } ?: "—"
     fun json() = JSONObject().put("quantidade", quantidade ?: JSONObject.NULL)
         .put("detalhe", detalhe).put("aguardando", aguardando).put("aprovados", aprovados).put("consultadoMs", atualizadoMs)
-        .put("completa", coberturaCompleta)
+        .put("completa", coberturaCompleta).put("datas", datas?.json())
     companion object {
         fun ler(json: JSONObject) = ResultadoModulo(
             if (json.isNull("quantidade")) null else json.getInt("quantidade"),
             json.optString("detalhe", "Não verificado"), json.optInt("aguardando"),
-            json.optInt("aprovados"), json.optBoolean("completa"), json.optLong("consultadoMs")
+            json.optInt("aprovados"), json.optBoolean("completa"), json.optLong("consultadoMs"),
+            json.optJSONObject("datas")?.let(DatasModulo::ler)
         )
     }
 }
@@ -66,7 +71,8 @@ object SgePainelStore {
             ?: return@runCatching PainelSge()
         val j = JSONObject(raw)
         val a = j.getJSONArray("turmas")
-        val carregado = PainelSge((0 until a.length()).map { ResultadoTurma.ler(a.getJSONObject(it)) },
+        val carregado = PainelSge((0 until a.length()).map { ResultadoTurma.ler(a.getJSONObject(it)) }
+                .filter { SgeEscopo.componentePermitido(context, it.turma.disciplina) },
             j.optString("mensagem"), j.optBoolean("sincronizando"), j.optBoolean("sessaoAtiva"),
             j.optLong("inicioConsulta"), j.optJSONArray("mudancas")?.let { SgeComparacao.ler(it) }.orEmpty())
         val expirou = carregado.sincronizando && (carregado.inicioConsulta <= 0L ||

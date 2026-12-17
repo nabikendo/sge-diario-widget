@@ -41,9 +41,10 @@ import java.util.UUID
 
 @Composable
 fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDocentes,
-    aoAtualizar: () -> Unit, aoAbrirSge: () -> Unit, aoVincular: (ResultadoTurma) -> Unit, aoCompartilhar: () -> Unit, aoPdf: () -> Unit = {}, moduloInicial: Int = -1,
-    mudancas: List<MudancaModulo> = emptyList()) {
+    aoAtualizar: () -> Unit, aoAbrirSge: () -> Unit, aoVincular: (ResultadoTurma) -> Unit, aoCompartilhar: () -> Unit, aoPdf: () -> Unit = {}, aoPdfContato: () -> Unit = {}, moduloInicial: Int = -1,
+    mudancas: List<MudancaModulo> = emptyList(), aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> }) {
     var menuCompartilhar by remember { mutableStateOf(false) }
+    val ctxDetalhe = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CabecalhoMenta(grupo) }
@@ -58,7 +59,18 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
             MensagemVazia("Turma ainda sem consulta", "Verifique esta turma para mostrar conteúdos, frequência e planejamentos.", "Verificar turma", aoAtualizar)
         } else {
             item { Text("PENDÊNCIAS POR MÓDULO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(grupo.modulos.sortedBy { if (it.indice == moduloInicial) -1 else it.indice }, key = { it.indice }) { modulo -> CartaoModulo(grupo, modulo, moduloInicial, mudancas, aoAbrirSge) }
+            items(grupo.modulos.sortedBy { if (it.indice == moduloInicial) -1 else it.indice }, key = { it.indice }) { modulo ->
+                CartaoModulo(grupo, modulo, moduloInicial, mudancas, aoAbrirSge, aoAtalhoSge,
+                    professores = if (fonte == FontePainel.COORDENACAO) { r -> SgeComplementos.professores(r.turma.id, r.turma.disciplina, docentes) } else null)
+            }
+            val complementos = SgeComplementosStore.todos(ctxDetalhe)
+            val desteGrupo = grupo.resultados.mapNotNull { complementos[chaveResultado(it)] }
+            if (desteGrupo.isNotEmpty()) {
+                item { Text("MAIS DO SGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(desteGrupo, key = { "comp:${it.chave}" }) { c ->
+                    CartaoComplemento(c, if (fonte == FontePainel.COORDENACAO) SgeComplementos.professores(c.turmaId, c.componente, docentes) else emptyList())
+                }
+            }
         }
         if (fonte == FontePainel.COORDENACAO && grupo.resultados.isNotEmpty()) {
             item {
@@ -78,7 +90,7 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
                         (d.candidatos.any { it.first == r.turma.id } || (d.candidatos.isEmpty() &&
                             normalizarSge(d.turmaHorario) == normalizarSge(r.turma.nome.substringBefore('/'))))
                 }
-                Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+                Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("${r.turma.nome.substringBefore('/')} · ${r.turma.disciplina}", style = MaterialTheme.typography.titleSmall)
                         Text(ps.joinToString(" · ") { it.nome }.ifBlank { "Professor não identificado" }, style = MaterialTheme.typography.bodyMedium)
@@ -101,16 +113,26 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
     }
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = aoAbrirSge, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(18.dp)) {
-                Icon(SgeIcons.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Abrir SGE")
+            // Corrigiu algo no SGE? Reconsulta só esta turma para conferir.
+            val umaTurma = grupo.turmaIds.size == 1
+            FilledTonalButton(onClick = aoAtualizar, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Icon(SgeIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(if (umaTurma) "Sincronizar turma" else "Sincronizar", maxLines = 1, softWrap = false)
+            }
+            Button(onClick = aoAbrirSge, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Icon(SgeIcons.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Abrir SGE", maxLines = 1, softWrap = false)
             }
             Box {
-                OutlinedButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.height(52.dp), shape = RoundedCornerShape(18.dp)) {
-                    Icon(SgeIcons.Export, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Compartilhar")
+                OutlinedButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.size(52.dp),
+                    shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(0.dp)) {
+                    Icon(SgeIcons.Export, "Compartilhar", Modifier.size(19.dp))
                 }
                 DropdownMenu(expanded = menuCompartilhar, onDismissRequest = { menuCompartilhar = false }) {
                     DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuCompartilhar = false; aoCompartilhar() })
                     DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuCompartilhar = false; aoPdf() })
+                    DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuCompartilhar = false; aoPdfContato() })
                 }
             }
         }
@@ -134,11 +156,16 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
     val consulta = grupo.resultados.map { it.atualizado }.filter { it.isNotBlank() }.lastOrNull()
     val horas = remember(grupo) { SgeIdade.maisAntigaPorModulo(grupo.resultados, LocalDateTime.now()) }
     val dias = remember(grupo) { SgeMapaDias.montar(grupo.resultados, LocalDate.now()) }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(RaioHero))
         .background(Brush.linearGradient(listOf(MentaClaro, MentaMedio), start = Offset(0f, 0f), end = Offset(900f, 900f)))) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            val rotuloPendencias = if (modsPend > 0) {
+                contarSge(modsPend, "módulo", "módulos") + " com pendência"
+            } else {
+                nomeEstado(grupo.estado)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PilulaMenta(if (modsPend > 0) "${contarSge(modsPend, "módulo", "módulos")} com pendência" else nomeEstado(grupo.estado))
+                PilulaMenta(rotuloPendencias)
                 if (totalPend > 0) PilulaMenta("$totalPend no total")
             }
             Text(tituloVisivel(grupo), style = MaterialTheme.typography.displaySmall, color = TintaMenta)
@@ -197,7 +224,10 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
     SgeIdade.Faixa.ANTIGA -> MaterialTheme.colorScheme.error
 }
 
-@Composable private fun CartaoModulo(grupo: GrupoPendencias, resumo: ResumoModulo, moduloInicial: Int = -1, mudancas: List<MudancaModulo> = emptyList(), aoAbrirSge: () -> Unit = {}) {
+@Composable private fun CartaoModulo(grupo: GrupoPendencias, resumo: ResumoModulo, moduloInicial: Int = -1, mudancas: List<MudancaModulo> = emptyList(), aoAbrirSge: () -> Unit = {}, aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> },
+    professores: ((ResultadoTurma) -> List<String>)? = null) {
+    var escolherTurma by remember { mutableStateOf(false) }
+    val candidatos = remember(grupo, resumo) { grupo.resultados.filter { (it.modulos.getOrNull(resumo.indice)?.quantidade ?: 0) > 0 }.ifEmpty { grupo.resultados } }
     var aberto by rememberSaveable(grupo.chave, resumo.indice, moduloInicial) { mutableStateOf(resumo.indice == moduloInicial || (resumo.quantidade ?: 0) > 0) }
     val estado = when { (resumo.quantidade ?: 0) > 0 -> EstadoGrupo.PENDENTE
         !resumo.completa -> EstadoGrupo.CONFERIR; else -> EstadoGrupo.EM_DIA }
@@ -208,7 +238,7 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
     }
     val etiquetaDatas = when { datas.isEmpty() -> null; datas.size == 1 -> "Dia ${datas[0].format(diaCurto)}"
         else -> datas.take(3).joinToString(", ") { it.format(diaCurto) } + if (datas.size > 3) "…" else "" }
-    Surface(modifier = Modifier.animateContentSize(tween(SgeMotion.duration(180))),
+    Surface(modifier = Modifier.animateContentSize(SgeMotion.mola()),
         color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large,
         border = BorderStroke(.6.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column {
@@ -258,30 +288,42 @@ private fun rotuloDia(d: LocalDate) = d.dayOfWeek.getDisplayName(java.time.forma
                         ultimaConsulta != null -> "Consulta $ultimaConsulta · horário aproximado"
                         else -> "Sem horário de consulta"
                     }, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = aoAbrirSge, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(if ((resumo.quantidade ?: 0) > 0) when (resumo.indice) { 0 -> "Registrar aula →"; 1 -> "Concluir chamada →"; else -> "Abrir no SGE →" } else "Abrir no SGE →",
+                    TextButton(onClick = { if (candidatos.size == 1) aoAtalhoSge(candidatos[0], resumo.indice) else if (candidatos.isEmpty()) aoAbrirSge() else escolherTurma = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(if ((resumo.quantidade ?: 0) > 0) when (resumo.indice) { 0 -> "Registrar aula →"; 1 -> "Concluir chamada →"; 2 -> "Abrir plano de aula →"; 3 -> "Abrir plano de curso →"; else -> "Abrir PEI →" } else "Abrir no SGE →",
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
-            AnimatedVisibility(visible = aberto, enter = fadeIn(tween(SgeMotion.duration(130))),
-                exit = fadeOut(tween(SgeMotion.duration(100)))) {
+            if (escolherTurma) AlertDialog(onDismissRequest = { escolherTurma = false },
+                confirmButton = { TextButton(onClick = { escolherTurma = false }) { Text("Cancelar") } },
+                title = { Text("Abrir ${SgeDashboard.nomes[resumo.indice]} no SGE") },
+                text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                    candidatos.forEach { r -> TextButton(onClick = { escolherTurma = false; aoAtalhoSge(r, resumo.indice) }) {
+                        Text("${r.turma.nome} • ${r.turma.disciplina}", maxLines = 2) } }
+                } })
+            AnimatedVisibility(visible = aberto, enter = fadeIn(SgeMotion.padrao(SgeMotion.PADRAO - 60, atraso = 60)),
+                exit = fadeOut(SgeMotion.padrao(SgeMotion.RAPIDA - 20))) {
                 Column(Modifier.padding(start = 19.dp, end = 19.dp, bottom = 19.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     grupo.resultados.forEach { r ->
                         val m = r.modulos.getOrNull(resumo.indice) ?: ResultadoModulo()
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("${r.turma.nome.substringBefore('/')} · ${r.turma.disciplina}", style = MaterialTheme.typography.titleSmall)
+                            professores?.invoke(r)?.let { ps ->
+                                Text(if (ps.isEmpty()) "Professor não identificado" else "Professor: " + ps.joinToString(" / ") { if (SgeUi.privacidade) SgePrivacidade.iniciais(it) else it },
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             val rotuloConsulta = when {
                                 m.naoConfigurado -> "Não configurado"
                                 m.quantidade == null -> "Não verificado"
+                                m.estimadoBase != null -> "Estimado · base: ${m.estimadoBase}"
                                 !m.coberturaCompleta -> "Parcial (*)"
                                 else -> "Verificado"
                             }
                             val corConsulta = when {
                                 m.naoConfigurado -> MaterialTheme.colorScheme.onSurfaceVariant
                                 m.quantidade == null -> MaterialTheme.colorScheme.error
-                                !m.coberturaCompleta -> corAlerta()
+                                m.estimadoBase != null || !m.coberturaCompleta -> corAlerta()
                                 else -> MaterialTheme.colorScheme.tertiary
                             }
                             Surface(color = corConsulta.copy(alpha = .15f), shape = MaterialTheme.shapes.small) {
@@ -332,8 +374,8 @@ fun VinculoDialog(resultado: ResultadoTurma, dados: PainelDocentes, cancelar: ()
                 OutlinedTextField(busca, { busca = it }, singleLine = true, label = { Text("Buscar professor") })
                 LazyColumn(Modifier.heightIn(min = 40.dp, max = 220.dp)) {
                     items(opcoes.filter { normalizarSge(it.nome).contains(normalizarSge(busca)) }, key = { it.id }) { p ->
-                        Row(Modifier.fillMaxWidth().clickable { ids = if (p.id in ids) ids - p.id else ids + p.id }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(p.id in ids, { checked -> ids = if (checked) ids + p.id else ids - p.id })
+                        Row(Modifier.fillMaxWidth().linhaCaixa(p.id in ids) { checked -> ids = if (checked) ids + p.id else ids - p.id }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(p.id in ids, null)
                             Column {
                                 Text(p.nome, style = MaterialTheme.typography.bodyMedium)
                                 if (opcoes.count { normalizarSge(it.nome) == normalizarSge(p.nome) } > 1)
