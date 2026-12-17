@@ -114,7 +114,7 @@ def extrair(caminho):
                             ultimo = None
                         continue
                     if a.startswith('Prévia') or a.startswith('Previa'):
-                        a = a[[m.start() for m in INICIO.finditer(a)][-1]:] if list(INICIO.finditer(a)) else a
+                        a = a[[m.start() for m in INICIO.finditer(a)][0]:] if list(INICIO.finditer(a)) else a
                     inicios = [m.start() for m in INICIO.finditer(a)]
                     if inicios and inicios[0] == 0 and len(cel) >= 3:
                         objetos_txt = limpa(cel[-1]) or limpa(cel[-2] if len(cel) > 3 else '')
