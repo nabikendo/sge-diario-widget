@@ -77,7 +77,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
   return (
     <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
       {lente}
-      <p className="mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] text-tinta-suave uppercase">Escola</p>
+      <p className="mb-2 px-3 text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">Escola</p>
       {secoes.map(item)}
       <div className="flex-1" />
       {item({ id: 'configuracoes', rotulo: 'Configurações', icone: Settings })}
