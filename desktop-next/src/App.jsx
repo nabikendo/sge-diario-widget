@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AbasTopo, BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
+import { BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
 import { useConfirmar, CaixaDeConfirmacao } from './components/Confirmacao';
+import { AcoesTurma } from './lib/acoesTurma';
 import { visaoPeriodo, porProfessor, porTurma, porComponente } from '../electron/escolaVisao.mjs';
 import { Semana } from './paginas/Semana';
 import { Escola } from './paginas/Escola';
 import { Boasvindas, Tutorial } from './paginas/Boasvindas';
 import { Inicio, Turmas, Historico, Relatorios, Configuracoes } from './paginas/Paginas';
-import { sge, modoExemplo } from './lib/sge';
+import { sge, modoExemplo, atalho } from './lib/sge';
 import { MeuHorario } from './paginas/Complementos';
 import { Lancar } from './paginas/Lancar';
 
@@ -20,7 +21,7 @@ const SUBTITULOS = {
   horario: 'Seu quadro de horário no SGE',
   lancar: 'Conteúdo e chamada feitos aqui, enviados ao SGE quando você pedir',
   frequencia: 'Presença e falta no mesmo dia',
-  visao: 'Pendências da escola, só consulta',
+  visao: 'Só consulta',
   direcao: 'Uma página com os indicadores, para imprimir',
   professores: 'Cada professor, com suas turmas e componentes',
   'turmas-escola': 'Cada turma, com seus componentes e professores',
@@ -39,6 +40,7 @@ export default function App() {
   const [busca, setBusca] = useState('');
   const [secao, setSecao] = useState(() => location.hash.slice(1) || '');  // #secao abre direto numa tela
   const [abertaChave, setAbertaChave] = useState(null);
+  const [lancarTurma, setLancarTurma] = useState(''); // turma escolhida pelo menu "Lançar aula" de um cartão
   const [perfil, setPerfil] = useState(null); // 'professor' | 'escola' | null (ainda não reconhecido)
   const perfilEscola = perfil === 'escola';
   const [intro, setIntro] = useState(null); // null = carregando; true = mostrar o tutorial
@@ -169,11 +171,18 @@ export default function App() {
   }
 
   // Professor: abas em pílula no topo do conteúdo. Coordenação (mais seções): menu lateral.
+  const acoesTurma = {
+    abrirDetalhe: (t) => setAberta(t),
+    abrirSge: (t) => sge.abrirSge(atalho(t, 0, t.pendentes ?? [])),
+    lancar: (t) => { setLancarTurma(`${t.id}|${t.disciplina}`); setSecao('lancar'); },
+  };
   return (
-    <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 ${perfilEscola ? 'grid-cols-[208px_1fr] gap-x-5 pl-3' : 'grid-cols-[1fr] espaco-mac'}`}>
+    <AcoesTurma.Provider value={acoesTurma}>
+    <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 grid-cols-[208px_1fr] gap-x-5 pl-3`}>
       {caixaConfirmacao}
       <CaixaDeConfirmacao />
-      {perfilEscola && <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>}
+      {/* Seções no menu lateral nos dois perfis (como a barra lateral do Finder e do Ajustes). */}
+      <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} titulo={perfilEscola ? 'Escola' : 'Meu diário'} /></div>
 
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
@@ -182,7 +191,6 @@ export default function App() {
       />
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
-        {!perfilEscola && <AbasTopo ativa={secao} aoTrocar={setSecao} secoes={secoes} />}
         {modoExemplo && <p data-nao-imprimir className="mb-4 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">Modo de exemplo: dados fictícios (aberto fora do Electron).</p>}
         {erro && (
           <p role="alert" className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">
@@ -205,16 +213,16 @@ export default function App() {
 
         <div key={secao} className="pagina-entrar">
           {perfilEscola && secao !== 'configuracoes' && <Escola secao={secao} busca={busca} foco={foco} aoFocar={setFoco} perfilEscola={perfilEscola} sincronizando={sincronizando} aoAbrirSge={() => sge.abrirSge()} />}
-          {!perfilEscola && ['home', 'turmas'].includes(secao) && numeroAtual && (
+          {!perfilEscola && ['home', 'turmas', 'relatorios'].includes(secao) && numeroAtual && (
             <SeletorBimestre atual={numeroAtual} escolhido={consultando ? periodoProf : numeroAtual} lendo={lendoPeriodo} aoEscolher={escolherPeriodo} />
           )}
           {!perfilEscola && secao === 'home' && <Inicio painel={exibido} turmas={turmas} progresso={progresso} sincronizando={sincronizando} aoAbrir={setAberta} />}
           {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} />}
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
           {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} />}
-          {!perfilEscola && secao === 'lancar' && <Lancar />}
+          {!perfilEscola && secao === 'lancar' && <Lancar key={lancarTurma} turmaInicial={lancarTurma} />}
           {!perfilEscola && secao === 'historico' && <Historico />}
-          {!perfilEscola && secao === 'relatorios' && <Relatorios painel={painel} />}
+          {!perfilEscola && secao === 'relatorios' && <Relatorios painel={exibido} />}
           {secao === 'configuracoes' && <Configuracoes logado={logado} aoSair={sair} atualizacao={atualizacao} aoVerTutorial={() => setIntro(true)} />}
         </div>
       </main>
@@ -222,5 +230,6 @@ export default function App() {
       {paleta && <BuscaGlobal itens={itensBusca} aoEscolher={escolherBusca} aoFechar={() => setPaleta(false)} />}
       {aberta && <DetalheTurma turma={aberta} aoFechar={fecharDetalhe} aoAbrirSge={(a) => sge.abrirSge(a)} />}
     </div>
+    </AcoesTurma.Provider>
   );
 }

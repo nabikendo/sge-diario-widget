@@ -57,12 +57,12 @@ function Passo({ n, titulo, children }) {
   );
 }
 
-export function Lancar() {
+export function Lancar({ turmaInicial = '' }) {
   const [confirmar, caixaConfirmacao] = useConfirmar();
   const [d, setD] = useState(null);
   const [msg, setMsg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
-  const [turmaK, setTurmaK] = useState('');
+  const [turmaK, setTurmaK] = useState(turmaInicial); // "id|disciplina", quando vem do menu de uma turma
   const [data, setData] = useState(hojeIso());
   const [faltas, setFaltas] = useState(new Set());
   const [semChamada, setSemChamada] = useState(false);

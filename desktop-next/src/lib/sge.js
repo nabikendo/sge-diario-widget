@@ -96,5 +96,20 @@ export const MODULOS = [
   { chave: 'pei', rotulo: 'PEI', modulo: 4, unidade: ['PEI pendente', 'PEIs pendentes'] },
 ];
 
+/** Como cada pendência é escrita em todo o app (cartões, Semana, buscas), na ordem do SGE. */
+const FRASES = {
+  conteudo: ['dia sem conteúdo', 'dias sem conteúdo'],
+  atividades: ['aula sem descrição', 'aulas sem descrição'],
+  frequencia: ['dia sem chamada', 'dias sem chamada'],
+  planoAula: ['plano de aula', 'planos de aula'],
+  planoCurso: ['plano de curso', 'planos de curso'],
+  pei: ['PEI', 'PEIs'],
+};
+/** contagens da turma → ["3 dias sem conteúdo", "1 dia sem chamada", ...], só o que tem pendência. */
+export function frasesPendencia(contagens = {}, modulos = {}) {
+  return MODULOS.filter((m) => !modulos?.[m.chave]?.indisponivel && (contagens?.[m.chave] ?? 0) > 0)
+    .map((m) => { const n = contagens[m.chave]; return `${n} ${n === 1 ? FRASES[m.chave][0] : FRASES[m.chave][1]}`; });
+}
+
 /** Atalho para o SGE Web abrir direto na tela do módulo da turma. */
 export const atalho = (t, modulo, datas = []) => ({ turmaId: t.id, turma: t.nome, componente: t.disciplina, modulo, datas });

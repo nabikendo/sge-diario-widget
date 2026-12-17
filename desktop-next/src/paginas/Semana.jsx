@@ -1,12 +1,24 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarOff, CheckCircle2 } from 'lucide-react';
-import { sge, atalho } from '../lib/sge';
+import { sge, atalho, frasesPendencia } from '../lib/sge';
 
 const rotuloDia = (iso, i) => {
   const d = new Date(iso + 'T12:00:00');
   const extenso = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `${i === 0 ? 'Hoje' : 'Amanhã'} · ${extenso.charAt(0).toUpperCase() + extenso.slice(1)}`;
 };
+
+/** Aulas seguidas da mesma turma e componente viram um bloco só (ex.: 07:00–08:40, 2 aulas). */
+export function agruparAulas(aulas = []) {
+  const grupos = [];
+  for (const a of aulas) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.turma === a.turma && ultimo.disciplina === a.disciplina && ultimo.fim === a.inicio) {
+      ultimo.fim = a.fim; ultimo.quantidade++;
+    } else grupos.push({ ...a, quantidade: 1 });
+  }
+  return grupos;
+}
 
 /** Aulas de hoje e de amanhã (horário do SGE) com o que falta registrar de cada turma. */
 export function Semana({ painel, aoAbrir }) {
@@ -29,7 +41,7 @@ export function Semana({ painel, aoAbrir }) {
             <p className="flex items-center gap-3 rounded-2xl bg-white/60 p-5 text-tinta-suave"><CalendarOff size={20} aria-hidden /> {dia.semAula ? 'Sem aulas neste dia.' : 'Sem aulas neste dia no horário do SGE.'}</p>
           ) : (
             <ul className="space-y-2.5">
-              {dia.aulas.map((a) => <Aula key={`${a.inicio}|${a.turma}`} aula={a} dia={dia.data} hoje={i === 0} turma={turmas.find((t) => t.nome === a.turma && t.disciplina === a.disciplina)} aoAbrir={aoAbrir} />)}
+              {agruparAulas(dia.aulas).map((a) => <Aula key={`${a.inicio}|${a.turma}`} aula={a} dia={dia.data} hoje={i === 0} turma={turmas.find((t) => t.nome === a.turma && t.disciplina === a.disciplina)} aoAbrir={aoAbrir} />)}
             </ul>
           )}
         </section>
@@ -41,15 +53,9 @@ export function Semana({ painel, aoAbrir }) {
 function Aula({ aula, dia, hoje, turma, aoAbrir }) {
   const falta = [];
   if (turma && turma.status !== 'erro') {
-    const c = turma.contagens ?? {};
     if (hoje && turma.pendentes?.includes(dia)) falta.push({ texto: 'Conteúdo de hoje', forte: true });
     if (hoje && turma.modulos?.frequencia?.datas?.includes(dia)) falta.push({ texto: 'Chamada de hoje', forte: true });
-    if (c.conteudo) falta.push({ texto: `${c.conteudo} ${c.conteudo === 1 ? 'dia' : 'dias'} sem conteúdo` });
-    if (c.atividades) falta.push({ texto: `${c.atividades} ${c.atividades === 1 ? 'aula sem descrição' : 'aulas sem descrição'}` });
-    if (c.frequencia) falta.push({ texto: `${c.frequencia} ${c.frequencia === 1 ? 'chamada' : 'chamadas'}` });
-    if (c.planoAula) falta.push({ texto: `${c.planoAula} plano de aula` });
-    if (c.planoCurso) falta.push({ texto: `${c.planoCurso} plano de curso` });
-    if (c.pei) falta.push({ texto: `${c.pei} PEI` });
+    for (const texto of frasesPendencia(turma.contagens, turma.modulos)) falta.push({ texto });
   }
   const modulo = turma?.modulos?.frequencia?.datas?.includes(dia) && hoje ? 1 : 0;
   return (
@@ -57,6 +63,7 @@ function Aula({ aula, dia, hoje, turma, aoAbrir }) {
       <div className="w-24 shrink-0 text-center">
         <b className="block text-lg tabular-nums">{aula.inicio}</b>
         <span className="text-xs text-tinta-suave tabular-nums">até {aula.fim}</span>
+        {aula.quantidade > 1 && <span className="block text-xs font-medium text-tinta-suave">{aula.quantidade} aulas</span>}
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">Turma {aula.turma} <span className="font-normal text-tinta-suave">· {aula.disciplina}</span></p>

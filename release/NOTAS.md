@@ -1,13 +1,15 @@
-SGE Diário 2.20.1
+SGE Diário 2.21.0
 
 ### Desktop
-- **Aula sem descrição com o campo totalmente vazio:** se o SGE omitir o campo Atividades/Observações por estar vazio, a aula continua contando como sem descrição. No Projeto Integrador (que usa "Tipo" e "Descrição"), registro sem o campo não é contado, para não gerar alarme falso.
-- **Relatório diz por que algo não foi verificado:** no lugar de só "Não verificado", aparece o motivo, por exemplo "esta turma não tem esse tipo de plano no SGE (nada a fazer)" ou "o SGE não respondeu na leitura; sincronize de novo".
-- **Confirmações na janela do app:** zerar e apagar o histórico agora perguntam numa janela do próprio app, como o Enviar ao SGE.
-- **Mac:** novo processo para anexar os instaladores do Mac a uma versão já publicada, quando o build do Mac fica preso na fila do GitHub.
-
-- **Tipos de turma pelo cadastro do SGE:** o app passa a ler o "Tipo de Turma" da tela Turmas do SGE em vez de adivinhar pelo número de dígitos. Antes, as turmas de AEE (116.01, 116.02) eram tratadas como Parte Diversificada, e a de Jornada Ampliada (1111.01) como AEE. Se o perfil não puder abrir essa tela, vale o último tipo lido ou a regra antiga.
-- **Nova opção "Incluir turmas de Jornada Ampliada"** (tipo Alternativa no SGE), em Configurações › Geral, desligada por padrão e separada do AEE.
+- **Seções no menu lateral:** no professor, Home, Semana, Turmas, Horário, Lançar aula, Histórico, Relatórios e Configurações saem do topo e ficam numa barra lateral, como já era na coordenação.
+- **Prévia do relatório:** a tela Relatórios mostra, antes de exportar, o que sai no relatório: cada turma, a situação e o que falta, com as datas sem conteúdo. Dá para escolher o bimestre na barra de bimestres, e o PDF e a planilha saem do bimestre escolhido.
+- **Menu do botão direito nos cartões de turma:** Ver detalhes, Abrir no SGE, Lançar aula (já com a turma escolhida) e Copiar resumo.
+- **Filtro por tipo de pendência em Turmas:** sem conteúdo, sem descrição, sem chamada, plano de aula, plano de curso ou PEI.
+- **Fechamento do bimestre na Home:** o cartão do bimestre mostra quantos dias úteis faltam para fechar.
+- **Semana mais limpa:** aulas seguidas da mesma turma viram um cartão só ("07:00 até 08:40 · 2 aulas").
+- **Nomes iguais em todo o app:** "3 dias sem conteúdo · 1 dia sem chamada · 2 aulas sem descrição · 1 plano de aula", sempre nessa ordem (antes, "1 chamada" ou "Conteúdo 3").
+- **Um botão Sincronizar:** a verificação rápida foi para o menu ao lado do Sincronizar (Ctrl+Shift+R continua).
+- **Coordenação:** subtítulo mais curto e barras na cor do app, sem degradê.
 
 ### Android
 - Sem mudanças (igual à 2.20.0).
