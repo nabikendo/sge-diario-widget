@@ -4,8 +4,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
- * Dias úteis aproximados: ignora sábados, domingos e feriados nacionais e do Tocantins.
- * Recessos e dias letivos específicos da escola não são conhecidos e não entram na conta.
+ * Dias úteis: com o calendário da escola lido do SGE ([letivosOficiais]), vale ele (recessos e sábados letivos
+ * incluídos). Sem ele, a aproximação: ignora sábados, domingos e feriados nacionais e do Tocantins.
  */
 object SgeCalendario {
     private val cache = HashMap<Int, Set<LocalDate>>()
@@ -23,7 +23,15 @@ object SgeCalendario {
             .map { (dia, mes) -> LocalDate.of(ano, mes, dia) }
         (fixos + listOf(p.minusDays(48), p.minusDays(47), p.minusDays(2), p.plusDays(60))).toSet()
     }
-    fun util(d: LocalDate) = d.dayOfWeek != DayOfWeek.SATURDAY && d.dayOfWeek != DayOfWeek.SUNDAY && d !in feriados(d.year)
+    /** Dias letivos do calendário da escola (Calendário Escolar do SGE), quando já lidos nesta execução. */
+    @Volatile var letivosOficiais: Set<LocalDate>? = null
+
+    fun util(d: LocalDate): Boolean {
+        // Dentro do período coberto pelo calendário oficial, ele decide; fora dele (ex.: outro ano), a aproximação.
+        val oficial = letivosOficiais?.takeIf { it.isNotEmpty() }
+        if (oficial != null && !d.isBefore(oficial.min()) && !d.isAfter(oficial.max())) return d in oficial
+        return d.dayOfWeek != DayOfWeek.SATURDAY && d.dayOfWeek != DayOfWeek.SUNDAY && d !in feriados(d.year)
+    }
     /** Dias úteis transcorridos depois de [desde], até [ate] (inclusive). */
     fun diasUteisEntre(desde: LocalDate, ate: LocalDate): Int {
         var n = 0; var d = desde.plusDays(1)

@@ -25,6 +25,7 @@ const CONFIG_PADRAO = Object.freeze({
   abrirComWindows: false,    // abrir junto com o sistema (nome antigo mantido para não perder a escolha)
   abrirMaximizado: true,
   tema: 'sistema',           // 'sistema' | 'claro' | 'escuro' | 'oled'
+  paleta: 'lavanda',         // cor do tema: 'lavanda' | 'oceano' | 'floresta' | 'porsol' | 'grafite'
   fecharNaBandeja: true,     // fechar a janela mantém o app ao lado do relógio
   notificarNovas: true,      // notificação do sistema quando aparece pendência nova
   avisoFimDia: true,         // resumo no fim da tarde (dias úteis)
@@ -50,6 +51,7 @@ async function gravarConfig(parcial) {
     if (!(k in CONFIG_PADRAO) || typeof v !== typeof CONFIG_PADRAO[k]) continue; // só chaves e tipos conhecidos
     if (k === 'intervaloMin') nova[k] = [0, 15, 30, 60, 120].includes(v) ? v : atual[k];
     else if (k === 'tema') nova[k] = ['sistema', 'claro', 'escuro', 'oled'].includes(v) ? v : atual[k];
+    else if (k === 'paleta') nova[k] = ['lavanda', 'oceano', 'floresta', 'porsol', 'grafite'].includes(v) ? v : atual[k];
     else if (k === 'periodoConsistencia') nova[k] = ['semana', 'mes', 'bimestre'].includes(v) ? v : atual[k];
     else if (k === 'horaAviso') nova[k] = /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : atual[k];
     else if (k === 'diasSemAula' || k === 'diasLetivos') nova[k] = String(v).slice(0, 4000);

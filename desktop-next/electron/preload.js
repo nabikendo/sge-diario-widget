@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   obterHistorico: () => ipcRenderer.invoke('historico:obter'),
   zerarHistorico: () => ipcRenderer.invoke('historico:zerar'),
   obterConfig: () => ipcRenderer.invoke('config:obter'),
+  obterDiagnostico: () => ipcRenderer.invoke('ajuda:diagnostico'),
   salvarConfig: (parcial) => ipcRenderer.invoke('config:salvar', parcial),
   abrirPastaDados: () => ipcRenderer.invoke('dados:abrirPasta'),
   apagarDados: () => ipcRenderer.invoke('dados:apagar'),

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Copy, Check, ChevronDown } from 'lucide-react';
+import { RefreshCw, Copy, Check, ChevronDown, CalendarClock } from 'lucide-react';
+import EstadoVazio from '../components/EstadoVazio';
 import { agruparConsistencia } from '../lib/consistencia.mjs';
 import { sge, tempoRelativo } from '../lib/sge';
 
@@ -57,10 +58,10 @@ export function MaisDoSge({ c }) {
 }
 
 /** Professor: quadro de horário completo lido do SGE. */
-export function MeuHorario({ painel }) {
+export function MeuHorario({ painel, aoSincronizar, sincronizando }) {
   const aulas = painel?.horario ?? [];
   const dias = [...new Set(aulas.map((a) => a.dia))];
-  if (!aulas.length) return <p className="vidro rounded-3xl p-6 text-tinta-suave">Sincronize para ler o seu horário no SGE.</p>;
+  if (!aulas.length) return <EstadoVazio icone={CalendarClock} titulo="Seu horário ainda não foi lido" texto="O quadro de horário vem do SGE junto com a sincronização: as aulas da semana, por dia e por turma." acao={aoSincronizar && { rotulo: sincronizando ? 'Sincronizando…' : 'Sincronizar agora', aoClicar: aoSincronizar, desativado: sincronizando }} />;
   return (
     <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
       {dias.map((d) => (

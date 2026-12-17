@@ -389,6 +389,17 @@ ipcMain.handle('perfil:obter', async () => {
   if (await motor.lerCache()) return 'professor';
   return (await armazenamento.lerCoordenacao()) ? 'escola' : null;
 });
+// Diagnóstico para pedir ajuda: sem nomes de pessoas nem a sessão do SGE (ver diagnostico.js).
+ipcMain.handle('ajuda:diagnostico', async () => {
+  const { montarDiagnostico } = require('./diagnostico');
+  const os = require('node:os');
+  const config = await armazenamento.lerConfig();
+  const estado = await armazenamento.lerEstado();
+  return montarDiagnostico({
+    versao: app.getVersion(), sistema: `${plataforma.nomeSistema} ${os.release()} ${process.arch}`, electron: process.versions.electron, chrome: process.versions.chrome,
+    perfil: estado.perfil ?? null, config, painel: ultimoPainel ?? await motor.lerCache(), coordenacao: ultimaCoord ?? await armazenamento.lerCoordenacao(),
+  });
+});
 ipcMain.handle('coord:historico', () => armazenamento.lerHistoricoCoordenacao());
 ipcMain.handle('sge:sair', async () => {
   // Apaga só a sessão do SGE (cookies e armazenamento da partição); a próxima sincronização pede login.

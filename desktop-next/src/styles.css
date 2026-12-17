@@ -3,6 +3,9 @@
 /* Tokens do visual "vidro" (glassmorphism), inspirados no painel de referência. */
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Inter", "Noto Sans", "Ubuntu", "Cantarell", system-ui, sans-serif; /* Linux: Noto/Ubuntu/Cantarell antes do system-ui, que às vezes cai na DejaVu (larga) */
+  --desfoque-real: blur(22px) saturate(1.8);
+  --desfoque-lateral: blur(30px) saturate(1.9);
+  --desfoque-painel: blur(36px) saturate(1.9);
   --color-tinta: #14121c;
   --color-tinta-suave: #5f5a78;
   --color-lavanda: #6b54ee;
@@ -28,8 +31,14 @@ body {
   color: var(--color-tinta);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  /* Fundo neutro, como no macOS e no HarmonyOS: a cor fica só no que importa (situação das turmas e botões). */
-  background: #f2f2f7;
+  /* Fundo com três manchas de cor suaves (a "aurora" do tema): é o que o vidro do menu, da barra e dos painéis
+     refrata. Fica atrás de tudo; os cartões continuam opacos por cima. */
+  background:
+    radial-gradient(52rem 38rem at 6% -8%, var(--aurora-1), transparent 68%),
+    radial-gradient(46rem 34rem at 102% 4%, var(--aurora-2), transparent 62%),
+    radial-gradient(56rem 40rem at 62% 112%, var(--aurora-3), transparent 66%),
+    var(--fundo);
+  background-attachment: fixed;
 }
 
 /* Cartão: branco sólido, borda fina e sombra quase imperceptível. (O nome "vidro" ficou da versão anterior.) */
@@ -44,11 +53,27 @@ body {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
 }
 
-/* Vidro de verdade (translúcido): só na camada que flutua sobre o conteúdo (abas e busca). Cartões são opacos. */
+/* Vidro de verdade (translúcido): só na camada que flutua sobre o conteúdo (menu lateral, barra do topo, painéis, menus
+   e janelas de confirmação). Cartões são opacos. Os destaques claros ficam no topo, como a luz em vidro de verdade. */
+@utility vidro-lateral {
+  background-color: rgb(255 255 255 / 0.46);
+  -webkit-backdrop-filter: var(--desfoque-lateral);
+  backdrop-filter: var(--desfoque-lateral);
+  border: 1px solid rgb(255 255 255 / 0.66);
+  box-shadow: 0 20px 44px -26px rgb(30 22 70 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(30 22 70 / 0.05);
+}
+/* Painéis e menus têm muito texto: mais opacos que o lateral (variante "regular", não a "clear"). */
+@utility vidro-painel {
+  background-color: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: var(--desfoque-painel);
+  backdrop-filter: var(--desfoque-painel);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow: 0 30px 70px -30px rgb(30 22 70 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.95);
+}
 @utility vidro-real {
   background-color: rgb(255 255 255 / 0.62);
-  -webkit-backdrop-filter: blur(22px) saturate(1.8);
-  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: var(--desfoque-real);
+  backdrop-filter: var(--desfoque-real);
   border: 1px solid rgb(255 255 255 / 0.7);
   box-shadow: 0 10px 30px -18px rgb(30 22 70 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.8);
 }
@@ -152,7 +177,7 @@ html.mac nav.arrastar-mac { padding-top: 44px; }
 @media (prefers-color-scheme: dark) {
   :root {
     --color-tinta: #ececf0;
-    --color-tinta-suave: #a2a2ad;
+    --color-tinta-suave: #adadb8;
     --color-lavanda: #9a89ff;
     --color-lavanda-clara: rgb(154 137 255 / 0.16);
     --color-emdia: #4cc38f;
@@ -168,7 +193,6 @@ html.mac nav.arrastar-mac { padding-top: 44px; }
     --color-emerald-50: rgb(76 195 143 / 0.14); --color-emerald-200: rgb(76 195 143 / 0.28); --color-emerald-900: #cdf2e1;
     --color-amber-50: rgb(232 176 82 / 0.14);   --color-amber-100: rgb(232 176 82 / 0.2);   --color-amber-200: rgb(232 176 82 / 0.28);   --color-amber-900: #fbe5bd;
   }
-  body { background: #1c1c1e; }
   .vidro { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.06); box-shadow: none; }
   .vidro-forte { background-color: #2c2c2e; border-color: rgb(255 255 255 / 0.08); box-shadow: none; }
   /* Componentes Liquid Glass esperam o branco de verdade (o truque acima troca "white" pela superfície escura). */
@@ -196,7 +220,12 @@ html.mac nav.arrastar-mac { padding-top: 44px; }
 
 /* Quem pede menos transparência ou mais contraste no sistema recebe superfícies sólidas. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .vidro, .vidro-forte, .vidro-real { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: var(--color-white) !important; border-color: var(--color-tinta-suave) !important; }
+  /* O desfoque é uma variável: com "reduzir transparência" ela vira none. (Sobrescrever backdrop-filter aqui com !important não
+     funcionava no build: o minificador apagava a linha sem prefixo e o Chromium continuava desfocando.) */
+  :root { --desfoque-real: none; --desfoque-lateral: none; --desfoque-painel: none; }
+  .vidro, .vidro-forte, .vidro-real, .vidro-lateral, .vidro-painel { background-color: var(--color-white) !important; border-color: var(--color-tinta-suave) !important; }
+  /* Sem transparência, sem o fundo colorido também: só o tom liso do tema. */
+  html:root, html:root[data-paleta] { --aurora-1: transparent !important; --aurora-2: transparent !important; --aurora-3: transparent !important; }
 }
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
@@ -205,11 +234,41 @@ html.mac nav.arrastar-mac { padding-top: 44px; }
 /* Escuro OLED: preto puro no fundo (pixels apagados nas telas OLED) e superfícies quase pretas.
    Só vale quando o tema escolhido é "oled" (o Electron força o modo escuro, então a mídia "dark" já está ativa). */
 @media (prefers-color-scheme: dark) {
-  html.oled { --color-white: rgb(22 22 24); background: #000; }
-  html.oled body { background: #000; }
+  html.oled { --color-white: rgb(22 22 24); --fundo: #000; --aurora-1: transparent; --aurora-2: transparent; --aurora-3: transparent; }
   html.oled .vidro { background-color: #0e0e10; border-color: rgb(255 255 255 / 0.08); }
   html.oled .vidro-forte { background-color: #121214; border-color: rgb(255 255 255 / 0.1); }
   html.oled .vidro-real { background-color: rgb(16 16 18 / 0.62); border-color: rgb(255 255 255 / 0.09); }
-  html.oled nav[aria-label="Seções"] { background-color: rgb(255 255 255 / 0.03); }
+  html.oled .vidro-lateral { background-color: rgb(16 16 18 / 0.72); border-color: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1); }
+  html.oled .vidro-painel { background-color: rgb(14 14 16 / 0.9); border-color: rgb(255 255 255 / 0.12); }
   html.oled [data-glass-host], html.oled .group\/glass { --color-white: #fff; }
 }
+
+/* ---------- Paletas (temas de cor) ----------
+   Cada tema troca o destaque (--color-lavanda*) e as três manchas do fundo. A aparência (claro, escuro, OLED) é outra escolha
+   e vale para todos. Contrastes conferidos: texto do destaque sobre branco e sobre o tom claro >= 4,5:1; branco sobre o botão >= 4,9:1.
+   Lavanda é a base (:root). */
+:root { --fundo: #f2f1f8; --aurora-1: #d8cffd; --aurora-2: #fcd9ec; --aurora-3: #cde5fb; }
+html[data-paleta="oceano"]   { --fundo: #eef4f8; --aurora-1: #bfe3f3; --aurora-2: #bdf0e6; --aurora-3: #cbd9fb;
+  --color-lavanda: #0b6fa8; --color-lavanda-clara: #e0f0f9; --color-lavanda-texto: #0a6193; --color-lavanda-solido: #0b6fa8; }
+html[data-paleta="floresta"] { --fundo: #f0f5f1; --aurora-1: #c3e8cf; --aurora-2: #eaf3bd; --aurora-3: #bfe8e0;
+  --color-lavanda: #1c7c54; --color-lavanda-clara: #dff2e8; --color-lavanda-texto: #17694a; --color-lavanda-solido: #1c7c54; }
+html[data-paleta="porsol"]   { --fundo: #f8f2ee; --aurora-1: #ffd7bd; --aurora-2: #ffe3a8; --aurora-3: #ffc9d3;
+  --color-lavanda: #b4500f; --color-lavanda-clara: #fdebdc; --color-lavanda-texto: #a04509; --color-lavanda-solido: #b4500f; }
+html[data-paleta="grafite"]  { --fundo: #f1f2f5; --aurora-1: #dfe2eb; --aurora-2: #e9e4ee; --aurora-3: #d9e4ea;
+  --color-lavanda: #3d4660; --color-lavanda-clara: #e8eaf0; --color-lavanda-texto: #3d4660; --color-lavanda-solido: #3d4660; }
+
+@media (prefers-color-scheme: dark) {
+  :root { --fundo: #1a1a1d; --aurora-1: #3b2f7a; --aurora-2: #5a2a55; --aurora-3: #1f3b66; }
+  html[data-paleta="oceano"]   { --fundo: #14191d; --aurora-1: #0f4a68; --aurora-2: #0e5a55; --aurora-3: #20386a;
+    --color-lavanda: #62bdea; --color-lavanda-clara: rgb(98 189 234 / 0.16); --color-lavanda-texto: #7ccaf0; --color-lavanda-solido: #1b77ad; }
+  html[data-paleta="floresta"] { --fundo: #141a16; --aurora-1: #17513a; --aurora-2: #46531a; --aurora-3: #0f4e4a;
+    --color-lavanda: #5bcd9a; --color-lavanda-clara: rgb(91 205 154 / 0.16); --color-lavanda-texto: #7bd9ae; --color-lavanda-solido: #1f7a53; }
+  html[data-paleta="porsol"]   { --fundo: #1c1714; --aurora-1: #6b3012; --aurora-2: #6b4f10; --aurora-3: #6b1f33;
+    --color-lavanda: #f0a06a; --color-lavanda-clara: rgb(240 160 106 / 0.16); --color-lavanda-texto: #f4b283; --color-lavanda-solido: #b4500f; }
+  html[data-paleta="grafite"]  { --fundo: #18191c; --aurora-1: #2a2f3d; --aurora-2: #332d3b; --aurora-3: #263339;
+    --color-lavanda: #aeb7d1; --color-lavanda-clara: rgb(174 183 209 / 0.16); --color-lavanda-texto: #b9c1da; --color-lavanda-solido: #4a5578; }
+  .vidro-lateral { background-color: rgb(44 44 46 / 0.5); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 20px 44px -26px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+  .vidro-painel { background-color: rgb(44 44 46 / 0.82); border-color: rgb(255 255 255 / 0.12); box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+}
+/* O OLED vence qualquer paleta: fundo preto puro, sem manchas. */
+@media (prefers-color-scheme: dark) { html.oled[data-paleta] { --fundo: #000; --aurora-1: transparent; --aurora-2: transparent; --aurora-3: transparent; } }

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/imagens/icone.png" alt="Ícone do SGE Diário" width="96" height="96"></p>
+
 # SGE Diário
 
 Mostra o que falta lançar no diário do SGE 3.0 (Seduc-TO): para o professor, o próprio diário; para a coordenação, a escola inteira.
@@ -29,6 +31,8 @@ Pré-versões para teste ficam nos [pré-lançamentos](https://github.com/nabike
 
 Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certificado pago. O passo a passo, com imagens, está em [Como instalar](docs/instalar.md).
 
+No primeiro uso, veja os [Primeiros passos](docs/ajuda.md), com as telas do app e as respostas para os problemas mais comuns. Dentro do app, a **Central de ajuda** fica em Configurações › Sobre e ajuda.
+
 ## O que o app mostra
 
 **Professor (perfil Servidor)**
@@ -52,7 +56,7 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 **No computador**
 - Menu lateral com as seções (Home, Semana, Turmas, Frequência, Configurações...), no professor e na coordenação.
 - Efeito de vidro (Liquid Glass) nos botões do topo, na busca e na barra de bimestres, com uma lente que acompanha o mouse pelas opções. Fica sólido se o sistema pedir menos transparência, mais contraste ou menos movimento.
-- Temas claro, escuro e **Escuro OLED** (fundo preto puro), em Configurações › Aparência.
+- Cinco temas de cor (Lavanda, Oceano, Floresta, Pôr do sol e Grafite) e os modos claro, escuro e **Escuro OLED** (fundo preto puro), em Configurações › Aparência.
 - Atalhos: **Ctrl+,** (Cmd+, no Mac) abre as Configurações, **Ctrl+R** sincroniza e **Ctrl+Shift+R** faz a verificação rápida.
 
 **No Android** (as configurações aqui se chamam **Ajustes**)

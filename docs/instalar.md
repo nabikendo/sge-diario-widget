@@ -55,3 +55,5 @@ Os dois formatos se atualizam sozinhos.
 ## Depois de instalar
 
 Abra o app e clique em **Entrar no SGE**. O app reconhece sozinho se o perfil é Servidor (professor) ou Unidade escolar (coordenação). Para trocar de perfil, use **Configurações → Conta → Trocar de perfil no SGE**.
+
+Primeira vez no app? Veja os [Primeiros passos](ajuda.md), com as telas e os problemas mais comuns.

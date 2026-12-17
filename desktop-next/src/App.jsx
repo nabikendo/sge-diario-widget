@@ -41,6 +41,7 @@ export default function App() {
   const [busca, setBusca] = useState('');
   const [secao, setSecao] = useState(() => location.hash.slice(1) || '');  // #secao abre direto numa tela
   const [abertaChave, setAbertaChave] = useState(null);
+  const [novidades, setNovidades] = useState(null); // versão nova que a pessoa ainda não viu (aviso depois de atualizar)
   const [lancarTurma, setLancarTurma] = useState(''); // turma escolhida pelo menu "Lançar aula" de um cartão
   const [perfil, setPerfil] = useState(null); // 'professor' | 'escola' | null (ainda não reconhecido)
   const perfilEscola = perfil === 'escola';
@@ -63,7 +64,17 @@ export default function App() {
   useEffect(() => {
     sge.obterPainel().then((p) => p && setPainel(p));
     sge.obterPerfil().then((p) => p && setPerfil(p)); // o app abre já no último perfil conhecido
-    sge.obterConfig().then((c) => setIntro(!c.introVista));
+    sge.obterConfig().then((c) => {
+      setIntro(!c.introVista);
+      // Depois de atualizar, avisa uma vez e leva às novidades. Na primeira instalação não avisa (nada mudou para quem nunca viu).
+      if (c.versao && c.versao !== 'exemplo') {
+        try {
+          const vista = localStorage.getItem('sgeVersaoVista');
+          if (vista && vista !== c.versao) setNovidades(c.versao);
+          localStorage.setItem('sgeVersaoVista', c.versao);
+        } catch { /* sem armazenamento: não avisa */ }
+      }
+    });
     const desligar = [
       sge.aoProgresso((p) => { setSincronizando(true); setProgresso(p); setErro(null); }),
       sge.aoParcial?.((p) => { if (p) setPainel(p); }) ?? (() => {}),
@@ -200,6 +211,15 @@ export default function App() {
             {/perfil/i.test(erro) && <button type="button" onClick={() => sge.trocarPerfil(/é Servidor/i.test(erro) ? 'unidade' : 'servidor')} className="shrink-0 rounded-full bg-tinta px-4 py-1.5 font-semibold text-white">Trocar de perfil</button>}
           </p>
         )}
+        {novidades && (
+          <p role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lavanda-clara px-4 py-3 text-sm text-tinta">
+            O SGE Diário foi atualizado para a versão {novidades}.
+            <span className="flex shrink-0 gap-2">
+              <button type="button" onClick={() => { try { localStorage.setItem('sge:config-categoria', 'sobre'); } catch { /* ok */ } setNovidades(null); setSecao('configuracoes'); }} className="rounded-full bg-lavanda-solido px-4 py-1.5 font-semibold text-[#fff]">Ver novidades</button>
+              <button type="button" onClick={() => setNovidades(null)} className="rounded-full px-3 py-1.5 font-medium text-tinta-suave hover:bg-tinta/5">Dispensar</button>
+            </span>
+          </p>
+        )}
         {(atualizacao?.estado === 'baixando' || atualizacao?.estado === 'pronta') && (
           <p className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-lavanda-clara px-4 py-3 text-sm text-tinta">
             {atualizacao.estado === 'pronta' ? `A versão ${atualizacao.versao} está pronta. Ela é instalada ao fechar o app.` : `Baixando a versão ${atualizacao.versao}…`}
@@ -221,9 +241,9 @@ export default function App() {
             <SeletorBimestre atual={numeroAtual} escolhido={consultando ? periodoProf : numeroAtual} lendo={lendoPeriodo} aoEscolher={escolherPeriodo} />
           )}
           {!perfilEscola && secao === 'home' && <Inicio painel={exibido} turmas={turmas} progresso={progresso} sincronizando={sincronizando} aoAbrir={setAberta} />}
-          {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} />}
+          {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
-          {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} />}
+          {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'lancar' && <Lancar key={lancarTurma} turmaInicial={lancarTurma} />}
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={exibido} />}

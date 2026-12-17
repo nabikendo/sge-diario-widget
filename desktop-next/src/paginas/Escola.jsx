@@ -367,7 +367,33 @@ function RelatoriosEscola({ e }) {
         <Opcao icone={FileSpreadsheet} titulo="Exportar planilha" texto="Arquivo CSV que abre no Excel ou no Google Planilhas." formato="coord-csv" />
       </div>
       {aviso && <p role="status" className={`mt-4 rounded-2xl px-4 py-3 text-sm ${aviso.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'}`}>{aviso.texto}</p>}
+      <PreviaRelatorio visao={e.visao} />
     </>
+  );
+}
+
+/** Prévia do que sai nos relatórios: uma linha por professor com o que falta, no período escolhido. */
+function PreviaRelatorio({ visao }) {
+  const profs = (visao?.professores ?? []).filter((p) => p.id);
+  if (!profs.length) return null;
+  const colunas = [['dias', 'Conteúdo'], ['atividades', 'Sem descrição'], ['chamadas', 'Chamada'], ['planos', 'Planos']];
+  return (
+    <section aria-label="Prévia do relatório" className="vidro mt-6 overflow-hidden rounded-3xl">
+      <table className="w-full text-left text-sm">
+        <caption className="px-5 pt-4 pb-2 text-left text-[15px] font-semibold">Prévia · {profs.length} {profs.length === 1 ? 'professor' : 'professores'} com pendência</caption>
+        <thead className="text-xs text-tinta-suave"><tr><th className="px-5 py-2 font-medium">Professor</th>{colunas.map(([, r]) => <th key={r} className="py-2 text-right font-medium">{r}</th>)}<th className="py-2 pr-5 text-right font-medium">Total</th></tr></thead>
+        <tbody>
+          {profs.map((p) => (
+            <tr key={p.id} className="border-t border-tinta/[0.06]">
+              <td className="px-5 py-2.5 font-medium">{p.nome}</td>
+              {colunas.map(([k]) => <td key={k} className="py-2.5 text-right tabular-nums text-tinta-suave">{p[k] || '—'}</td>)}
+              <td className="py-2.5 pr-5 text-right font-semibold tabular-nums text-pendente-forte">{p.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {visao.semPendencia?.length > 0 && <p className="border-t border-tinta/[0.06] px-5 py-3 text-sm text-tinta-suave"><b className="text-emdia-texto">Em dia:</b> {visao.semPendencia.join(', ')}.</p>}
+    </section>
   );
 }
 

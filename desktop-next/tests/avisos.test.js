@@ -115,3 +115,39 @@ test('visão da coordenação: com "todos os bimestres", aulas sem descrição a
   assert.equal(E.visaoPeriodo(painel(true), 'ano').professores[0].total, 2);
   assert.equal(E.visaoPeriodo(painel(false), '3').professores.length, 0); // desligado: bimestre passado não mostra
 });
+
+test('paletas: cada tema tem as cores no CSS, e a configuração só aceita as paletas conhecidas', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
+  const tema = fs.readFileSync(path.join(__dirname, '../src/lib/tema.js'), 'utf8');
+  const ids = [...tema.matchAll(/\{ id: '(\w+)', rotulo/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['lavanda', 'oceano', 'floresta', 'porsol', 'grafite']);
+  for (const id of ids.filter((x) => x !== 'lavanda')) {
+    // claro e escuro: o seletor aparece duas vezes
+    assert.equal(css.split(`html[data-paleta="${id}"]`).length - 1, 2, `${id}: faltam as cores do claro ou do escuro`);
+  }
+  const arm = require('../electron/armazenamento.js');
+  assert.equal(arm.CONFIG_PADRAO.paleta, 'lavanda');
+});
+
+test('diagnóstico: traz versão, perfil, erros e configurações, sem nomes nem números longos', () => {
+  const { montarDiagnostico, limpar } = require('../electron/diagnostico');
+  const agora = Date.parse('2026-12-17T12:00:00Z');
+  assert.equal(limpar('Erro para ana.silva@escola.to.gov.br, matrícula 12345678901'), 'Erro para [e-mail], matrícula [número]');
+  const t = montarDiagnostico({
+    versao: '2.22.0', sistema: 'Linux 6.8 x64', electron: '35.0.0', chrome: '134.0', perfil: 'professor', agora,
+    config: { intervaloMin: 30, tema: 'oled', paleta: 'oceano', incluirAee: true },
+    painel: { atualizadoEm: '2026-12-17T11:30:00Z', turmas: [
+      { nome: '13.01/EM', disciplina: 'Química', status: 'pendente', modulos: { frequencia: { erro: 'O SGE não respondeu' } } },
+      { nome: '13.02/EM', disciplina: 'Química', status: 'pendente', modulos: { frequencia: { erro: 'O SGE não respondeu' } } },
+      { nome: '13.03/EM', disciplina: 'Química', status: 'erro', erro: 'Componente não identificado: Química de Ana' }, { status: 'em-dia', modulos: {} }] },
+  });
+  assert.match(t, /^SGE Diário 2\.22\.0 · Linux 6\.8 x64/);
+  assert.match(t, /Perfil: Servidor \(professor\)/);
+  assert.match(t, /4 turmas\/componentes: 2 com pendência, 1 em dia, 1 não lidas/);
+  assert.match(t, /chamada: O SGE não respondeu \(×2\)/);
+  assert.match(t, /turma: Componente não identificado\n/);       // sem o nome depois dos dois pontos
+  assert.match(t, /aparência oled · tema oceano/); assert.match(t, /AEE sim/);
+  assert.doesNotMatch(t, /Ana|13\.0|Química/);                    // nada de turma, componente ou pessoa
+  assert.match(montarDiagnostico({ versao: '1', sistema: 's', electron: 'e', chrome: 'c', perfil: null }), /ainda não reconhecido[\s\S]*Professor: nada lido ainda/);
+});

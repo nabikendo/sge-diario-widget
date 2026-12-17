@@ -6,6 +6,24 @@ on:
 permissions:
   contents: read
 jobs:
+  interface:
+    # Abre o app no modo de exemplo num navegador e clica em tudo (menu lateral, botões do topo, Configurações, temas,
+    # tutorial, janela mínima, reduzir transparência). Pega defeitos como o da 2.18.0, em que as abas paravam de responder.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar dependências
+        working-directory: desktop-next
+        run: npm install --no-audit --no-fund
+      - name: Instalar o navegador do teste
+        working-directory: desktop-next
+        run: npx playwright install --with-deps chromium
+      - name: Testar a interface
+        working-directory: desktop-next
+        run: npm run e2e
   windows:
     runs-on: windows-latest
     steps:

@@ -47,7 +47,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
     );
   };
   return (
-    <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
+    <nav ref={ref} aria-label="Seções" data-nao-imprimir className="vidro-lateral arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
       {lente}
       <p className="mb-2 px-3 text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">{titulo}</p>
       {secoes.map(item)}
@@ -60,14 +60,18 @@ export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
 /** Barra superior: título, busca global e botão de status da sincronização. */
 export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, painel, sincronizando, logado, modoEscola, aoSincronizar, aoSincronizarRapido, aoEntrar, aoSair, aoAbrirSge }) {
   return (
-    <header data-nao-imprimir className="arrastar-mac grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
+    <header data-nao-imprimir className="arrastar-mac grid grid-cols-[max-content_minmax(0,360px)_max-content] justify-between items-center gap-2 xl:gap-6">
       <div className="min-w-0">
-        <h1 key={titulo} className="pagina-entrar truncate text-[28px] leading-tight font-semibold tracking-tight">{titulo}</h1>
-        {subtitulo && <p className="line-clamp-2 text-sm leading-snug text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
+        {/* O título nunca é cortado (em fontes mais largas, como as do Linux, "Configurações" não cabia em 960 px); o subtítulo quebra. */}
+        <h1 key={titulo} className="pagina-entrar text-[28px] leading-tight font-semibold tracking-tight whitespace-nowrap">{titulo}</h1>
+        {subtitulo && <p className="line-clamp-2 max-w-[26ch] text-sm leading-snug text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
       </div>
 
-      <CampoBusca valor={busca} aoMudar={aoBuscar} refCampo={refBusca} atalho="/"
-        dica={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'} icone={<Search size={18} aria-hidden />} />
+      {/* min-w-0: a busca encolhe quando falta espaço, em vez de empurrar o título para fora da barra. */}
+      <div className="min-w-0">
+        <CampoBusca valor={busca} aoMudar={aoBuscar} refCampo={refBusca} atalho="/"
+          dica={modoEscola ? 'Buscar professor, turma…' : 'Buscar turma ou disciplina'} icone={<Search size={18} aria-hidden />} />
+      </div>
 
       <div className="flex justify-end gap-2">
         <BotaoVidro material="tinted" onClick={aoAbrirSge}

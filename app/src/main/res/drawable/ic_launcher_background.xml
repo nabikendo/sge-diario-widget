@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone de vidro do SGE Diário. Desenho mestre: desktop-next/assets/icone/icone.svg (mesmas coordenadas, viewport 1024). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#0B0D0C" android:pathData="M0,0h108v108h-108z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:pathData="M0,0h1024v1024h-1024z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="190" android:startY="40" android:endX="870" android:endY="1000">
+          <item android:offset="0" android:color="#FF1B63E8"/>
+          <item android:offset="0.5" android:color="#FF5FA8FF"/>
+          <item android:offset="1" android:color="#FFEDF6FF"/>
+        </gradient>
+      </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h1024v1024h-1024z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="radial" android:centerX="330" android:centerY="260" android:gradientRadius="640">
+          <item android:offset="0" android:color="#8CFFFFFF"/>
+          <item android:offset="0.55" android:color="#14FFFFFF"/>
+          <item android:offset="1" android:color="#00FFFFFF"/>
+        </gradient>
+      </aapt:attr>
+    </path>
 </vector>
