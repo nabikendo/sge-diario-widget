@@ -29,6 +29,8 @@ Pré-versões para teste ficam nos [pré-lançamentos](https://github.com/nabike
 
 Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certificado pago. O passo a passo, com imagens, está em [Como instalar](docs/instalar.md).
 
+No primeiro uso, veja os [Primeiros passos](docs/ajuda.md), com as telas do app e as respostas para os problemas mais comuns. Dentro do app, a **Central de ajuda** fica em Configurações › Sobre e ajuda.
+
 ## O que o app mostra
 
 **Professor (perfil Servidor)**

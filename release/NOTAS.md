@@ -8,6 +8,11 @@ SGE Diário 2.22.0
   - Semana: "Esperando há mais tempo", com as pendências mais antigas e o botão para abrir no SGE.
   - Relatórios da escola: prévia por professor do que sai nos relatórios.
   - Horário e Semana sem dados: explicam o que falta e têm o botão "Sincronizar agora".
+- **Central de ajuda:** em Configurações › Sobre e ajuda, perguntas frequentes, atalhos de teclado, as novidades da versão e como pedir ajuda: **Copiar diagnóstico** (sem nomes de professores, estudantes ou turmas, nem a sessão) e **Avisar de um problema**.
+- **Aviso de novidades:** depois de atualizar, o app avisa uma vez e leva direto às novidades.
+- **Primeiros passos com telas** em `docs/ajuda.md`, com os problemas mais comuns.
+- **Teste de interface automático** (`npm run e2e`, também no GitHub): abre o app e clica em tudo. Já achou um defeito: com "reduzir transparência", o desfoque do vidro ficava ligado na versão de produção.
+- **Tutorial atualizado** para o menu lateral e os temas.
 - **Textos corrigidos:** o tutorial e a tela Sobre e ajuda ainda diziam que o app "nunca grava nada no SGE"; agora dizem que só o "Enviar ao SGE" salva, depois da sua confirmação.
 - **Título cortado:** em janelas de 1366 px ou menos, o título "Configurações" aparecia cortado; a barra do topo deixa mais espaço para ele.
 - Texto secundário do tema escuro mais claro (contraste de 5,1:1 sobre o vidro).
