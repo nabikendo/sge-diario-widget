@@ -5,6 +5,7 @@ import Painel from '../components/Painel';
 import GraficoBarras from '../components/GraficoBarras';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import { mensagensEmLote } from '../lib/mensagens.mjs';
+import { pedirConfirmacao } from '../components/Confirmacao';
 import { FrequenciaEntreComponentes } from './Complementos';
 import { SegmentosPeriodo } from '../components/VidroLiquido';
 import { visaoPeriodo, porProfessor, porTurma, porComponente, casaBusca, resumoDatas } from '../../electron/escolaVisao.mjs';
@@ -26,7 +27,7 @@ function usarEscola() {
   }, []);
   const painel = dados?.painel ?? null;
   const visao = useMemo(() => (painel ? visaoPeriodo(painel, periodo) : null), [painel, periodo]);
-  const zerarHistorico = async () => { if (confirm('Zerar o histórico de sincronizações deste computador? O painel atual e os dados no SGE não são afetados.')) { await sge.zerarHistorico(); setHistorico([]); } };
+  const zerarHistorico = async () => { if (await pedirConfirmacao({ titulo: 'Zerar o histórico de sincronizações?', texto: 'Apaga só o histórico deste computador. O painel atual e os dados no SGE não são afetados.', sim: 'Zerar', perigo: true })) { await sge.zerarHistorico(); setHistorico([]); } };
   return { dados, historico, zerarHistorico, periodo: visao?.periodo ?? periodo, escolhido: periodo, setPeriodo, painel, visao };
 }
 

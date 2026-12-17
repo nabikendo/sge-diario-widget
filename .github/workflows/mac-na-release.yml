@@ -1,0 +1,55 @@
+name: Mac na release
+
+# Gera os .dmg do Mac para uma versão já publicada e anexa à release dela.
+# Serve quando o build do Mac do "Release estável" foi cancelado por esperar demais na fila do macOS.
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão já publicada (ex.: 2.20.0)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sge-mac-na-release-${{ github.event.inputs.versao }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Conferir a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SGE_VERSAO: ${{ github.event.inputs.versao }}
+        run: gh release view "v$SGE_VERSAO" --repo "$GITHUB_REPOSITORY" > /dev/null
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ github.event.inputs.versao }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configuração do Google (backup no Drive)
+        working-directory: desktop-next
+        run: printf '{"segredo":"%s"}' "$GOOGLE_CLIENT_SECRET" > electron/google.segredo.json
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      - name: Instalar, testar e compilar Mac
+        working-directory: desktop-next
+        run: |
+          npm version "$SGE_VERSAO" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:mac
+        env:
+          SGE_VERSAO: ${{ github.event.inputs.versao }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Anexar à release
+        working-directory: desktop-next/release-dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SGE_VERSAO: ${{ github.event.inputs.versao }}
+        run: gh release upload "v$SGE_VERSAO" SGE-Diario-Desktop-*-mac-*.dmg --clobber --repo "$GITHUB_REPOSITORY"

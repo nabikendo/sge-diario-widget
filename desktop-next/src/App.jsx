@@ -3,7 +3,7 @@ import { AbasTopo, BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA 
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
-import { useConfirmar } from './components/Confirmacao';
+import { useConfirmar, CaixaDeConfirmacao } from './components/Confirmacao';
 import { visaoPeriodo, porProfessor, porTurma, porComponente } from '../electron/escolaVisao.mjs';
 import { Semana } from './paginas/Semana';
 import { Escola } from './paginas/Escola';
@@ -172,6 +172,7 @@ export default function App() {
   return (
     <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 ${perfilEscola ? 'grid-cols-[208px_1fr] gap-x-5 pl-3' : 'grid-cols-[1fr] espaco-mac'}`}>
       {caixaConfirmacao}
+      <CaixaDeConfirmacao />
       {perfilEscola && <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>}
 
       <BarraSuperior

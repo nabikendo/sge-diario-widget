@@ -28,3 +28,12 @@ export function useConfirmar() {
   );
   return [confirmar, caixa];
 }
+
+/* Versão global, para quem não é componente (ex.: hooks de dados): pedirConfirmacao({...}) e <CaixaDeConfirmacao /> no App. */
+let mostrar = null;
+export const pedirConfirmacao = (opcoes) => (mostrar ? mostrar(opcoes) : Promise.resolve(window.confirm(`${opcoes.titulo}\n\n${opcoes.texto ?? ''}`)));
+export function CaixaDeConfirmacao() {
+  const [confirmar, caixa] = useConfirmar();
+  mostrar = confirmar;
+  return caixa;
+}

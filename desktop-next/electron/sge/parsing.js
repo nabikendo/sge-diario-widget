@@ -22,7 +22,45 @@ const hojeIso = (agora = new Date()) =>
   `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
 
 /** Categoria pelo nome da turma: 1–2 dígitos = Escolarização; 3 = Diversificada; 4 = AEE. */
-function categoriaTurma(nome) {
+/** Código da turma no início do nome: "116.01/MAT..." → "116.01". */
+const codigoTurma = (nome = '') => (/^\s*(\d+\.\d+)/.exec(nome)?.[1] ?? '');
+
+/** "Tipo de Turma" do cadastro do SGE → categoria do app. */
+function categoriaDoTipo(tipo = '') {
+  const t = normalizarSge(tipo);
+  if (/escolariza|regular/.test(t)) return 'ESCOLARIZACAO';
+  if (/diversific/.test(t)) return 'DIVERSIFICADA';
+  if (/\baee\b|atendimento educacional/.test(t)) return 'AEE';
+  if (/alternativ|jornada ampliada/.test(t)) return 'ALTERNATIVA';
+  return t ? 'OUTRA' : '';
+}
+
+/**
+ * Tela Turmas do SGE (/turma/indexgrid): código da turma → categoria, pela coluna "Tipo de Turma".
+ * Ex.: 116.01 → AEE, 115.01 → DIVERSIFICADA, 1111.01 → ALTERNATIVA (Jornada Ampliada), 13.01 → ESCOLARIZACAO.
+ */
+function tiposDeTurma(html) {
+  const $ = cheerio.load(html);
+  const mapa = {};
+  $('table').each((_, tabela) => {
+    const cab = $(tabela).find('thead th').toArray().map((th) => normalizarSge($(th).text()));
+    const iDesc = cab.findIndex((c) => c.startsWith('descricao'));
+    const iTipo = cab.findIndex((c) => c.startsWith('tipo de turma'));
+    if (iDesc < 0 || iTipo < 0) return;
+    $(tabela).find('tbody tr').each((__, tr) => {
+      const tds = $(tr).find('td');
+      const codigo = codigoTurma(tds.eq(iDesc).text());
+      const categoria = categoriaDoTipo(tds.eq(iTipo).text());
+      if (codigo && categoria) mapa[codigo] = categoria;
+    });
+  });
+  return mapa;
+}
+
+/** Categoria da turma: pelo tipo do cadastro do SGE quando conhecido; senão, pela regra antiga dos dígitos. */
+function categoriaTurma(nome, tipos = null) {
+  const doSge = tipos?.[codigoTurma(nome)];
+  if (doSge) return doSge;
   const digitos = /^(\d+)\./.exec(nome.trim())?.[1]?.length ?? 0;
   return digitos === 3 ? 'DIVERSIFICADA' : digitos === 4 ? 'AEE' : 'ESCOLARIZACAO';
 }
@@ -73,7 +111,7 @@ function identidadeHorario(horarioResposta) {
  * Cruza o quadro de horário (linhas "07:00 às 07:50 | disciplina | turma") com as opções de turma.
  * Padrão: só Escolarização. Diversificada e AEE entram se estiverem em `incluir`.
  */
-function turmasDoQuadro(quadroHtml, opcoes, incluir = new Set()) {
+function turmasDoQuadro(quadroHtml, opcoes, incluir = new Set(), tipos = null) {
   const $ = cheerio.load(quadroHtml);
   const achadas = new Map();
   $('tr').each((_, tr) => {
@@ -84,9 +122,10 @@ function turmasDoQuadro(quadroHtml, opcoes, incluir = new Set()) {
     const exatas = opcoes.filter((o) => o.desc === alvo);
     const parecidas = exatas.length ? exatas : opcoes.filter((o) => o.desc && (o.desc.startsWith(alvo) || alvo.startsWith(o.desc)));
     if (!parecidas.length) throw new Error(`Turma "${nome}" do quadro não encontrada na lista de turmas do SGE`);
-    const categoria = categoriaTurma(nome);
+    const categoria = categoriaTurma(nome, tipos);
     const escolarizacao = parecidas.filter((o) => o.tipo === '0' || !o.tipo);
-    const escolhidas = categoria === 'ESCOLARIZACAO' ? escolarizacao : incluir.has(categoria) ? parecidas : [];
+    // Tipo que o app não conhece (OUTRA) entra como as turmas comuns, para não sumir sem aviso.
+    const escolhidas = categoria === 'ESCOLARIZACAO' ? escolarizacao : (categoria === 'OUTRA' || incluir.has(categoria)) ? parecidas : [];
     if (!escolhidas.length) return;
     const ids = [...new Set(escolhidas.map((o) => o.valor.split('_')[0]))];
     if (ids.length !== 1) throw new Error(`Identificação ambígua da turma ${nome}`);
@@ -155,9 +194,11 @@ function atividadesVazias(html) {
     if (!m || !c) return;
     const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
     const r = ROTULO_ATIVIDADES.exec(bloco);
-    // Sem nenhum dos rótulos conhecidos é outro formato de registro: não dá para saber se está vazio, então não conta.
-    if (!r) return;
-    const texto = bloco.slice(r.index + r[0].length);
+    // Sem o rótulo: se o registro tem o formato comum (Habilidades / Objeto de conhecimento), o SGE pode ter omitido o
+    // campo por estar vazio, e conta como vazio. Em outro formato (ex.: Projeto Integrador, com "TIPO:"), não dá para
+    // saber, e não conta.
+    if (!r && (/\btipo\s*:/i.test(bloco) || !/(habilidades?|objetos? de conhecimento)\s*:/i.test(bloco))) return;
+    const texto = r ? bloco.slice(r.index + r[0].length) : '';
     if ((texto.match(/\p{L}/gu) ?? []).length >= MIN_LETRAS_ATIVIDADES) return;
     lista.push({ data: `${m[3]}-${m[2]}-${m[1]}`, disciplina: c[1].trim() });
   });
@@ -535,4 +576,4 @@ function codigoPeriodicidade(html, nome = 'bimestral') {
 }
 const codigoBimestral = (html) => codigoPeriodicidade(html, 'bimestral');
 
-module.exports = { habilidadesDoPlano, habilidadesDosRegistros, confrontarHabilidades, codigosDeHabilidade, atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { tiposDeTurma, categoriaDoTipo, codigoTurma, habilidadesDoPlano, habilidadesDosRegistros, confrontarHabilidades, codigosDeHabilidade, atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

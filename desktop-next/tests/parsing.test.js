@@ -102,7 +102,7 @@ test('atividades: campo com menos de 4 letras conta como vazio; texto de verdade
     registro('04/11/2026', 'FÍSICA', '-'),
   );
   assert.deepEqual(P.atividadesVazias(html).map((a) => `${a.data} ${a.disciplina}`),
-    ['2026-11-04 quimica', '2026-11-05 quimica', '2026-11-07 quimica', '2026-11-04 fisica']); // 10/11 não tem o rótulo: formato desconhecido, não conta
+    ['2026-11-04 quimica', '2026-11-05 quimica', '2026-11-07 quimica', '2026-11-10 quimica', '2026-11-04 fisica']); // 10/11: formato comum sem o rótulo (campo omitido) conta como vazio
   assert.deepEqual(P.atividadesDoComponente(html, 'Química', '2026-11-04', '2026-11-07'), ['2026-11-04', '2026-11-05', '2026-11-07']);
 });
 
@@ -110,8 +110,9 @@ test('aula sem descrição: Projeto Integrador usa TIPO e DESCRIÇÃO no lugar d
   const pi = (data, descricao) => `<tr class="linha-conteudo" data-dataaula="${data}"><td>${data}</td><td class="td-truncada">
     <p><i>Componente Curricular:</i> <b>PROJETO INTEGRADOR I</b></p><hr><span class="aumentatd"><i><b>Objeto de conhecimento</b></i>
     <b>TIPO :</b> CONTEÚDO | ATIVIDADE <b>DESCRIÇÃO:</b> ${descricao}</span></td><td><b class="td-situacao">Aprovado</b></td><td></td></tr>`;
-  const html = listagem(pi('02/12/2026', 'Conteúdo: Função de cada reagente na extração. Atividades: Leitura do protocolo.'), pi('03/12/2026', '-'));
-  assert.deepEqual(P.atividadesVazias(html).map((a) => a.data), ['2026-12-03']);
+  const semDescricao = (data) => pi(data, '').replace(/<b>DESCRIÇÃO:<\/b>/, '');
+  const html = listagem(pi('02/12/2026', 'Conteúdo: Função de cada reagente na extração. Atividades: Leitura do protocolo.'), pi('03/12/2026', '-'), semDescricao('04/12/2026'));
+  assert.deepEqual(P.atividadesVazias(html).map((a) => a.data), ['2026-12-03']); // 04/12 sem rótulo em formato de PI: não dá para saber
 });
 
 test('atividades: entram no resultado do Conteúdo Aplicado do componente, só na janela', () => {
@@ -145,4 +146,16 @@ test('habilidades dos conteúdos x plano do período: aponta só o que falta no 
   assert.deepEqual(regs.map((r) => `${r.data} ${r.codigos}`), ['2026-11-05 EM13MAT101', '2026-12-01 EM13MAT304', '2026-12-03 EM13MAT313']);
   const r = P.confrontarHabilidades(regs, [{ inicio: '2026-11-29', fim: '2026-12-13', codigos: ['EM13MAT101', 'EM13MAT304'] }]);
   assert.deepEqual(r, { fora: [{ data: '2026-12-03', codigos: ['EM13MAT313'] }], conferidos: 2 }); // 05/11 não tem plano no período: não conta
+});
+
+test('tipos de turma: pela coluna "Tipo de Turma" da tela Turmas do SGE, com a regra dos dígitos só de reserva', () => {
+  const linha = (desc, tipo) => `<tr><td><input type="hidden" value="/turma/editar/1"></td><td>${desc}</td><td>${tipo}</td></tr>`;
+  const html = `<table><thead><tr><th></th><th>Descrição</th><th>Tipo de Turma</th></tr></thead><tbody>
+    ${linha('116.01/MAT-ANL - AEE', 'AEE')}${linha('115.01/MAT.IFA.PAR.ANL- MAT/CNT - BIOTECNOLOGIA', 'Diversificada')}
+    ${linha('1111.01/JA.VESP-ANL - MODELO 11', 'Alternativa')}${linha('13.01/EM.MAT-ANL', 'Escolarização')}</tbody></table>`;
+  const tipos = P.tiposDeTurma(html);
+  assert.deepEqual(tipos, { '116.01': 'AEE', '115.01': 'DIVERSIFICADA', '1111.01': 'ALTERNATIVA', '13.01': 'ESCOLARIZACAO' });
+  assert.equal(P.categoriaTurma('116.01/MAT-ANL', tipos), 'AEE');           // 3 dígitos, mas é AEE no SGE
+  assert.equal(P.categoriaTurma('1111.01/JA.VESP-ANL', tipos), 'ALTERNATIVA'); // 4 dígitos, mas é Jornada Ampliada
+  assert.equal(P.categoriaTurma('116.01/MAT-ANL'), 'DIVERSIFICADA');        // sem o mapa: regra antiga
 });

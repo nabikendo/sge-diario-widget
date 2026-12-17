@@ -45,7 +45,9 @@ async function emParalelo(itens, limite, fn) {
 /** Coordenação: grava a contagem de um tipo de plano no item, com aviso de cobertura e a marca "estimado". */
 function aplicarPlano(it, chave, r) {
   it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
-  if (r.coberturaErro && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = r.coberturaErro;
+  // Motivo de não ter lido (aparece no relatório no lugar de só "Não verificado").
+  const motivo = r.indisponivel ? 'Esta turma não tem esse tipo de plano no SGE.' : r.erro ? `O SGE não respondeu à consulta (${r.erro}).` : r.coberturaErro;
+  if (motivo && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = motivo;
   else if (it.planosAviso?.[chave]) delete it.planosAviso[chave];
   if (r.estimado) (it.planosEstimado ??= {})[chave] = areas.rotuloEstimado(r.estimado);
   if (r.avisoCursando) (it.planosObs ??= {})[chave] = r.avisoCursando; // contado, mas sem o filtro de cursando
@@ -73,8 +75,9 @@ async function prepararSessao(aoProgresso) {
   const sessao = session.fromPartition(PARTICAO);
   const cliente = criarCliente(sessao);
   const config = await armazenamento.lerConfig();
-  const incluir = new Set([config.incluirDiversificada && 'DIVERSIFICADA', config.incluirAee && 'AEE'].filter(Boolean));
-  const leitor = criarLeitor(cliente, { incluir });
+  const incluir = new Set([config.incluirDiversificada && 'DIVERSIFICADA', config.incluirAee && 'AEE', config.incluirAlternativa && 'ALTERNATIVA'].filter(Boolean));
+  const tiposSalvos = (await armazenamento.lerEstado()).tiposDeTurma ?? null; // último mapa lido da tela Turmas do SGE
+  const leitor = criarLeitor(cliente, { incluir, tiposSalvos });
   aoProgresso({ etapa: 'Conectando ao SGE', feitas: 0, total: null });
   return { leitor, config };
 }
@@ -117,7 +120,9 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
     if ((await leitor.perfil()) === 'escola') throw new PerfilEscola();
 
     aoProgresso({ etapa: 'Lendo suas turmas', feitas: 0, total: null });
-    const turmas = (await leitor.turmas(lerOpcoesDaJanelaOculta)).turmas.filter((t) => componentePermitido(config)(t.disciplina));
+    const lidas = await leitor.turmas(lerOpcoesDaJanelaOculta);
+    if (lidas.tipos) await armazenamento.gravarEstado({ tiposDeTurma: lidas.tipos });
+    const turmas = lidas.turmas.filter((t) => componentePermitido(config)(t.disciplina));
     if (!turmas.length) throw new Error('Nenhuma turma sua foi encontrada no horário do SGE. Confira se o perfil ativo é Servidor (professor).');
     const atual = await leitor.bimestreAtual(turmas[0].id);
     // Outro bimestre (1º a 4º): leitura só de consulta; não substitui o painel salvo, o histórico nem os avisos.
@@ -129,7 +134,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
     }
     const anterior = await armazenamento.lerPainel();
     const anteriores = new Map((anterior?.turmas ?? []).map((t) => [P.chaveVinculo(t.id, t.disciplina), t]));
-    const incluiu = [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : [])];
+    const incluiu = [...(config.incluirDiversificada ? ['DIVERSIFICADA'] : []), ...(config.incluirAee ? ['AEE'] : []), ...(config.incluirAlternativa ? ['ALTERNATIVA'] : [])];
 
     let feitas = 0;
     const total = turmas.length;
