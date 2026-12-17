@@ -22,6 +22,7 @@
     "@ui-sdk/react": "0.1.0-beta.13",
     "cheerio": "^1.0.0",
     "electron-updater": "^6.8.11",
+    "motion": "^12.43.0",
     "recharts": "^3.11.1"
   },
   "devDependencies": {

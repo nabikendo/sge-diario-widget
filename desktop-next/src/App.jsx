@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
@@ -55,6 +56,7 @@ export default function App() {
   const [, tique] = useState(0);
   const campoBusca = useRef(null);
   const conteudo = useRef(null);
+  const reduzirMovimento = useReducedMotion();
   const acoes = useRef({}); // atalhos de teclado e do menu do Mac chamam as versões mais recentes destas funções
 
   // Assinaturas do motor (progresso, fim, sessão, erros) + cache salvo.
@@ -211,7 +213,9 @@ export default function App() {
           </p>
         )}
 
-        <div key={secao} className="pagina-entrar">
+        {/* Troca de tela com o motion; com "reduzir movimento" no sistema, aparece direto, sem animação. */}
+        <motion.div key={secao} initial={reduzirMovimento ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduzirMovimento ? 0 : 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
           {perfilEscola && secao !== 'configuracoes' && <Escola secao={secao} busca={busca} foco={foco} aoFocar={setFoco} perfilEscola={perfilEscola} sincronizando={sincronizando} aoAbrirSge={() => sge.abrirSge()} />}
           {!perfilEscola && ['home', 'turmas', 'relatorios'].includes(secao) && numeroAtual && (
             <SeletorBimestre atual={numeroAtual} escolhido={consultando ? periodoProf : numeroAtual} lendo={lendoPeriodo} aoEscolher={escolherPeriodo} />
@@ -224,7 +228,7 @@ export default function App() {
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={exibido} />}
           {secao === 'configuracoes' && <Configuracoes logado={logado} aoSair={sair} atualizacao={atualizacao} aoVerTutorial={() => setIntro(true)} />}
-        </div>
+        </motion.div>
       </main>
 
       {paleta && <BuscaGlobal itens={itensBusca} aoEscolher={escolherBusca} aoFechar={() => setPaleta(false)} />}
