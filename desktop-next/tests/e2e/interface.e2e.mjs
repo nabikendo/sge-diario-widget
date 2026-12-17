@@ -140,13 +140,17 @@ test('primeira abertura: boas-vindas com Entrar no SGE e o tutorial até o fim',
   await pagina.close();
 });
 
-test('janela mínima (960 x 640): nada corta o título nem ganha rolagem lateral', async () => {
+test('janela mínima (960 x 640): nada corta o título nem ganha rolagem lateral, nem com uma fonte mais larga', async () => {
   const pagina = await abrir('#home', { largura: 960, altura: 640 });
+  // A fonte muda de sistema para sistema (no Linux de CI o título era maior e foi cortado): força uma bem larga.
+  await pagina.addStyleTag({ content: 'html, body, button, input, select { font-family: "DejaVu Sans", "Verdana", sans-serif !important; }' });
   for (const nome of ['Semana', 'Turmas', 'Horário', 'Lançar aula', 'Histórico', 'Relatórios', 'Configurações']) {
     await pagina.locator('nav[aria-label="Seções"] button', { hasText: nome }).click();
     await pagina.waitForTimeout(250);
     const cortado = await pagina.evaluate(() => { const h = document.querySelector('h1'); return h.scrollWidth > h.clientWidth; });
     assert.equal(cortado, false, `${nome}: o título está cortado`);
+    const barra = await pagina.evaluate(() => { const b = document.querySelector('header'); return [...b.children].some((c) => c.getBoundingClientRect().right > b.getBoundingClientRect().right + 1); });
+    assert.equal(barra, false, `${nome}: algo da barra do topo passa da borda`);
     await semRolagemLateral(pagina, nome);
   }
   semErros(pagina, 'janela mínima');
