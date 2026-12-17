@@ -34,6 +34,8 @@ const CONFIG_PADRAO = Object.freeze({
   diasSemAula: '',           // datas sem aula além dos feriados (uma por linha: "AAAA-MM-DD motivo")
   diasLetivos: '',           // sábados letivos e feriados trabalhados (uma data por linha)
   coordPlanos: false,        // Coordenação: ler também Plano de aula, Plano de curso e PEI
+  verificarDescricao: true,  // aulas sem descrição: campo Atividades/Observações com menos de 4 letras
+  parabens: true,            // cartão e confete quando o professor fica com tudo em dia
   periodoConsistencia: 'semana', // Coordenação: frequência entre componentes ('semana' | 'mes' | 'bimestre')
 });
 

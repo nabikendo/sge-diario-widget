@@ -7,6 +7,7 @@ import * as Interruptor from '@radix-ui/react-switch';
 import GraficoBarras from '../components/GraficoBarras';
 import { sge } from '../lib/sge';
 import { aplicarTema } from '../lib/tema';
+import Parabens, { marcarPendente } from '../components/Parabens';
 
 const PESO = { pendente: 0, erro: 1, 'em-dia': 2 };
 const ordenar = (lista) => [...lista].sort((a, b) => PESO[a.status] - PESO[b.status]
@@ -34,8 +35,12 @@ function Titulo({ children, direita }) {
 export function Inicio({ painel, turmas, progresso, sincronizando, aoAbrir }) {
   const urgentes = turmas.filter((t) => t.status !== 'em-dia');
   const carregandoInicial = sincronizando && !turmas.length;
+  // Parabéns só com a leitura completa do bimestre atual (não numa consulta de outro bimestre nem durante a sincronização).
+  const tudoEmDia = !sincronizando && !painel?.periodo && !painel?.parcial && turmas.length > 0 && urgentes.length === 0;
+  useEffect(() => { if (!sincronizando && urgentes.length && !painel?.periodo) marcarPendente(); }, [sincronizando, urgentes.length, painel?.periodo]);
   return (
     <>
+      {tudoEmDia && <Parabens painel={painel} turmas={turmas} />}
       <GradeResumo painel={painel} progresso={progresso} sincronizando={sincronizando} />
       <Titulo direita={carregandoInicial ? 'verificando…' : `${urgentes.length} de ${turmas.length}`}>Precisam de atenção</Titulo>
       {carregandoInicial ? (
@@ -227,6 +232,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Linha titulo="Incluir turmas de AEE" texto="Turmas com 4 dígitos.">
             <Chave ligada={c.incluirAee} aoMudar={(v) => mudar({ incluirAee: v })} />
           </Linha>
+          <Linha titulo="Verificar aulas sem descrição" texto="Aponta aulas registradas com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual. Vale para professor e coordenação, a partir da próxima sincronização.">
+            <Chave ligada={c.verificarDescricao !== false} aoMudar={(v) => mudar({ verificarDescricao: v })} />
+          </Linha>
           <Linha titulo="Verificar o Projeto Integrador" texto="Oculto por padrão. Ative para contar chamada, conteúdo e planos dele também. Vale a partir da próxima sincronização.">
             <Chave ligada={Boolean(c.incluirProjetoIntegrador)} aoMudar={(v) => mudar({ incluirProjetoIntegrador: v })} />
           </Linha>
@@ -259,6 +267,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <select aria-label="Tema" value={c.tema} onChange={(e) => mudar({ tema: e.target.value })} className={CAMPO}>
             <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="oled">Escuro OLED</option>
           </select>
+        </Linha>
+        <Linha titulo="Comemorar quando ficar tudo em dia" texto="Mostra um cartão de parabéns na Home e, na primeira vez que as pendências zeram, um confete rápido.">
+          <Chave ligada={c.parabens !== false} aoMudar={(v) => mudar({ parabens: v })} />
         </Linha>
       </Grupo>
     ),

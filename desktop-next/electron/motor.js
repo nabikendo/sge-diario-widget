@@ -165,7 +165,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
         ler('conteudo', async () => {
           const c = await leitor.conteudos(t, bimestre);
           // Atividades/Observações vazias: mesma página do Conteúdo Aplicado, só no bimestre atual (não na consulta de outro bimestre).
-          if (!consulta) m.atividades = { datas: c.atividades ?? [], lidoEm: new Date().toISOString() };
+          if (!consulta && config.verificarDescricao !== false) m.atividades = { datas: c.atividades ?? [], lidoEm: new Date().toISOString() };
           return { pendentes: c.pendentes, registradas: c.registradas.length };
         }),
         ler('frequencia', () => leitor.frequencia(t, bimestre)),
@@ -284,7 +284,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }),
       emParalelo(turmasEscola, 3, async (t) => {
         let item;
-        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), atividades: (c.atividades ?? []).filter((a) => permitido(a.disciplina)), resumo: c.resumo }; }
+        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), atividades: config.verificarDescricao === false ? [] : (c.atividades ?? []).filter((a) => permitido(a.disciplina)), resumo: c.resumo }; }
         catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], atividades: [], erro: e.message }; }
         passo('Lendo horários e Conteúdo Aplicado');
         return item;
@@ -407,6 +407,10 @@ function sincronizarEscola(aoProgresso = () => {}) {
     await armazenamento.gravarCoordenacao(painel);
     const { visaoPeriodo } = await import('./escolaVisao.mjs');
     await armazenamento.registrarHistoricoCoordenacao(visaoPeriodo(painel, 'bimestre')); // o histórico acompanha o bimestre atual
+    // Ordem dos professores em dia: quem zerou primeiro (pelo histórico, já com a leitura de agora).
+    const { emDiaDesde } = await import('./escolaVisao.mjs');
+    painel.emDiaDesde = emDiaDesde(await armazenamento.lerHistoricoCoordenacao(), painel.semPendencia);
+    await armazenamento.gravarCoordenacao(painel);
     return painel;
   });
 }

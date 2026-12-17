@@ -48,8 +48,12 @@ test('comparação semanal e mensagens', async () => {
   assert.deepEqual(d.melhoraram.map((i) => i.chave), ['Ana', 'Caio']);
   assert.deepEqual(d.pioraram.map((i) => i.chave), ['Beto']);
   const prof = { id: '1', nome: 'ANA MARIA SOUZA', itens: [{ turma: '33.01', componente: 'Química', datas: ['2026-11-03', '2026-11-05'], chamada: ['2026-11-05'], planos: { planoAula: 1, planoCurso: 0, pei: 0 } }] };
-  const msg = mensagemProfessor(prof, { prazo: 'até sexta' });
-  assert.match(msg, /Olá, Ana! Tudo bem\?/); assert.match(msg, /\*33\.01\* · Química\nConteúdo: 03\/11 e 05\/11\nChamada: 05\/11\nPlanejamento: 1 plano de aula/); assert.match(msg, /Consegue regularizar até sexta\?/);
+  const msg = mensagemProfessor(prof, { prazo: 'até sexta', agora: new Date(2026, 10, 20, 9, 0) });
+  assert.match(msg, /^Bom dia, Ana\. Olhei o SGE hoje e ainda falta lançar:/);
+  assert.match(msg, /\*33\.01\* Química\n- 2 aulas sem conteúdo \(03\/11 e 05\/11\)\n- chamada de 05\/11\n- 1 plano de aula/);
+  assert.match(msg, /Dá para lançar até sexta\?$/);
+  assert.doesNotMatch(msg, /!|Tudo bem|qualquer dúvida/i); // sem frases prontas
+  assert.match(mensagemProfessor(prof, { agora: new Date(2026, 10, 20, 19, 0) }), /^Boa noite, Ana\..*\nDá para lançar esta semana\?$/s);
   assert.equal(mensagensEmLote([{ id: '', nome: 'X', itens: [] }, prof]).length, 1);
 });
 
@@ -61,12 +65,12 @@ test('mensagem de cobrança: turma curta, nomes legíveis e datas resumidas', as
   assert.equal(codigoDaTurma('115.09/VESP.IFA.PAR.ANL- LGG/CHSA - A LINGUAGEM ARGUMENTATIVA'), '115.09/VESP.IFA.PAR.ANL');
   assert.equal(codigoDaTurma('13.03/EM.VESP-ANL'), '13.03/EM.VESP-ANL');
   assert.equal(resumirDatas(['2026-12-10', '2026-10-31']), '31/10 e 10/12');
-  assert.equal(resumirDatas(['2026-08-14', '2026-08-21', '2026-08-28', '2026-09-03', '2026-12-10']), '5 dias, entre 14/08 e 10/12');
-  const prof = { id: '1', nome: 'RAFAELA', itens: [{ turma: '13.03/EM.VESP-ANL', componente: 'LÍNGUA PORTUGUESA', datas: ['2026-11-04'], chamada: [], planos: { planoAula: 2, planoCurso: 1, pei: 2 } }] };
-  const msg = mensagemProfessor(prof, { prazo: 'até sexta-feira', coordenador: 'Coordenação' });
-  assert.match(msg, /Planejamento: 2 planos de aula, 1 plano de curso e 2 PEI/);
-  assert.doesNotMatch(msg, /Chamada/); // sem pendência de chamada, a linha não aparece
-  assert.match(msg, /Obrigado!\nCoordenação$/);
+  assert.equal(resumirDatas(['2026-08-14', '2026-08-21', '2026-08-28', '2026-09-03', '2026-12-10']), 'de 14/08 a 10/12');
+  const prof = { id: '1', nome: 'RAFAELA', itens: [{ turma: '13.03/EM.VESP-ANL', componente: 'LÍNGUA PORTUGUESA', datas: ['2026-11-04'], atividades: ['2026-11-05', '2026-11-06'], chamada: [], planos: { planoAula: 2, planoCurso: 1, pei: 2 } }] };
+  const msg = mensagemProfessor(prof, { prazo: 'até sexta-feira?', coordenador: 'Coordenação' });
+  assert.match(msg, /\*13\.03\/EM\.VESP-ANL\* Língua Portuguesa\n- 1 aula sem conteúdo \(04\/11\)\n- 2 aulas sem descrição \(05\/11 e 06\/11\)\n- 2 planos de aula, 1 plano de curso e 2 PEI/);
+  assert.doesNotMatch(msg, /chamada/i); // sem pendência de chamada, a linha não aparece
+  assert.match(msg, /Dá para lançar até sexta-feira\?\nCoordenação$/);
 });
 
 test('visão da coordenação: período, agrupamentos e resumo', async () => {
@@ -88,4 +92,16 @@ test('visão da coordenação: período, agrupamentos e resumo', async () => {
   assert.deepEqual(E.porComponente(ano).map((c) => [c.rotulo, c.total]), [['Química', 4], ['Física', 3]]);
   assert.equal(E.resumoDatas(['2026-11-03', '2026-10-20']), '2 aulas · 20/10 a 03/11');
   assert.ok(E.visaoPeriodo({ ...painel, professores: [{ id: '3', nome: 'Caio', itens: [{ turmaId: 'a', turma: 'x', componente: 'y', datas: ['2026-09-01'] }] }] }, 'bimestre').semPendencia.includes('Caio'));
+});
+
+test('professores em dia: quem zerou primeiro vem antes', async () => {
+  const E = await import('../electron/escolaVisao.mjs');
+  const hist = [
+    { em: '2026-12-01T10:00:00Z', porProfessor: { Ana: 3, Beto: 2 } },
+    { em: '2026-12-03T10:00:00Z', porProfessor: { Ana: 1 } },
+    { em: '2026-12-08T10:00:00Z', porProfessor: {} },
+  ];
+  assert.deepEqual(E.emDiaDesde(hist, ['Ana', 'Beto', 'Caio']), { Ana: '2026-12-08', Beto: '2026-12-03', Caio: '2026-12-01' });
+  const v = E.visaoPeriodo({ semPendencia: ['Ana', 'Beto', 'Caio', 'Davi'], emDiaDesde: { Ana: '2026-12-08', Beto: '2026-12-03', Caio: '2026-12-01' }, professores: [] }, 'ano');
+  assert.deepEqual(v.semPendencia, ['Caio', 'Beto', 'Ana', 'Davi']); // sem data vai para o fim
 });

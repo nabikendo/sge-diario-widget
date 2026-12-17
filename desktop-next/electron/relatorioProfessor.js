@@ -13,7 +13,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 /** Os seis itens do diário, na ordem do SGE. `dado(it)` devolve a lista de datas, um número, ou null quando não foi lido. */
 const ITENS = [
   { chave: 'conteudo', rotulo: 'Conteúdo Aplicado', frase: (n) => plural(n, 'aula sem conteúdo registrado', 'aulas sem conteúdo registrado'), dado: (it) => it.datas ?? [] },
-  { chave: 'atividades', rotulo: 'Atividades/Observações', frase: (n) => plural(n, 'aula com o campo vazio', 'aulas com o campo vazio'), dado: (it) => it.atividades ?? null },
+  { chave: 'atividades', rotulo: 'Aula sem descrição', frase: (n) => plural(n, 'aula com Atividades/Observações vazio', 'aulas com Atividades/Observações vazio'), dado: (it) => it.atividades ?? null },
   { chave: 'chamada', rotulo: 'Chamada (frequência)', frase: (n) => plural(n, 'dia sem chamada', 'dias sem chamada'), dado: (it) => it.chamada ?? null },
   { chave: 'planoAula', rotulo: 'Plano de aula', frase: (n) => plural(n, 'plano pendente', 'planos pendentes'), dado: (it) => it.planos?.planoAula ?? null },
   { chave: 'planoCurso', rotulo: 'Plano de curso', frase: (n) => plural(n, 'plano pendente', 'planos pendentes'), dado: (it) => it.planos?.planoCurso ?? null },
