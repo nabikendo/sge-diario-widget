@@ -8,6 +8,8 @@ SGE Diário 2.22.0
   - Semana: "Esperando há mais tempo", com as pendências mais antigas e o botão para abrir no SGE.
   - Relatórios da escola: prévia por professor do que sai nos relatórios.
   - Horário e Semana sem dados: explicam o que falta e têm o botão "Sincronizar agora".
+- **Textos corrigidos:** o tutorial e a tela Sobre e ajuda ainda diziam que o app "nunca grava nada no SGE"; agora dizem que só o "Enviar ao SGE" salva, depois da sua confirmação.
+- **Título cortado:** em janelas de 1366 px ou menos, o título "Configurações" aparecia cortado; a barra do topo deixa mais espaço para ele.
 - Texto secundário do tema escuro mais claro (contraste de 5,1:1 sobre o vidro).
 
 ### Android

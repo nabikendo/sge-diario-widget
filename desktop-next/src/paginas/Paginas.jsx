@@ -426,7 +426,7 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
         <Grupo titulo="Ajuda">
           <Linha titulo="Tutorial de introdução" texto="Revê o passo a passo de boas-vindas."><Botao icone={Info} onClick={aoVerTutorial}>Ver de novo</Botao></Linha>
         </Grupo>
-        <p className="flex items-center justify-center gap-2 pt-2 text-xs text-tinta-suave"><Info size={14} /> SGE Diário Desktop {c.versao} · somente leitura: o app nunca grava nada no SGE.</p>
+        <p className="flex items-center justify-center gap-2 pt-2 text-xs text-tinta-suave"><Info size={14} /> SGE Diário Desktop {c.versao} · ler as pendências nunca altera o SGE; só o “Enviar ao SGE” salva, depois da sua confirmação.</p>
       </>
     ),
   };

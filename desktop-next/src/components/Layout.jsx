@@ -60,7 +60,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
 /** Barra superior: título, busca global e botão de status da sincronização. */
 export function BarraSuperior({ titulo, subtitulo, busca, aoBuscar, refBusca, painel, sincronizando, logado, modoEscola, aoSincronizar, aoSincronizarRapido, aoEntrar, aoSair, aoAbrirSge }) {
   return (
-    <header data-nao-imprimir className="arrastar-mac grid grid-cols-[minmax(150px,1fr)_minmax(180px,360px)_auto] items-center gap-3 xl:gap-6">
+    <header data-nao-imprimir className="arrastar-mac grid grid-cols-[minmax(210px,1fr)_minmax(160px,360px)_auto] items-center gap-3 xl:gap-6">
       <div className="min-w-0">
         <h1 key={titulo} className="pagina-entrar truncate text-[28px] leading-tight font-semibold tracking-tight">{titulo}</h1>
         {subtitulo && <p className="line-clamp-2 text-sm leading-snug text-tinta-suave" title={subtitulo}>{subtitulo}</p>}
