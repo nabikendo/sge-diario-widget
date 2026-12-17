@@ -221,9 +221,9 @@ export default function App() {
             <SeletorBimestre atual={numeroAtual} escolhido={consultando ? periodoProf : numeroAtual} lendo={lendoPeriodo} aoEscolher={escolherPeriodo} />
           )}
           {!perfilEscola && secao === 'home' && <Inicio painel={exibido} turmas={turmas} progresso={progresso} sincronizando={sincronizando} aoAbrir={setAberta} />}
-          {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} />}
+          {!perfilEscola && secao === 'semana' && <Semana painel={painel} aoAbrir={(a) => sge.abrirSge(a)} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
-          {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} />}
+          {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'lancar' && <Lancar key={lancarTurma} turmaInicial={lancarTurma} />}
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={exibido} />}

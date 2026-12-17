@@ -6,8 +6,9 @@ import { GradeResumo } from '../components/CardsTopo';
 import * as Interruptor from '@radix-ui/react-switch';
 import GraficoBarras from '../components/GraficoBarras';
 import { sge, diaMes, frasesPendencia } from '../lib/sge';
-import { aplicarTema } from '../lib/tema';
+import { aplicarTema, aplicarPaleta, PALETAS } from '../lib/tema';
 import Parabens, { marcarPendente } from '../components/Parabens';
+import ColunaHoje from '../components/ColunaHoje';
 import { pedirConfirmacao } from '../components/Confirmacao';
 
 const PESO = { pendente: 0, erro: 1, 'em-dia': 2 };
@@ -43,6 +44,9 @@ export function Inicio({ painel, turmas, progresso, sincronizando, aoAbrir }) {
     <>
       {tudoEmDia && <Parabens painel={painel} turmas={turmas} />}
       <GradeResumo painel={painel} progresso={progresso} sincronizando={sincronizando} />
+      {/* Telas largas: os cartões à esquerda e, à direita, as aulas de hoje e de amanhã (em vez de deixar a metade da tela vazia). */}
+      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0">
       <Titulo direita={carregandoInicial ? 'verificando…' : `${urgentes.length} de ${turmas.length}`}>Precisam de atenção</Titulo>
       {carregandoInicial ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
@@ -58,6 +62,9 @@ export function Inicio({ painel, turmas, progresso, sincronizando, aoAbrir }) {
       ) : (
         <GradeTurmas turmas={urgentes} aoAbrir={aoAbrir} vazio="Todas as turmas estão em dia." />
       )}
+      </div>
+      <div className="xl:pt-9"><ColunaHoje painel={painel} aoAbrir={aoAbrir} /></div>
+      </div>
     </>
   );
 }
@@ -262,6 +269,7 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
   const mudar = async (parcial) => {
     const nova = await sge.salvarConfig(parcial);
     if ('tema' in parcial) aplicarTema(nova.tema);
+    if ('paleta' in parcial) aplicarPaleta(nova.paleta);
     setC(nova);
   };
 
@@ -321,7 +329,24 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
     ),
     aparencia: (
       <Grupo titulo="Aparência">
-        <Linha titulo="Tema" texto={`Claro, escuro, escuro OLED (preto puro, economiza bateria em telas OLED) ou o mesmo do ${sistema}.`}>
+        <Linha titulo="Cor do tema" texto="Muda o destaque e o fundo colorido que aparece através do vidro do menu e dos painéis. Vale para claro, escuro e OLED (no OLED o fundo continua preto).">
+          <div role="radiogroup" aria-label="Cor do tema" className="flex flex-wrap justify-end gap-2">
+            {PALETAS.map((p) => {
+              const sel = (c.paleta ?? 'lavanda') === p.id;
+              return (
+                <button key={p.id} type="button" role="radio" aria-checked={sel} title={p.rotulo} onClick={() => mudar({ paleta: p.id })}
+                  className={`flex w-[72px] flex-col items-center gap-1.5 rounded-2xl p-2 text-xs font-medium transition ${sel ? 'bg-lavanda-clara text-lavanda-texto ring-2 ring-lavanda' : 'text-tinta-suave ring-1 ring-tinta/10 hover:bg-tinta/[0.04]'}`}>
+                  <span aria-hidden className="relative size-10 overflow-hidden rounded-full ring-1 ring-black/10"
+                    style={{ background: `radial-gradient(circle at 20% 20%, ${p.fundo[0]}, transparent 70%), radial-gradient(circle at 85% 25%, ${p.fundo[1]}, transparent 65%), radial-gradient(circle at 60% 95%, ${p.fundo[2]}, transparent 70%), #f4f4f8` }}>
+                    <span className="absolute right-1 bottom-1 size-3.5 rounded-full ring-2 ring-white" style={{ background: p.destaque }} />
+                  </span>
+                  {p.rotulo}
+                </button>
+              );
+            })}
+          </div>
+        </Linha>
+        <Linha titulo="Claro, escuro ou OLED" texto={`Do ${sistema}, claro, escuro ou escuro OLED (preto puro, economiza bateria em telas OLED).`}>
           <select aria-label="Tema" value={c.tema} onChange={(e) => mudar({ tema: e.target.value })} className={CAMPO}>
             <option value="sistema">Do {sistema}</option><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="oled">Escuro OLED</option>
           </select>

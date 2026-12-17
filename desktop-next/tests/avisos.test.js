@@ -115,3 +115,17 @@ test('visão da coordenação: com "todos os bimestres", aulas sem descrição a
   assert.equal(E.visaoPeriodo(painel(true), 'ano').professores[0].total, 2);
   assert.equal(E.visaoPeriodo(painel(false), '3').professores.length, 0); // desligado: bimestre passado não mostra
 });
+
+test('paletas: cada tema tem as cores no CSS, e a configuração só aceita as paletas conhecidas', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
+  const tema = fs.readFileSync(path.join(__dirname, '../src/lib/tema.js'), 'utf8');
+  const ids = [...tema.matchAll(/\{ id: '(\w+)', rotulo/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['lavanda', 'oceano', 'floresta', 'porsol', 'grafite']);
+  for (const id of ids.filter((x) => x !== 'lavanda')) {
+    // claro e escuro: o seletor aparece duas vezes
+    assert.equal(css.split(`html[data-paleta="${id}"]`).length - 1, 2, `${id}: faltam as cores do claro ou do escuro`);
+  }
+  const arm = require('../electron/armazenamento.js');
+  assert.equal(arm.CONFIG_PADRAO.paleta, 'lavanda');
+});

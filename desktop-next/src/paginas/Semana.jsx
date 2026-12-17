@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, CalendarOff, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, CalendarOff, CalendarClock, CheckCircle2, Hourglass } from 'lucide-react';
+import EstadoVazio from '../components/EstadoVazio';
 import { sge, atalho, frasesPendencia } from '../lib/sge';
 
 const rotuloDia = (iso, i) => {
@@ -21,17 +22,18 @@ export function agruparAulas(aulas = []) {
 }
 
 /** Aulas de hoje e de amanhã (horário do SGE) com o que falta registrar de cada turma. */
-export function Semana({ painel, aoAbrir }) {
+export function Semana({ painel, aoAbrir, aoSincronizar, sincronizando }) {
   const [agenda, setAgenda] = useState(undefined);
   useEffect(() => {
     sge.obterAgenda().then(setAgenda);
     return sge.aoAgenda(setAgenda);
   }, []);
   if (agenda === undefined) return <p className="text-tinta-suave">Lendo o horário no SGE…</p>;
-  if (!agenda) return <p className="rounded-2xl bg-white/60 p-6 text-center text-tinta-suave">Não consegui ler o horário agora. Entre no SGE (perfil Servidor) e sincronize.</p>;
+  if (!agenda) return <EstadoVazio icone={CalendarClock} titulo="O horário ainda não foi lido" texto="O app lê o seu quadro de horário no SGE junto com a sincronização. Entre no SGE com o perfil Servidor e sincronize para ver as aulas de hoje e de amanhã." acao={aoSincronizar && { rotulo: sincronizando ? 'Sincronizando…' : 'Sincronizar agora', aoClicar: aoSincronizar, desativado: sincronizando }} />;
   const turmas = painel?.turmas ?? [];
 
   return (
+    <>
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       {agenda.dias.map((dia, i) => (
         <section key={dia.data} className="surgir" style={{ '--atraso': `${i * 60}ms` }}>
@@ -47,6 +49,50 @@ export function Semana({ painel, aoAbrir }) {
         </section>
       ))}
     </div>
+    <MaisAntigas turmas={turmas} aoAbrir={aoAbrir} />
+    </>
+  );
+}
+
+const diasAtras = (iso) => Math.max(0, Math.round((Date.now() - Date.parse(`${iso}T12:00:00`)) / 86_400_000));
+
+/** O que está esperando há mais tempo: ajuda a decidir por onde começar quando sobra um intervalo entre as aulas. */
+function MaisAntigas({ turmas, aoAbrir }) {
+  const lista = turmas
+    .filter((t) => t.status === 'pendente')
+    .map((t) => {
+      const datas = [...(t.pendentes ?? []), ...(t.modulos?.frequencia?.datas ?? []), ...(t.modulos?.atividades?.datas ?? [])].filter(Boolean).sort();
+      return { t, antiga: datas[0] };
+    })
+    .filter((x) => x.antiga)
+    .sort((a, b) => a.antiga.localeCompare(b.antiga))
+    .slice(0, 6);
+  if (!lista.length) return null;
+  return (
+    <section aria-label="Pendências mais antigas" className="mt-8">
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Hourglass size={18} aria-hidden /> Esperando há mais tempo</h2>
+      <ul className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+        {lista.map(({ t, antiga }) => {
+          const n = diasAtras(antiga);
+          return (
+            <li key={`${t.id}/${t.disciplina}`} className="vidro flex items-center gap-4 rounded-2xl p-4">
+              <div className="w-24 shrink-0 text-center">
+                <b className="block text-lg tabular-nums text-pendente-forte">{n}</b>
+                <span className="text-xs text-tinta-suave">{n === 1 ? 'dia' : 'dias'}</span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">Turma {t.nome.split('/')[0]} <span className="font-normal text-tinta-suave">· {t.disciplina}</span></p>
+                <p className="line-clamp-2 text-sm text-tinta-suave">{frasesPendencia(t.contagens, t.modulos).join(' · ')}</p>
+              </div>
+              <button type="button" onClick={() => aoAbrir(atalho(t, 0, t.pendentes ?? []))}
+                className="flex shrink-0 items-center gap-1 rounded-full bg-lavanda-clara px-3 py-1.5 text-xs font-semibold text-lavanda-texto transition hover:bg-lavanda-solido hover:text-[#fff]">
+                Abrir no SGE <ArrowUpRight size={14} aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

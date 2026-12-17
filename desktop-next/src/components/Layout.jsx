@@ -47,7 +47,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
     );
   };
   return (
-    <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
+    <nav ref={ref} aria-label="Seções" data-nao-imprimir className="vidro-lateral arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
       {lente}
       <p className="mb-2 px-3 text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">{titulo}</p>
       {secoes.map(item)}

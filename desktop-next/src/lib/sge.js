@@ -25,7 +25,7 @@ const nada = () => () => {};
 /** Exemplo com tudo em dia (?emdia), para ver o cartão de parabéns. */
 const exemploEmDia = () => ({ ...exemploPainel, turmas: exemploPainel.turmas.filter((t) => t.status !== 'erro').map((t) => ({ ...t, status: 'em-dia', totalPendencias: 0, pendentes: [], progresso: 1, contagens: Object.fromEntries(Object.keys(t.contagens ?? {}).map((k) => [k, 0])), modulos: {} })) });
 
-const CONFIG_EXEMPLO = { incluirAlternativa: false, verificarAnoTodo: false, conferirHabilidades: true, verificarDescricao: true, parabens: true, introVista: !location.search.includes('intro'), tema: location.search.includes('oled') ? 'oled' : 'sistema', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
+const CONFIG_EXEMPLO = { incluirAlternativa: false, verificarAnoTodo: false, conferirHabilidades: true, verificarDescricao: true, parabens: true, introVista: !location.search.includes('intro'), tema: location.search.includes('oled') ? 'oled' : 'sistema', paleta: new URLSearchParams(location.search).get('paleta') || 'lavanda', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
 export const sge = ponte ?? {
   obterPainel: async () => (location.search.includes('novo') ? null : location.search.includes('emdia') ? exemploEmDia() : exemploPainel),
   sincronizar: async () => exemploPainel,
