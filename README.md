@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/imagens/icone.png" alt="Ícone do SGE Diário" width="96" height="96"></p>
+
 # SGE Diário
 
 Mostra o que falta lançar no diário do SGE 3.0 (Seduc-TO): para o professor, o próprio diário; para a coordenação, a escola inteira.

@@ -1,5 +1,8 @@
 SGE Diário 2.22.0
 
+### Desktop e Android
+- **Novo ícone de vidro:** azul que clareia até o branco, com camadas de vidro fosco (a lista de conferência e uma lente com o visto), luz suave e sem sombra dura. No computador (Windows, Linux e Mac), no Android (inclusive o ícone temático do Android 13+) e na primeira tela do app.
+
 ### Desktop
 - **Temas de cor:** cinco opções em Configurações › Aparência › "Cor do tema": Lavanda (a atual), Oceano, Floresta, Pôr do sol e Grafite. Cada tema troca a cor de destaque e o fundo colorido. Valem para claro, escuro e OLED (no OLED o fundo continua preto).
 - **Mais Liquid Glass, só onde faz sentido:** o menu lateral, os painéis laterais, as janelas de confirmação e os menus agora são de vidro sobre um fundo com manchas de cor suaves. Os cartões continuam opacos, para o texto ficar legível. Com "reduzir transparência" ou "aumentar contraste" no sistema, o vidro e o fundo colorido viram cores lisas.

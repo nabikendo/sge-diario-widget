@@ -1,37 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, LogIn, Users, BellRing, RefreshCw, ArrowRight, ArrowLeft, Sparkles, MonitorSmartphone, BookOpenCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, LogIn, Users, BellRing, RefreshCw, ArrowRight, ArrowLeft, Sparkles, MonitorSmartphone, Loader2 } from 'lucide-react';
 import { sge } from '../lib/sge';
+import marcaUrl from '../assets/marca.svg';
 
-/** Marca do app: o mesmo "visto" do ícone, em lavanda. */
+/** Marca do app: o mesmo ícone de vidro do aplicativo (assets/icone/icone.svg). */
 function Marca({ tamanho = 72 }) {
-  return (
-    <span className="inline-flex items-center justify-center rounded-[28%] bg-gradient-to-br from-lavanda to-[#b49cff] text-[#fff] shadow-[0_18px_40px_-14px_rgb(107_84_238/0.65)]" style={{ width: tamanho, height: tamanho }} aria-hidden>
-      <BookOpenCheck size={tamanho * 0.5} strokeWidth={1.8} />
-    </span>
-  );
-}
-
-/* Três cartões de estado que se alinham ao entrar. Decorativo: oculto para leitores de tela. */
-function CartoesEstado() {
-  const reduzir = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const [entrou, setEntrou] = useState(reduzir);
-  useEffect(() => { const t = setTimeout(() => setEntrou(true), 60); return () => clearTimeout(t); }, []);
-  const cartoes = [
-    { titulo: 'Pendências', cor: '#c0392b', detalhe: 'Chamada · 3 dias', pos: { x: 0, y: 26, giro: -6 } },
-    { titulo: 'A conferir', cor: '#9a6510', detalhe: 'Planos · leitura parcial', pos: { x: 70, y: 12, giro: -1 } },
-    { titulo: 'Em dia', cor: '#1f9d6a', detalhe: 'Conteúdo Aplicado', pos: { x: 140, y: 0, giro: 4 } },
-  ];
-  return (
-    <div aria-hidden="true" className="relative mx-auto h-[150px] w-[320px]">
-      {cartoes.map((c) => (
-        <div key={c.titulo} className="absolute w-[180px] rounded-2xl border border-[#e4e0f2] bg-white px-3.5 py-3 text-left text-[#14121c] shadow-sm transition-all duration-700 ease-[cubic-bezier(0.05,0.7,0.1,1)]"
-          style={{ left: entrou ? c.pos.x : 68, top: entrou ? c.pos.y : 30, opacity: entrou ? 1 : 0.4, transform: `rotate(${entrou ? c.pos.giro : 0}deg)` }}>
-          <p className="text-xs font-medium" style={{ color: c.cor }}>{c.titulo}</p>
-          <p className="mt-0.5 text-sm">{c.detalhe}</p>
-        </div>
-      ))}
-    </div>
-  );
+  return <img src={marcaUrl} alt="" width={tamanho} height={tamanho} aria-hidden className="mx-auto block shrink-0 drop-shadow-[0_14px_22px_rgb(10_60_158/0.22)]" />;
 }
 
 /* ---------- Tela inicial enquanto o perfil ainda não é conhecido ---------- */
@@ -41,8 +15,8 @@ export function Boasvindas({ logado, progresso, aoEntrar, aoVerTutorial }) {
     <main className="flex h-full items-center justify-center p-8">
       {/* Cartão com cores fixas: o título não depende do tema escuro para ficar legível. */}
       <div className="surgir w-[min(560px,100%)] rounded-[32px] border border-[#e4e0f2] bg-white p-10 text-center text-[#14121c]">
-        <CartoesEstado />
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight text-[#14121c]">SGE Diário</h1>
+        <Marca tamanho={120} />
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#14121c]">SGE Diário</h1>
         <p className="mx-auto mt-2 max-w-sm text-[#5f5a78]">As pendências do SGE de relance, no seu computador. Professor ou coordenação: o app se ajusta ao seu perfil.</p>
 
         {reconhecendo ? (
