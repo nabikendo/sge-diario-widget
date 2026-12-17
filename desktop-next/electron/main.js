@@ -372,7 +372,7 @@ ipcMain.handle('lancamento:salvarChamada', soProfessor((_e, c) => lancamento.sal
 ipcMain.handle('lancamento:remover', tentar((_e, tipo, id) => lancamento.remover(tipo, id)));
 ipcMain.handle('lancamento:limpar', tentar(() => lancamento.limparEnviados()));
 ipcMain.handle('lancamento:baixarAlunos', soProfessor((_e, turmaId, dataIso) => lancamento.baixarAlunos(String(turmaId), String(dataIso))));
-ipcMain.handle('lancamento:enviar', soProfessor((_e, opcoes) => lancamento.enviar({ tipo: opcoes?.tipo ?? null, id: opcoes?.id ?? null, salvar: opcoes?.salvar !== false })));
+ipcMain.handle('lancamento:enviar', soProfessor((_e, opcoes) => lancamento.enviar({ tipo: opcoes?.tipo ?? null, id: opcoes?.id ?? null, salvar: opcoes?.salvar === true })));  // só salva no SGE quando a interface confirma; sem isso, só preenche
 ipcMain.handle('perfil:trocar', (_e, alvo) => janelaSge.trocarPerfil(alvo === 'servidor' ? 'servidor' : 'unidade'));
 ipcMain.handle('app:atualizar', () => atualizador.instalarAgora());
 ipcMain.handle('app:verificar', () => atualizador.verificar());

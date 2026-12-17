@@ -156,7 +156,7 @@ async function enviarChamada(c, salvar) {
  * Envia um item (tipo + id) ou tudo o que está pendente. `salvar` só vem da interface depois da confirmação.
  * Para na primeira falha de página, de login ou sem resposta.
  */
-async function enviar({ tipo = null, id = null, salvar = true } = {}) {
+async function enviar({ tipo = null, id = null, salvar = false } = {}) {
   const d = await armazenamento.lerLancamentos();
   const fila = [
     ...d.conteudos.filter((x) => x.status !== STATUS.ENVIADO && (!tipo || (tipo === 'conteudo' && x.id === id))).map((x) => ['conteudo', x]),

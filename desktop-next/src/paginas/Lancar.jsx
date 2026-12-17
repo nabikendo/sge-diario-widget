@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Send, Trash2, Download, Save, Check } from 'lucide-react';
 import { sge } from '../lib/sge';
+import { useConfirmar } from '../components/Confirmacao';
 
 /*
  * Lançar aula (professor): uma tela só, em 3 passos, que funciona sem internet.
@@ -41,7 +42,7 @@ export function serieDe(nome = '') {
 }
 
 const STATUS = { PENDENTE: ['Neste computador', 'bg-tinta/5 text-tinta-suave'], PREENCHIDO: ['Preenchido, falta salvar', 'bg-amber-50 text-alerta-texto'], ENVIADO: ['Lançado no SGE', 'bg-emerald-50 text-emdia-texto'], ERRO: ['Não foi', 'bg-rose-50 text-pendente-forte'] };
-const AVISO_ENVIO = (n) => `O app vai abrir o SGE e lançar ${n} item(ns) em seu nome (preencher e salvar). O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar. Continuar?`;
+const AVISO_ENVIO = (n) => `O app vai abrir o SGE e lançar ${n === 1 ? '1 item' : `${n} itens`} em seu nome: preenche e salva. O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar.`;
 
 function Pilula({ ativo, onClick, children }) {
   return <button type="button" onClick={onClick} aria-pressed={ativo} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-tinta text-white' : 'bg-tinta/5 text-tinta ring-1 ring-tinta/10 hover:bg-tinta/10'}`}>{children}</button>;
@@ -57,6 +58,7 @@ function Passo({ n, titulo, children }) {
 }
 
 export function Lancar() {
+  const [confirmar, caixaConfirmacao] = useConfirmar();
   const [d, setD] = useState(null);
   const [msg, setMsg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -115,9 +117,9 @@ export function Lancar() {
     setMsg(`Guardado: ${partes.join(' e ')}. Envie ao SGE quando tiver internet.`);
   };
   const enviar = async () => {
-    if (!window.confirm(AVISO_ENVIO(pendentes))) return;
+    if (!(await confirmar({ titulo: 'Enviar ao SGE?', texto: AVISO_ENVIO(pendentes), sim: 'Enviar e salvar' }))) return;
     setOcupado(true); setMsg('Lançando na janela do SGE…');
-    const r = await sge.enviarLancamentos({});
+    const r = await sge.enviarLancamentos({ salvar: true });
     setOcupado(false); setMsg(r?.erro ?? r?.mensagem ?? null); if (r?.dados) setD(r.dados);
   };
   const baixar = async () => {
@@ -128,6 +130,7 @@ export function Lancar() {
 
   return (
     <div className="space-y-4">
+      {caixaConfirmacao}
       <section className="vidro flex flex-wrap items-center gap-3 rounded-3xl p-5">
         <p className="min-w-60 flex-1 text-sm text-tinta-suave">Funciona sem internet. Marque as faltas, registre o conteúdo e guarde. Depois, com internet, <b>Enviar ao SGE</b> lança tudo de uma vez.</p>
         {pendentes > 0 && (
