@@ -86,6 +86,7 @@ fun EmblemaEstado(estado: EstadoGrupo) {
     }
 }
 
+/** Marca vetorial/typográfica determinística: o próprio código identifica a turma, sem ilustração decorativa. */
 @Composable
 private fun MarcaTurma(codigo: String) {
     val esquema = MaterialTheme.colorScheme
@@ -105,6 +106,11 @@ private fun MarcaTurma(codigo: String) {
                 Text(partes.groupValues[2], style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = tinta, maxLines = 1)
             } else {
                 Text(codigoTurma.take(5).uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = tinta, maxLines = 1, overflow = TextOverflow.Clip)
+            }
+        }
+    }
+}
 
 private fun GrupoPendencias.estadoNoModulo(modulo: Int): EstadoGrupo {
     val resumo = modulos.getOrNull(modulo) ?: return estado
