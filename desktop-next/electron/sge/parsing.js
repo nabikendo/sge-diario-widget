@@ -133,6 +133,38 @@ function pendente(p$, tr, i, data, disciplina, regs) {
   return (regs.get(`${data}|${normalizarSge(disciplina)}`) ?? 0) <= i;
 }
 
+/** Rótulo do campo no registro da Listagem: "ATIVIDADES/OBSERVAÇÕES:" (com ou sem acento). */
+const ROTULO_ATIVIDADES = /atividades\s*\/\s*observa\S*es\s*:/i;
+/** Mínimo de letras para o campo Atividades/Observações contar como preenchido ("." ou "ok" contam como vazio). */
+const MIN_LETRAS_ATIVIDADES = 4;
+
+/**
+ * Registros da Listagem do Conteúdo Aplicado com o campo Atividades/Observações vazio (menos de 4 letras).
+ * Devolve [{ data: 'aaaa-mm-dd', disciplina }] um por registro, de todos os componentes da página.
+ */
+function atividadesVazias(html) {
+  const $ = typeof html === 'string' ? cheerio.load(html) : html;
+  const lista = [];
+  $('table tbody tr').each((_, tr) => {
+    if (!$(tr).find('b.td-situacao').length) return;
+    const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec($(tr).attr('data-dataaula') || $(tr).find('td').first().text());
+    const c = /componente curricular:\s*(.+?)\s*(objeto|unidade|habilidade|atividade|situacao|$)/.exec(normalizarSge($(tr).text()));
+    if (!m || !c) return;
+    const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
+    const r = ROTULO_ATIVIDADES.exec(bloco);
+    const texto = r ? bloco.slice(r.index + r[0].length) : '';
+    if ((texto.match(/\p{L}/gu) ?? []).length >= MIN_LETRAS_ATIVIDADES) return;
+    lista.push({ data: `${m[3]}-${m[2]}-${m[1]}`, disciplina: c[1].trim() });
+  });
+  return lista;
+}
+
+/** Datas (sem repetir) das aulas do componente com Atividades/Observações vazio, dentro da janela. */
+function atividadesDoComponente(html, disciplina, desde = '0000-01-01', ate = hojeIso()) {
+  const alvo = normalizarSge(disciplina);
+  return [...new Set(atividadesVazias(html).filter((a) => a.disciplina === alvo && a.data >= desde && a.data <= ate).map((a) => a.data))].sort();
+}
+
 function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
   const ate = janela && janela.fim < hoje ? janela.fim : hoje;
   const desde = janela?.inicio ?? '0000-01-01';
@@ -162,7 +194,7 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
     if (popup('tr').toArray().some((tr) => mesmaDisciplina(popup, tr) && comConteudo(popup, tr))) registradas.add(d);
   });
 
-  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate };
+  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate, atividades: atividadesDoComponente(html, disciplina, desde, ate) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -431,4 +463,4 @@ function codigoPeriodicidade(html, nome = 'bimestral') {
 }
 const codigoBimestral = (html) => codigoPeriodicidade(html, 'bimestral');
 
-module.exports = { codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

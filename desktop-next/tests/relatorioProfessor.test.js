@@ -37,7 +37,7 @@ test('item não lido aparece como "não verificado", nunca como em dia', () => {
 });
 
 test('totais somam todas as turmas do professor; nomes de arquivo são seguros', () => {
-  assert.deepEqual(R.totais(painel.professores[0]), { conteudo: 3, chamada: 1, planoAula: 2, planoCurso: 1, pei: 0 });
+  assert.deepEqual(R.totais(painel.professores[0]), { conteudo: 3, atividades: null, chamada: 1, planoAula: 2, planoCurso: 1, pei: 0 });
   assert.equal(R.nomeDeArquivo('ÂNGELA N. V. DE MENEZES / "X"'), 'ANGELA N. V. DE MENEZES X');
 });
 

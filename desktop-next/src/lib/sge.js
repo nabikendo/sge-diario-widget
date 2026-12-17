@@ -86,6 +86,7 @@ export const diaSemana = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString
 /** Módulos do diário, na ordem do SGE. `modulo` é o índice usado pelo atalho do SGE Web. */
 export const MODULOS = [
   { chave: 'conteudo', rotulo: 'Conteúdo', modulo: 0, unidade: ['dia sem conteúdo', 'dias sem conteúdo'] },
+  { chave: 'atividades', rotulo: 'Atividades', modulo: 0, unidade: ['aula sem atividades', 'aulas sem atividades'], ajuda: 'Conteúdo registrado com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual.' },
   { chave: 'frequencia', rotulo: 'Chamada', modulo: 1, unidade: ['dia sem chamada', 'dias sem chamada'] },
   { chave: 'planoAula', rotulo: 'Plano de aula', modulo: 2, unidade: ['plano pendente', 'planos pendentes'] },
   { chave: 'planoCurso', rotulo: 'Plano de curso', modulo: 3, unidade: ['plano pendente', 'planos pendentes'] },

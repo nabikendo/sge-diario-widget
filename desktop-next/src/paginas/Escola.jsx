@@ -201,7 +201,8 @@ function Componentes({ e, busca, aoAbrir }) {
 function resumoPorTipo(itens) {
   const c = itens.reduce((s, i) => s + i.datas.length, 0); const f = itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0);
   const p = itens.reduce((s, i) => s + Object.values(i.planos ?? {}).reduce((a, v) => a + (v ?? 0), 0), 0);
-  return [c && `Conteúdo ${c}`, f && `Chamada ${f}`, p && `Planos ${p}`].filter(Boolean).join(' · ');
+  const a = itens.reduce((s, i) => s + (i.atividades?.length ?? 0), 0);
+  return [c && `Conteúdo ${c}`, a && `Atividades ${a}`, f && `Chamada ${f}`, p && `Planos ${p}`].filter(Boolean).join(' · ');
 }
 
 function Grade({ children, vazio }) {
@@ -284,6 +285,7 @@ function LinhaItem({ item, rotulo }) {
   const est = (chave) => (item.planosEstimado?.[chave] ? ` (${item.planosEstimado[chave]})` : '');
   const partes = [
     item.datas.length > 0 && resumoDatas(item.datas),
+    item.atividades?.length > 0 && `Atividades vazias: ${plural(item.atividades.length, 'aula', 'aulas')}`,
     item.chamada?.length > 0 && `Chamada: ${plural(item.chamada.length, 'dia', 'dias')}`,
     p.planoAula > 0 && `${plural(p.planoAula, 'plano de aula', 'planos de aula')}${est('planoAula')}`, p.planoCurso > 0 && `${plural(p.planoCurso, 'plano de curso', 'planos de curso')}${est('planoCurso')}`, p.pei > 0 && `${p.pei} PEI${est('pei')}`,
   ].filter(Boolean);
@@ -300,6 +302,7 @@ function LinhaItem({ item, rotulo }) {
       {aberto && (
         <div className="mt-2 flex flex-wrap gap-1">
           {item.datas.map((d) => <Etiqueta key={`c${d}`}>Conteúdo {brData(d)}</Etiqueta>)}
+          {item.atividades?.map((d) => <Etiqueta key={`a${d}`}>Atividades {brData(d)}</Etiqueta>)}
           {item.chamada?.map((d) => <Etiqueta key={`f${d}`}>Chamada {brData(d)}</Etiqueta>)}
           {item.erroChamada && <span className="text-xs text-alerta-texto" title={item.erroChamada}>Chamada não lida</span>}
         </div>

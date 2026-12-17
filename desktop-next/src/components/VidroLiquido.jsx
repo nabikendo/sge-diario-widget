@@ -102,10 +102,12 @@ export function useLenteCursor() {
     if (!caixa) return undefined;
     const medir = (el) => {
       const a = caixa.getBoundingClientRect(); const b = el.getBoundingClientRect();
-      setAlvo({ x: b.left - a.left + caixa.scrollLeft, y: b.top - a.top + caixa.scrollTop, w: b.width, h: b.height });
+      const novo = { x: b.left - a.left + caixa.scrollLeft, y: b.top - a.top + caixa.scrollTop, w: b.width, h: b.height };
+      // Só redesenha se a lente mudou de lugar (evita render a cada movimento do mouse sobre a mesma opção).
+      setAlvo((v) => (v && v.x === novo.x && v.y === novo.y && v.w === novo.w && v.h === novo.h ? v : novo));
     };
     const sobre = (e) => { const el = e.target.closest?.('[data-lente]'); if (el && caixa.contains(el)) medir(el); };
-    const sair = () => setAlvo(null);
+    const sair = () => setAlvo((v) => (v ? null : v));
     const foco = (e) => { if (e.target.matches?.(':focus-visible') && e.target.closest?.('[data-lente]')) medir(e.target.closest('[data-lente]')); };
     caixa.addEventListener('pointerover', sobre);
     caixa.addEventListener('pointerleave', sair);
