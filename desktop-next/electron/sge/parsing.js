@@ -133,8 +133,11 @@ function pendente(p$, tr, i, data, disciplina, regs) {
   return (regs.get(`${data}|${normalizarSge(disciplina)}`) ?? 0) <= i;
 }
 
-/** Rótulo do campo no registro da Listagem: "ATIVIDADES/OBSERVAÇÕES:" (com ou sem acento). */
-const ROTULO_ATIVIDADES = /atividades\s*\/\s*observa\S*es\s*:/i;
+/**
+ * Rótulo do campo no registro da Listagem: "ATIVIDADES/OBSERVAÇÕES:" nos componentes comuns e "DESCRIÇÃO:" nos
+ * Projetos Integradores (que têm "TIPO:" e "DESCRIÇÃO:" no lugar), com ou sem acento.
+ */
+const ROTULO_ATIVIDADES = /(?:atividades\s*\/\s*observa\S*es|descri\S{1,2}o)\s*:/i;
 /** Mínimo de letras para o campo Atividades/Observações contar como preenchido ("." ou "ok" contam como vazio). */
 const MIN_LETRAS_ATIVIDADES = 4;
 
@@ -152,7 +155,9 @@ function atividadesVazias(html) {
     if (!m || !c) return;
     const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
     const r = ROTULO_ATIVIDADES.exec(bloco);
-    const texto = r ? bloco.slice(r.index + r[0].length) : '';
+    // Sem nenhum dos rótulos conhecidos é outro formato de registro: não dá para saber se está vazio, então não conta.
+    if (!r) return;
+    const texto = bloco.slice(r.index + r[0].length);
     if ((texto.match(/\p{L}/gu) ?? []).length >= MIN_LETRAS_ATIVIDADES) return;
     lista.push({ data: `${m[3]}-${m[2]}-${m[1]}`, disciplina: c[1].trim() });
   });

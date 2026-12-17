@@ -7,5 +7,7 @@ SGE Diário 2.20.0
   - Coordenação: aparece por professor, com a leitura dos planos ligada.
   - Liga e desliga em Configurações › Geral › "Conferir habilidades com o plano de aula".
 
+- **Corrige "Aula sem descrição" nos Projetos Integradores:** no Projeto Integrador o SGE usa os campos "Tipo" e "Descrição" no lugar de "Atividades/Observações", e o app contava essas aulas como sem descrição. Agora lê o campo "Descrição"; registro em formato desconhecido não é mais contado como vazio.
+
 ### Desktop e Android
 - **PEI: corrige "Vínculos do PEI não identificados".** Quando a tela de edição de um PEI não mostra o estudante e o período, o app agora lê esses dados da própria lista de PEIs do SGE ("Estudante (s)" e "Período"). PEIs já cadastrados deixam de aparecer como pendentes ou "não verificados".

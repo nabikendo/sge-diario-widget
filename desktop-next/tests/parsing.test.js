@@ -102,8 +102,16 @@ test('atividades: campo com menos de 4 letras conta como vazio; texto de verdade
     registro('04/11/2026', 'FÍSICA', '-'),
   );
   assert.deepEqual(P.atividadesVazias(html).map((a) => `${a.data} ${a.disciplina}`),
-    ['2026-11-04 quimica', '2026-11-05 quimica', '2026-11-07 quimica', '2026-11-10 quimica', '2026-11-04 fisica']);
+    ['2026-11-04 quimica', '2026-11-05 quimica', '2026-11-07 quimica', '2026-11-04 fisica']); // 10/11 não tem o rótulo: formato desconhecido, não conta
   assert.deepEqual(P.atividadesDoComponente(html, 'Química', '2026-11-04', '2026-11-07'), ['2026-11-04', '2026-11-05', '2026-11-07']);
+});
+
+test('aula sem descrição: Projeto Integrador usa TIPO e DESCRIÇÃO no lugar de Atividades/Observações', () => {
+  const pi = (data, descricao) => `<tr class="linha-conteudo" data-dataaula="${data}"><td>${data}</td><td class="td-truncada">
+    <p><i>Componente Curricular:</i> <b>PROJETO INTEGRADOR I</b></p><hr><span class="aumentatd"><i><b>Objeto de conhecimento</b></i>
+    <b>TIPO :</b> CONTEÚDO | ATIVIDADE <b>DESCRIÇÃO:</b> ${descricao}</span></td><td><b class="td-situacao">Aprovado</b></td><td></td></tr>`;
+  const html = listagem(pi('02/12/2026', 'Conteúdo: Função de cada reagente na extração. Atividades: Leitura do protocolo.'), pi('03/12/2026', '-'));
+  assert.deepEqual(P.atividadesVazias(html).map((a) => a.data), ['2026-12-03']);
 });
 
 test('atividades: entram no resultado do Conteúdo Aplicado do componente, só na janela', () => {
