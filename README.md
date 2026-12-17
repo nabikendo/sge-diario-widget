@@ -57,7 +57,7 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 
 - **Habilidades do plano de aula x conteúdos:** conferir se a habilidade registrada no conteúdo é a mesma do plano de aula do período.
 - **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
-- **Campo de atividades/descrição:** apontar conteúdos lançados com o campo de atividade ou descrição vazio.
+- **Coordenação por área:** travar o perfil de coordenação para mostrar só os professores e componentes da área do coordenador (por exemplo, Ciências da Natureza), com a área definida pela direção. O app só limitaria o que ele mesmo mostra: no SGE pelo navegador, o perfil Unidade escolar continua vendo a escola inteira.
 
 ## Como ler os números
 
