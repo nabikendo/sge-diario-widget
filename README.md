@@ -55,6 +55,11 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 - Temas claro, escuro e **Escuro OLED** (fundo preto puro), em Configurações › Aparência.
 - Atalhos: **Ctrl+,** (Cmd+, no Mac) abre as Configurações, **Ctrl+R** sincroniza e **Ctrl+Shift+R** faz a verificação rápida.
 
+**No Android** (as configurações aqui se chamam **Ajustes**)
+- Widgets na tela inicial: turmas, resumo, componentes e professores (perfil Servidor) e coordenação (perfil Unidade escolar).
+- Botão em **Ajustes rápidos** do Android que abre o **Meu diário**.
+- Lembrete diário no horário escolhido (padrão 17:00), em Ajustes › Notificações.
+
 ## Próximas ideias
 
 - **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
@@ -87,6 +92,8 @@ Turmas da Parte Diversificada (3 dígitos, ex.: `115.09`) e de AEE (4 dígitos) 
 ## Para quem mantém o projeto
 
 [Versões e publicação (GitHub e Google Play)](docs/publicacao.md) · [Guia do app de computador](desktop-next/README.md)
+
+Ferramentas de apoio ficam em [ferramentas/](ferramentas/): a extração da [Matriz de Recomposição](ferramentas/matriz/README.md) e um levantamento dos motivos de justificativa de falta ([motivos_falta.json](ferramentas/justificativas/motivos_falta.json)), que ainda é uma proposta e não é usado pelo app.
 
 ## Licença
 
