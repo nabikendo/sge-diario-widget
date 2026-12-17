@@ -196,6 +196,7 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 }
             } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
             letivosLidos = true
+            letivos?.let { SgeCalendario.letivosOficiais = it } // dias úteis do app passam a seguir o calendário da escola
             letivos
         }
     }

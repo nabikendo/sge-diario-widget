@@ -1,11 +1,7 @@
-SGE Diário 2.21.1
-
-### Matriz de Recomposição 2026
-- **36 habilidades de Matemática que faltavam** (do 3º ao 9º ano), como a EF06MA01 no 6º ano, 1º bimestre. Elas já aparecem em Lançar aula, no Android e no computador.
-
-### Desktop
-- **Transição animada entre telas.**
+SGE Diário 2.21.2
 
 ### Android
-- Modo desktop para o SGE Web.
-- Marcas de turma e grade de configurações refinadas.
+- **Dias úteis pelo calendário da escola:** quando o app já leu o Calendário Escolar do SGE, a contagem de dias úteis (mapa de dias e relatório em tabela) segue esse calendário, com recessos e sábados letivos. Sem ele, continua a conta aproximada (fins de semana e feriados nacionais e do Tocantins).
+
+### Desktop
+- Sem mudanças (igual à 2.21.1).
