@@ -33,6 +33,7 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 
 **Professor (perfil Servidor)**
 - Pendências por turma: conteúdos, chamada, plano de aula, plano de curso e PEI.
+- Aulas sem descrição: conteúdo registrado com o campo Atividades/Observações vazio (no computador; desliga nas Configurações).
 - Notas não lançadas, com destaque para bimestre já encerrado.
 - Resumo do próprio SGE: conteúdos previstos, registrados e faltando do seu componente.
 - Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
