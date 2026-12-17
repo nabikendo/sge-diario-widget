@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AbasTopo, BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
+import { BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA } from './components/Layout';
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
@@ -178,10 +178,11 @@ export default function App() {
   };
   return (
     <AcoesTurma.Provider value={acoesTurma}>
-    <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 ${perfilEscola ? 'grid-cols-[208px_1fr] gap-x-5 pl-3' : 'grid-cols-[1fr] espaco-mac'}`}>
+    <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 grid-cols-[208px_1fr] gap-x-5 pl-3`}>
       {caixaConfirmacao}
       <CaixaDeConfirmacao />
-      {perfilEscola && <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>}
+      {/* Seções no menu lateral nos dois perfis (como a barra lateral do Finder e do Ajustes). */}
+      <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} titulo={perfilEscola ? 'Escola' : 'Meu diário'} /></div>
 
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
@@ -190,7 +191,6 @@ export default function App() {
       />
 
       <main ref={conteudo} tabIndex={0} aria-label="Conteúdo" className="imprimir-main min-h-0 overflow-y-auto rounded-[20px] px-1 pt-1 pb-8">
-        {!perfilEscola && <AbasTopo ativa={secao} aoTrocar={setSecao} secoes={secoes} />}
         {modoExemplo && <p data-nao-imprimir className="mb-4 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">Modo de exemplo: dados fictícios (aberto fora do Electron).</p>}
         {erro && (
           <p role="alert" className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-rose-100/70 px-4 py-2 text-sm text-rose-900">

@@ -30,43 +30,10 @@ export const SECOES_ESCOLA = [
 ];
 
 /**
- * Perfil Servidor: abas em pílula numa barra de vidro, fixa no topo da área rolável (o conteúdo passa por baixo).
- * Configurações fica no fim, separada. Todas as abas mostram o nome; em janelas estreitas ficam mais compactas e,
- * no limite, a barra rola de lado.
- */
-export function AbasTopo({ ativa, aoTrocar, secoes }) {
-  const { ref, lente } = useLenteCursor();
-  // Função de desenho (não componente): um componente declarado aqui dentro seria remontado a cada render da lente,
-  // e a remontagem durante o clique fazia o botão perder o clique (abas e Configurações sem responder).
-  const aba = ({ id, rotulo, icone: Icone }) => {
-    const sel = ativa === id;
-    return (
-      <button key={id} type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
-        className={`relative z-10 flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] min-[1200px]:gap-2 min-[1200px]:px-3.5 min-[1200px]:text-[13.5px]
-          ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:text-tinta'}`}>
-        <Icone size={17} strokeWidth={sel ? 2.2 : 1.9} aria-hidden />
-        <span>{rotulo}</span>
-      </button>
-    );
-  };
-  return (
-    <nav aria-label="Seções" data-nao-imprimir className="sticky top-0 z-20 mb-5 pt-0.5">
-      <div ref={ref} className="vidro-real relative flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">
-        {lente}
-        {secoes.map(aba)}
-        <span className="mx-1 h-6 w-px shrink-0 bg-tinta/10" aria-hidden />
-        <div className="flex-1" />
-        {aba({ id: 'configuracoes', rotulo: 'Configurações', icone: Settings })}
-      </div>
-    </nav>
-  );
-}
-
-/**
  * Perfil Unidade escolar: menu lateral com ícone e rótulo lado a lado (como a barra lateral do Finder e do Ajustes),
  * item ativo em pílula sólida. Configurações no fim. No Mac, o topo fica livre para os botões da janela.
  */
-export function BarraLateral({ ativa, aoTrocar, secoes }) {
+export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
   const { ref, lente } = useLenteCursor();
   const item = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
@@ -82,7 +49,7 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
   return (
     <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
       {lente}
-      <p className="mb-2 px-3 text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">Escola</p>
+      <p className="mb-2 px-3 text-xs font-semibold tracking-[0.06em] text-tinta-suave uppercase">{titulo}</p>
       {secoes.map(item)}
       <div className="flex-1" />
       {item({ id: 'configuracoes', rotulo: 'Configurações', icone: Settings })}

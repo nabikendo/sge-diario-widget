@@ -1,6 +1,7 @@
 SGE Diário 2.21.0
 
 ### Desktop
+- **Seções no menu lateral:** no professor, Home, Semana, Turmas, Horário, Lançar aula, Histórico, Relatórios e Configurações saem do topo e ficam numa barra lateral, como já era na coordenação.
 - **Prévia do relatório:** a tela Relatórios mostra, antes de exportar, o que sai no relatório: cada turma, a situação e o que falta, com as datas sem conteúdo. Dá para escolher o bimestre na barra de bimestres, e o PDF e a planilha saem do bimestre escolhido.
 - **Menu do botão direito nos cartões de turma:** Ver detalhes, Abrir no SGE, Lançar aula (já com a turma escolhida) e Copiar resumo.
 - **Filtro por tipo de pendência em Turmas:** sem conteúdo, sem descrição, sem chamada, plano de aula, plano de curso ou PEI.
