@@ -13,5 +13,6 @@ const cspDev = {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), cspDev],
-  server: { port: 5173, strictPort: true },
+  // fs.allow: a ajuda mostra as notas da versão (release/NOTAS.md), que ficam fora da pasta do app.
+  server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
 });

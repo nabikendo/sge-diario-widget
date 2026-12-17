@@ -176,3 +176,27 @@ test('reduzir transparência: o vidro e o fundo colorido viram cores lisas', asy
   assert.equal(desfoque, 'none', `o desfoque continuou ligado: ${desfoque}`);
   await pagina.close();
 });
+
+test('ajuda: aviso depois de atualizar, perguntas, atalhos, novidades e copiar o diagnóstico', async () => {
+  const contexto = await navegador.newContext({ viewport: { width: 1366, height: 820 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  await contexto.addInitScript(() => { if (!sessionStorage.getItem('jaSemeou')) { localStorage.setItem('sgeVersaoVista', '2.0.0'); sessionStorage.setItem('jaSemeou', '1'); } });
+  const pagina = await contexto.newPage();
+  pagina.erros = []; pagina.on('pageerror', (e) => pagina.erros.push(e.message));
+  await pagina.goto(`${URL}?versao=2.22.0#home`);
+  await pagina.getByRole('button', { name: 'Ver novidades' }).click({ timeout: 15000 });
+  const central = pagina.getByTestId('central-de-ajuda');
+  await central.waitFor({ timeout: 4000 });
+  assert.ok((await central.locator('details').count()) >= 8, 'faltam perguntas frequentes');
+  await central.locator('details', { hasText: 'O app altera alguma coisa no SGE?' }).locator('summary').click();
+  assert.match(await central.textContent(), /Só o "Enviar ao SGE"/);
+  assert.match(await central.textContent(), /Ctrl\+Shift\+R/);
+  assert.match(await central.textContent(), /Novidades desta versão/);
+  await pagina.getByRole('button', { name: 'Copiar diagnóstico' }).click();
+  await pagina.getByRole('button', { name: /Copiado/ }).waitFor({ timeout: 3000 });
+  assert.match(await pagina.evaluate(() => navigator.clipboard.readText()), /SGE Diário/);
+  await pagina.reload(); // já viu esta versão: o aviso não volta
+  await pagina.locator('nav[aria-label="Seções"]').waitFor();
+  assert.equal(await pagina.getByRole('button', { name: 'Ver novidades' }).count(), 0, 'o aviso de novidades voltou');
+  assert.deepEqual(pagina.erros, []);
+  await contexto.close();
+});
