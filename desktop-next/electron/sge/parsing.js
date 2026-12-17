@@ -266,7 +266,7 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
     if (popup('tr').toArray().some((tr) => mesmaDisciplina(popup, tr) && comConteudo(popup, tr))) registradas.add(d);
   });
 
-  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate, atividades: atividadesDoComponente(html, disciplina, desde, ate) };
+  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate, atividades: atividadesDoComponente(html, disciplina, desde, ate), atividadesAno: atividadesDoComponente(html, disciplina, '0000-01-01', hoje) };
 }
 
 /* ------------------------------------------------------------------ */

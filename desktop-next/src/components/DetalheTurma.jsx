@@ -66,7 +66,7 @@ function Modulo({ def, dado, aoAbrir }) {
       </div>
       <div className="mt-2 text-sm text-tinta-suave">
         {dado.erro ? <p className="text-alerta-texto">{dado.erro}</p>
-          : datas ? (n === 0 ? <p>Nada pendente no bimestre.</p> : (
+          : datas ? (n === 0 ? <p>{dado.anoTodo ? 'Nada pendente no ano.' : 'Nada pendente no bimestre.'}</p> : (
             <div className="flex flex-wrap gap-1.5">
               {[...datas].reverse().slice(0, 12).map((d) => (
                 <button key={d} type="button" onClick={() => aoAbrir([d])} title={`${diaSemana(d)} · abrir este dia no SGE`}

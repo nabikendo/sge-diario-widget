@@ -24,9 +24,10 @@ export function visaoPeriodo(painel, periodo = 'bimestre') {
   const janela = janelaDoPeriodo(painel, periodo);
   const efetivo = janela ? String(janela.numero) : 'ano';
   const atual = !janela || janela.numero === painel.bimestre?.numero;
+  const anoTodo = Boolean(painel.detalhes?.anoTodo); // aulas sem descrição e habilidades lidas desde o 1º bimestre
   const professores = []; const semPendencia = [...(painel.semPendencia ?? [])];
   for (const p of painel.professores ?? []) {
-    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null, atividades: atual ? (it.atividades ?? []).filter((d) => noPeriodo(d, janela)) : [], habilidadesFora: atual ? it.habilidadesFora : undefined })).filter((it) => pendenciasDoItem(it) > 0);
+    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null, atividades: (atual || anoTodo) ? (it.atividades ?? []).filter((d) => noPeriodo(d, janela)) : [], habilidadesFora: (atual || anoTodo) ? it.habilidadesFora?.filter((f) => noPeriodo(f.data, janela)) : undefined })).filter((it) => pendenciasDoItem(it) > 0);
     if (!itens.length) { if (p.id && !semPendencia.includes(p.nome)) semPendencia.push(p.nome); continue; }
     professores.push({ ...p, itens, dias: itens.reduce((s, i) => s + i.datas.length, 0), chamadas: itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0), planos: itens.reduce((s, i) => s + somaPlanos(i.planos), 0), atividades: itens.reduce((s, i) => s + (i.atividades?.length ?? 0), 0), total: itens.reduce((s, i) => s + pendenciasDoItem(i), 0) });
   }

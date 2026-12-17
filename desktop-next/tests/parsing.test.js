@@ -119,6 +119,7 @@ test('atividades: entram no resultado do Conteúdo Aplicado do componente, só n
     + listagem(registro('15/09/2026', 'QUÍMICA', ''), registro('03/11/2026', 'QUÍMICA', 'x'), registro('03/11/2026', 'QUÍMICA', ''), registro('25/11/2026', 'QUÍMICA', ''));
   const r = P.conteudos(html, 'Química', '2026-11-19', { inicio: '2026-10-01', fim: '2026-12-20' });
   assert.deepEqual(r.atividades, ['2026-11-03']); // setembro é de outro bimestre; 25/11 é futuro; duas aulas no mesmo dia viram uma data
+  assert.deepEqual(r.atividadesAno, ['2026-09-15', '2026-11-03']); // "verificar todos os bimestres": desde o início do ano, até hoje
 });
 
 // Tela de edição do plano: as habilidades marcadas vêm de selecioneItens("ItemDoAgrupador_N", [valores]).

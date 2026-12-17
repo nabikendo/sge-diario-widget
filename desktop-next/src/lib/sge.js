@@ -25,7 +25,7 @@ const nada = () => () => {};
 /** Exemplo com tudo em dia (?emdia), para ver o cartão de parabéns. */
 const exemploEmDia = () => ({ ...exemploPainel, turmas: exemploPainel.turmas.filter((t) => t.status !== 'erro').map((t) => ({ ...t, status: 'em-dia', totalPendencias: 0, pendentes: [], progresso: 1, contagens: Object.fromEntries(Object.keys(t.contagens ?? {}).map((k) => [k, 0])), modulos: {} })) });
 
-const CONFIG_EXEMPLO = { conferirHabilidades: true, verificarDescricao: true, parabens: true, introVista: !location.search.includes('intro'), tema: location.search.includes('oled') ? 'oled' : 'sistema', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
+const CONFIG_EXEMPLO = { verificarAnoTodo: false, conferirHabilidades: true, verificarDescricao: true, parabens: true, introVista: !location.search.includes('intro'), tema: location.search.includes('oled') ? 'oled' : 'sistema', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
 export const sge = ponte ?? {
   obterPainel: async () => (location.search.includes('novo') ? null : location.search.includes('emdia') ? exemploEmDia() : exemploPainel),
   sincronizar: async () => exemploPainel,
@@ -89,7 +89,7 @@ export const diaSemana = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString
 /** Módulos do diário, na ordem do SGE. `modulo` é o índice usado pelo atalho do SGE Web. */
 export const MODULOS = [
   { chave: 'conteudo', rotulo: 'Conteúdo', modulo: 0, unidade: ['dia sem conteúdo', 'dias sem conteúdo'] },
-  { chave: 'atividades', rotulo: 'Aula sem descrição', modulo: 0, unidade: ['aula sem descrição', 'aulas sem descrição'], ajuda: 'Conteúdo registrado com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual.' },
+  { chave: 'atividades', rotulo: 'Aula sem descrição', modulo: 0, unidade: ['aula sem descrição', 'aulas sem descrição'], ajuda: 'Conteúdo registrado com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual ou no ano todo, conforme as Configurações.' },
   { chave: 'frequencia', rotulo: 'Chamada', modulo: 1, unidade: ['dia sem chamada', 'dias sem chamada'] },
   { chave: 'planoAula', rotulo: 'Plano de aula', modulo: 2, unidade: ['plano pendente', 'planos pendentes'] },
   { chave: 'planoCurso', rotulo: 'Plano de curso', modulo: 3, unidade: ['plano pendente', 'planos pendentes'] },

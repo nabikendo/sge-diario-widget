@@ -238,6 +238,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Linha titulo="Conferir habilidades com o plano de aula" texto="Avisa quando a habilidade de um conteúdo do bimestre não está no plano de aula do mesmo período. É só um aviso: não entra no total de pendências. Na coordenação, precisa da leitura dos planos ligada.">
             <Chave ligada={c.conferirHabilidades !== false} aoMudar={(v) => mudar({ conferirHabilidades: v })} />
           </Linha>
+          <Linha titulo="Verificar todos os bimestres" texto="Aulas sem descrição e habilidades fora do plano passam a ser conferidas desde o 1º bimestre, e as aulas sem descrição entram no total. Habilidades do ano todo abrem mais planos no SGE: a sincronização fica mais lenta.">
+            <Chave ligada={Boolean(c.verificarAnoTodo)} aoMudar={(v) => mudar({ verificarAnoTodo: v })} />
+          </Linha>
           <Linha titulo="Verificar o Projeto Integrador" texto="Oculto por padrão. Ative para contar chamada, conteúdo e planos dele também. Vale a partir da próxima sincronização.">
             <Chave ligada={Boolean(c.incluirProjetoIntegrador)} aoMudar={(v) => mudar({ incluirProjetoIntegrador: v })} />
           </Linha>

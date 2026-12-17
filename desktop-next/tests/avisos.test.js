@@ -105,3 +105,13 @@ test('professores em dia: quem zerou primeiro vem antes', async () => {
   const v = E.visaoPeriodo({ semPendencia: ['Ana', 'Beto', 'Caio', 'Davi'], emDiaDesde: { Ana: '2026-12-08', Beto: '2026-12-03', Caio: '2026-12-01' }, professores: [] }, 'ano');
   assert.deepEqual(v.semPendencia, ['Caio', 'Beto', 'Ana', 'Davi']); // sem data vai para o fim
 });
+
+test('visão da coordenação: com "todos os bimestres", aulas sem descrição aparecem também em bimestres passados', async () => {
+  const E = await import('../electron/escolaVisao.mjs');
+  const painel = (anoTodo) => ({ bimestre: { numero: 4, inicio: '2026-10-19', fim: '2026-12-18' }, bimestres: [{ numero: 3, inicio: '2026-07-28', fim: '2026-10-16' }, { numero: 4, inicio: '2026-10-19', fim: '2026-12-18' }],
+    detalhes: { anoTodo }, semPendencia: [], professores: [{ id: '1', nome: 'Ana', itens: [{ turmaId: 'a', turma: '13.01', componente: 'Química', datas: [], atividades: ['2026-09-10', '2026-11-05'] }] }] });
+  assert.equal(E.visaoPeriodo(painel(true), '3').professores[0].total, 1);
+  assert.equal(E.visaoPeriodo(painel(true), 'bimestre').professores[0].total, 1);
+  assert.equal(E.visaoPeriodo(painel(true), 'ano').professores[0].total, 2);
+  assert.equal(E.visaoPeriodo(painel(false), '3').professores.length, 0); // desligado: bimestre passado não mostra
+});
