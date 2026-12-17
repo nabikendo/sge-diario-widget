@@ -181,7 +181,9 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
           const antigo = prev?.[chave];
           const recente = antigo && !antigo.erro && antigo.lidoEm && Date.now() - Date.parse(antigo.lidoEm) < VALIDADE_PLANOS_MS;
           if (!manual && recente && !m.conteudo?.erro) { m[chave] = antigo; return Promise.resolve(); }
-          return ler(chave, () => leitor.planos(t, tipo));
+          // Plano de aula: confere também as habilidades dos conteúdos do bimestre com as do plano (só aviso, fora do total).
+          const conferir = chave === 'planoAula' && config.conferirHabilidades !== false ? { conferirHabilidades: { janela: bimestre } } : {};
+          return ler(chave, () => leitor.planos(t, tipo, conferir));
         });
         await Promise.all(tarefasPlanos);
       }
@@ -340,8 +342,10 @@ function sincronizarEscola(aoProgresso = () => {}) {
             await tentar(() => leitor.conteudos(t, bimestre)); // o calendário de aulas é a base da cobertura dos planos
             it.planos = {};
             await Promise.all(PLANOS.map(async ({ chave, tipo }) => {
-              const r = await tentar(() => leitor.planos(t, tipo));
+              const conferir = chave === 'planoAula' && config.conferirHabilidades !== false ? { conferirHabilidades: { janela: bimestre } } : {};
+              const r = await tentar(() => leitor.planos(t, tipo, conferir));
               aplicarPlano(it, chave, r);
+              if (chave === 'planoAula' && r.habilidades?.fora?.length) it.habilidadesFora = r.habilidades.fora;
               (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
             }));
           })() : Promise.resolve(),

@@ -235,6 +235,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
           <Linha titulo="Verificar aulas sem descrição" texto="Aponta aulas registradas com o campo Atividades/Observações vazio (menos de 4 letras), no bimestre atual. Vale para professor e coordenação, a partir da próxima sincronização.">
             <Chave ligada={c.verificarDescricao !== false} aoMudar={(v) => mudar({ verificarDescricao: v })} />
           </Linha>
+          <Linha titulo="Conferir habilidades com o plano de aula" texto="Avisa quando a habilidade de um conteúdo do bimestre não está no plano de aula do mesmo período. É só um aviso: não entra no total de pendências. Na coordenação, precisa da leitura dos planos ligada.">
+            <Chave ligada={c.conferirHabilidades !== false} aoMudar={(v) => mudar({ conferirHabilidades: v })} />
+          </Linha>
           <Linha titulo="Verificar o Projeto Integrador" texto="Oculto por padrão. Ative para contar chamada, conteúdo e planos dele também. Vale a partir da próxima sincronização.">
             <Chave ligada={Boolean(c.incluirProjetoIntegrador)} aoMudar={(v) => mudar({ incluirProjetoIntegrador: v })} />
           </Linha>

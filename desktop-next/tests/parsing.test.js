@@ -112,3 +112,28 @@ test('atividades: entram no resultado do Conteúdo Aplicado do componente, só n
   const r = P.conteudos(html, 'Química', '2026-11-19', { inicio: '2026-10-01', fim: '2026-12-20' });
   assert.deepEqual(r.atividades, ['2026-11-03']); // setembro é de outro bimestre; 25/11 é futuro; duas aulas no mesmo dia viram uma data
 });
+
+// Tela de edição do plano: as habilidades marcadas vêm de selecioneItens("ItemDoAgrupador_N", [valores]).
+const telaPlano = (periodo, marcados) => `<input id="PeriodoDescricao" value="${periodo}">
+  <select id="ItemDoAgrupador_10" data-agrupador-descricao="Competências Específicas"><option value="1">Competência 1. Utilizar estratégias</option></select>
+  <select id="ItemDoAgrupador_11" data-agrupador-descricao="Habilidades">
+    <option value="747"> (EM13MAT101) Interpretar situações</option><option value="2262"> (EM13MAT304) Funções exponenciais</option>
+    <option value="2274"> (EM13MAT313) Notação científica</option></select>
+  <script> selecioneItens("ItemDoAgrupador_10", ["1"]); </script>
+  <script> selecioneItens("ItemDoAgrupador_11", [${marcados.map((m) => `"${m}"`).join(',')}]); </script>`;
+
+test('habilidades do plano: lidas do selecioneItens do agrupador Habilidades, com o período', () => {
+  assert.deepEqual(P.habilidadesDoPlano(telaPlano('21ª Quinzena [29/11 a 13/12 de 2026 - 12 dias letivos]', ['2262', '747'])),
+    { codigos: ['EM13MAT101', 'EM13MAT304'], periodo: '21ª Quinzena [29/11 a 13/12 de 2026 - 12 dias letivos]' });
+  assert.deepEqual(P.habilidadesDoPlano(telaPlano('1ª Quinzena', [])).codigos, []);
+  assert.deepEqual(P.janelaOuNull('1ª Quinzena [02/02 a 16/02 de 2026 - 11 dias letivos]', '1', 2026), { inicio: '2026-02-02', fim: '2026-02-16' });
+});
+
+test('habilidades dos conteúdos x plano do período: aponta só o que falta no plano', () => {
+  const comHab = (data, cod) => registro(data, 'MATEMÁTICA', 'Aula').replace('(EM13CNT201)', `(${cod})`);
+  const html = listagem(comHab('01/12/2026', 'EM13MAT304'), comHab('03/12/2026', 'EM13MAT313'), comHab('20/12/2026', 'EM13MAT313'), comHab('05/11/2026', 'EM13MAT101'));
+  const regs = P.habilidadesDosRegistros(html, 'Matemática', '2026-11-01', '2026-12-18');
+  assert.deepEqual(regs.map((r) => `${r.data} ${r.codigos}`), ['2026-11-05 EM13MAT101', '2026-12-01 EM13MAT304', '2026-12-03 EM13MAT313']);
+  const r = P.confrontarHabilidades(regs, [{ inicio: '2026-11-29', fim: '2026-12-13', codigos: ['EM13MAT101', 'EM13MAT304'] }]);
+  assert.deepEqual(r, { fora: [{ data: '2026-12-03', codigos: ['EM13MAT313'] }], conferidos: 2 }); // 05/11 não tem plano no período: não conta
+});

@@ -225,7 +225,7 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
    * `referencia` ({ codigo, base }) só vem da coordenação, para quem nunca cadastrou: a periodicidade de um colega
    * da mesma área (ou a padrão: bimestral, semestral no PEI) substitui a que o SGE ainda não tem. O resultado leva `estimado` com a base.
    */
-  async function planos(t, tipoNome, { referencia = null } = {}) {
+  async function planos(t, tipoNome, { referencia = null, conferirHabilidades = null } = {}) {
     // Projeto integrador: o Plano de aula (no SGE, o de eletiva semestral) não é cobrado; só o Plano de curso.
     if (/^plano de aula/i.test(tipoNome) && A.ehProjetoIntegrador(t.disciplina)) {
       return { total: 0, pendentes: 0, aguardando: 0, aprovados: 0, ausentes: 0, naoSeAplica: true, detalhe: 'Projeto integrador: só o Plano de curso é cobrado.' };
@@ -242,19 +242,62 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
       AtividadeDeAEEId: '', ModuloUnidadeCurricularId: '', Situacao: '', Periodos: '[]',
     });
     const existentes = P.planos(r.html);
+    // Plano de aula: confere se a habilidade de cada conteúdo do bimestre está no plano do mesmo período (só aviso).
+    let habilidades;
+    if (conferirHabilidades && /^plano de aula/i.test(tipoNome) && existentes.total > 0) {
+      try { habilidades = await habilidadesForaDoPlano(t, r.html, conferirHabilidades.janela ?? null); }
+      catch (e) { if (e.name === 'SessaoExpirada') throw e; habilidades = { erro: e.message }; }
+    }
+    const comHabilidades = (o) => (habilidades ? { ...o, habilidades } : o);
     // Referência só para quem não tem nenhum registro deste tipo (nunca cadastrou).
     const emprestada = referencia && existentes.total === 0 ? referencia : null;
     try {
       const { ausentes, semDatas, codigo, avisoCursando, usouReferencia, base, periodicidade } = await ausentesPlanos(t, tipo, r.html, emprestada);
       if (periodicidade && !usouReferencia) { const k = `${t.id}/${t.disciplina}`; periodicidades.set(k, { ...(periodicidades.get(k) ?? {}), [tipoNome]: periodicidade }); }
-      return {
+      return comHabilidades({
         ...existentes, ausentes, pendentes: existentes.pendentes + ausentes, parcial: semDatas.length > 0, semDatas, periodicidade,
         periodicidadeCodigo: codigo, ...(usouReferencia ? { estimado: base } : {}), ...(avisoCursando ? { avisoCursando } : {}),
-      };
+      });
     } catch (e) {
       if (e.name === 'SessaoExpirada') throw e;
-      return { ...existentes, ausentes: null, coberturaErro: e.message, ...(e.naoDefinida ? { naoDefinida: true } : {}) };
+      return comHabilidades({ ...existentes, ausentes: null, coberturaErro: e.message, ...(e.naoDefinida ? { naoDefinida: true } : {}) });
     }
+  }
+
+  /**
+   * Conteúdos do bimestre (até hoje) com habilidade fora do plano de aula do mesmo período. Lê só os planos cujo período
+   * tem aula com conteúdo registrado (uma consulta por plano). Devolve { fora: [{ data, codigos }], conferidos, semHabilidade }.
+   */
+  async function habilidadesForaDoPlano(t, listaHtml, janela) {
+    const calendario = calendarios.get(`${t.id}/${t.disciplina}`);
+    if (!calendario) throw new Error('Conteúdo Aplicado não lido');
+    const hoje = P.hojeIso();
+    const ate = janela && janela.fim < hoje ? janela.fim : hoje;
+    const registros = P.habilidadesDosRegistros(calendario, t.disciplina, janela?.inicio ?? '0000-01-01', ate);
+    if (!registros.length) return { fora: [], conferidos: 0, semHabilidade: 0 };
+    const ano = Number((await limites(t.id)).inicio.slice(0, 4));
+    const lista = cheerio.load(listaHtml);
+    const tabela = lista('#tabela_planejamentos');
+    const cab = tabela.find('thead th').toArray().map((th) => lista(th).text().trim().toLowerCase());
+    const iPeriodo = cab.indexOf('período');
+    const candidatos = [];
+    tabela.find('tbody tr').each((_, tr) => {
+      const id = lista(tr).find('.checkbox_item[data-id]').attr('data-id') || /carregarPaginaEditarPlanejamento\((\d+)\)/.exec(lista(tr).html() ?? '')?.[1];
+      const texto = iPeriodo < 0 ? '' : lista(tr).find('td').eq(iPeriodo).text().trim();
+      const j = texto ? P.janelaOuNull(texto, '', ano) : null;
+      // Sem data reconhecível na lista, lê o plano assim mesmo (a tela de edição traz o período completo).
+      if (id && (!j || registros.some((r) => r.data >= j.inicio && r.data <= j.fim))) candidatos.push(id);
+    });
+    const planosLidos = [];
+    let semHabilidade = 0;
+    for (const id of candidatos) {
+      const h = P.habilidadesDoPlano(await cliente.requisicao('/PlanejamentoTurma/Editar', { id, acessoPelaTurma: 'true', tipoDeTurma: '0' }));
+      const j = h.periodo ? P.janelaOuNull(h.periodo, '', ano) : null;
+      if (!j) continue;
+      if (!h.codigos.length) { semHabilidade++; continue; }
+      planosLidos.push({ ...j, codigos: h.codigos });
+    }
+    return { ...P.confrontarHabilidades(registros, planosLidos), semHabilidade };
   }
 
   /** Estudantes do Diário de Classe por turma (para o PEI contar só quem está cursando). */

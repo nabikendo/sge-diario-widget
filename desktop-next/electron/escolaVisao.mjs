@@ -26,7 +26,7 @@ export function visaoPeriodo(painel, periodo = 'bimestre') {
   const atual = !janela || janela.numero === painel.bimestre?.numero;
   const professores = []; const semPendencia = [...(painel.semPendencia ?? [])];
   for (const p of painel.professores ?? []) {
-    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null, atividades: atual ? (it.atividades ?? []).filter((d) => noPeriodo(d, janela)) : [] })).filter((it) => pendenciasDoItem(it) > 0);
+    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null, atividades: atual ? (it.atividades ?? []).filter((d) => noPeriodo(d, janela)) : [], habilidadesFora: atual ? it.habilidadesFora : undefined })).filter((it) => pendenciasDoItem(it) > 0);
     if (!itens.length) { if (p.id && !semPendencia.includes(p.nome)) semPendencia.push(p.nome); continue; }
     professores.push({ ...p, itens, dias: itens.reduce((s, i) => s + i.datas.length, 0), chamadas: itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0), planos: itens.reduce((s, i) => s + somaPlanos(i.planos), 0), atividades: itens.reduce((s, i) => s + (i.atividades?.length ?? 0), 0), total: itens.reduce((s, i) => s + pendenciasDoItem(i), 0) });
   }

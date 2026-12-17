@@ -298,6 +298,7 @@ function LinhaItem({ item, rotulo }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium break-words">{rotulo}</span>
           <span className="block text-xs text-tinta-suave">{partes.join(' · ')}</span>
+          {item.habilidadesFora?.length > 0 && <span className="block text-xs text-alerta-texto">Aviso: {item.habilidadesFora.length} {item.habilidadesFora.length === 1 ? 'aula com habilidade' : 'aulas com habilidade'} fora do plano de aula</span>}
         </span>
         <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-pendente-forte tabular-nums">{item.total}</span>
         {aberto ? <ChevronDown size={16} className="mt-0.5 shrink-0 text-tinta-suave" aria-hidden /> : <ChevronRight size={16} className="mt-0.5 shrink-0 text-tinta-suave" aria-hidden />}
@@ -307,6 +308,7 @@ function LinhaItem({ item, rotulo }) {
           {item.datas.map((d) => <Etiqueta key={`c${d}`}>Conteúdo {brData(d)}</Etiqueta>)}
           {item.atividades?.map((d) => <Etiqueta key={`a${d}`}>Sem descrição {brData(d)}</Etiqueta>)}
           {item.chamada?.map((d) => <Etiqueta key={`f${d}`}>Chamada {brData(d)}</Etiqueta>)}
+          {item.habilidadesFora?.map((f) => <span key={`h${f.data}`} className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-alerta-texto" title="Aviso: não entra no total">Habilidade fora do plano {brData(f.data)} ({f.codigos.join(', ')})</span>)}
           {item.erroChamada && <span className="text-xs text-alerta-texto" title={item.erroChamada}>Chamada não lida</span>}
         </div>
       )}
