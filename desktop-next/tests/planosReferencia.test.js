@@ -127,3 +127,20 @@ test('projeto integrador: Plano de aula não é cobrado (nem consulta o SGE); Pl
   assert.equal(sge.chamadas.length, 0);
 });
 
+
+test('PEI: sem vínculos na tela de edição, usa estudante e período da própria lista do SGE', async () => {
+  const sge = sgeSimulado({ pei: true, definida: true });
+  const { json, requisicao } = sge.cliente;
+  const linhas = [['500', 'ALUNO A', 'Primeiro Semestre']].map(([id, nome, per]) => `<tr><td><input type="checkbox" class="checkbox_item" data-id="${id}"></td><td> ${nome} </td><td>HISTÓRIA</td><td> ${per} </td><td>Aguardando Avaliação</td><td><a onclick="carregarPaginaEditarPlanejamento(${id})"></a></td></tr>`).join('');
+  sge.cliente.json = async (url, params) => (url === '/PlanejamentoTurma/CarreguePeriodos'
+    ? { periodos: [{ Codigo: 61, Descricao: 'Primeiro Semestre' }, { Codigo: 62, Descricao: 'Segundo Semestre' }] }
+    : url === '/PlanejamentoTurma/PartialPlanejamentos'
+    ? { html: `<table id="tabela_planejamentos"><thead><tr><th></th><th>Estudante (s)</th><th>Componente</th><th>Período</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody></table>` }
+    : json(url, params));
+  sge.cliente.requisicao = async (url, params) => (url === '/PlanejamentoTurma/Editar' ? '<select id="AlunosTurmaId"><option value="10">Aluno A</option></select>' : requisicao(url, params));
+  const leitor = criarLeitor(sge.cliente);
+  await leitor.conteudos(turma, null).catch(() => {});
+  const r = await leitor.planos(turma, 'PEI');
+  assert.equal(r.coberturaErro, undefined);
+  assert.equal(r.ausentes, 1); // Aluno A já tem o do 1º semestre; falta só o do 2º
+});

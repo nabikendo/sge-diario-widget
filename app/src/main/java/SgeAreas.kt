@@ -65,6 +65,15 @@ object SgeAreas {
     data class Elegivel(val codigo: String, val situacao: String? = null, val nome: String? = null)
     data class FiltroPei(val codigos: Set<String>, val conferido: Boolean, val formatoConfirmado: Boolean)
 
+    /** Código do elegível -> nome normalizado (o que o SGE mandar, ou o do Diário de Classe com o mesmo código). */
+    fun nomesDosElegiveis(elegiveis: List<Elegivel>, alunos: List<AlunoDaTurma>): Map<String, String> {
+        val doDiario = alunos.associate { it.id to it.nome }
+        return elegiveis.mapNotNull { e ->
+            val nome = e.nome?.takeIf { it.isNotBlank() } ?: doDiario[e.codigo]
+            nome?.takeIf { it.isNotBlank() }?.let { e.codigo to normalizarSge(it) }
+        }.toMap()
+    }
+
     /**
      * PEI: só estudantes cursando contam. Cada elegível é procurado no Diário de Classe (id = AlunoTurmaId) pelo código
      * e, se o SGE mandar o nome, também pelo nome. Transferidos e quem não aparece no diário não contam, mesmo que tenham

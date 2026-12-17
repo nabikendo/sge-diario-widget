@@ -319,16 +319,36 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
 
     // PEI: alunos já cobertos em cada período (lidos dos registros existentes).
     const atribuicoes = new Map();
+    const nomesPorPeriodo = new Map(); // período -> nomes (normalizados) dos estudantes com PEI, lidos da própria lista
     if (pei) {
-      const ids = new Set(tabela.find('.checkbox_item[data-id]').toArray().map((el) => lista(el).attr('data-id')));
+      // A lista já traz "Estudante (s)" e "Período" de cada PEI: serve quando a tela de edição não mostra os vínculos
+      // (ex.: PEI aguardando avaliação aberto sem permissão de editar).
+      const iEstudante = cab.findIndex((c) => c.startsWith('estudante'));
+      const daLista = new Map();
+      tabela.find('tbody tr').each((_, tr) => {
+        const id = lista(tr).find('.checkbox_item[data-id]').attr('data-id') || /carregarPaginaEditarPlanejamento\((\d+)\)/.exec(lista(tr).html() ?? '')?.[1];
+        if (!id) return;
+        const tds = lista(tr).find('td');
+        const nomes = iEstudante < 0 ? [] : tds.eq(iEstudante).find('br').length
+          ? tds.eq(iEstudante).html().split(/<br\s*\/?>/i).map((x) => cheerio.load(x).text())
+          : tds.eq(iEstudante).text().split(/\s*[,;]\s*/);
+        daLista.set(id, { nomes: nomes.map((n) => A.nomeChave(n)).filter(Boolean), periodo: tds.eq(iPeriodo).text().trim() });
+      });
+      const ids = new Set(daLista.keys());
       tabela.find('[onclick]').each((_, el) => { const m = /carregarPaginaEditarPlanejamento\((\d+)\)/.exec(lista(el).attr('onclick')); if (m) ids.add(m[1]); });
       for (const id of ids) {
         const reg = cheerio.load(await cliente.requisicao('/PlanejamentoTurma/Editar', { id, acessoPelaTurma: 'true', tipoDeTurma: '0' }));
         const alunos = reg('#AlunosTurmaId option[selected]').toArray().map((o) => reg(o).attr('value')).filter(Boolean);
         let pers = reg('#Periodo option[selected]').toArray().map((o) => reg(o).attr('value'));
         if (!pers.length) pers = reg('input#Periodo[value]').toArray().map((o) => reg(o).attr('value')).filter(Boolean);
-        if (!alunos.length || !pers.length) throw new Error('Vínculos do PEI não identificados');
-        for (const p of pers) { if (!atribuicoes.has(p)) atribuicoes.set(p, new Set()); alunos.forEach((a) => atribuicoes.get(p).add(a)); }
+        if (alunos.length && pers.length) {
+          for (const p of pers) { if (!atribuicoes.has(p)) atribuicoes.set(p, new Set()); alunos.forEach((a) => atribuicoes.get(p).add(a)); }
+          continue;
+        }
+        const linha = daLista.get(id);
+        const codigosPeriodo = periodos.filter((p) => A.nomeChave(p.Descricao) === A.nomeChave(linha?.periodo)).map((p) => String(p.Codigo));
+        if (!linha?.nomes.length || !codigosPeriodo.length) throw new Error('Vínculos do PEI não identificados');
+        for (const p of codigosPeriodo) { if (!nomesPorPeriodo.has(p)) nomesPorPeriodo.set(p, new Set()); linha.nomes.forEach((n) => nomesPorPeriodo.get(p).add(n)); }
       }
     }
 
@@ -350,12 +370,15 @@ function criarLeitor(cliente, { incluir = new Set() } = {}) {
         planejamentoId: '0', turmaId: t.id, tipoDeRegistroPedagogicoId: tipo, gradeEscolarId: gradeId, periodicidade, periodos: codigo,
       });
       const cobertos = atribuicoes.get(codigo) ?? new Set();
+      const nomesCobertos = nomesPorPeriodo.get(codigo) ?? new Set();
       // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
       const idsConhecidos = [...atribuicoes.values()].flatMap((x) => [...x]);
-      const { codigos, conferido, formatoConfirmado } = A.filtrarCursando(alunos, await alunosParaPei(t), { idsConhecidos, formatoConfirmado: formatoPeiConfirmado });
+      const diario = await alunosParaPei(t);
+      const { codigos, conferido, formatoConfirmado } = A.filtrarCursando(alunos, diario, { idsConhecidos, formatoConfirmado: formatoPeiConfirmado });
       if (formatoConfirmado) formatoPeiConfirmado = true;
       if (!conferido && alunos.length) avisoCursando = 'Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando.';
-      ausentes += new Set(codigos.filter((a) => !cobertos.has(a))).size;
+      const nomeDe = A.nomesDosElegiveis(alunos, diario);
+      ausentes += new Set(codigos.filter((a) => !cobertos.has(a) && !nomesCobertos.has(nomeDe.get(a)))).size;
     }
     return { ausentes, semDatas, codigo: definida ? periodicidade : null, avisoCursando, usouReferencia: !definida, base: definida ? null : referencia.base, periodicidade: periodicidadeDesc };
   }

@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { areaBncc, escolherReferencia, rotuloEstimado, filtrarCursando } = require('../electron/sge/areas');
+const A = require('../electron/sge/areas');
 const { codigoBimestral } = require('../electron/sge/parsing');
 
 test('áreas da BNCC: acentos e maiúsculas não importam; fora da BNCC fica sem área', () => {
@@ -96,4 +97,11 @@ test('projeto integrador: identificado pelo nome do componente', () => {
   assert.equal(ehProjetoIntegrador('Projetos Integradores II'), true);
   assert.equal(ehProjetoIntegrador('Projeto de Vida'), false);
   assert.equal(ehProjetoIntegrador('História'), false);
+});
+
+test('PEI: nome do elegível vem do SGE ou do Diário de Classe, normalizado', () => {
+  const m = A.nomesDosElegiveis([{ Codigo: 1, Nome: 'Ícaro  Heitor' }, { Codigo: 2 }, { Codigo: 3 }], [{ id: '2', nome: 'VYTOR GABRIEL' }]);
+  assert.equal(m.get('1'), A.nomeChave('ICARO HEITOR'));
+  assert.equal(m.get('2'), A.nomeChave('Vytor Gabriel'));
+  assert.equal(m.has('3'), false);
 });
