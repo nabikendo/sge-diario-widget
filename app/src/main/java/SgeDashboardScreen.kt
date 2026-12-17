@@ -86,6 +86,32 @@ fun EmblemaEstado(estado: EstadoGrupo) {
     }
 }
 
+/** Marca vetorial/typográfica determinística: o próprio código identifica a turma, sem ilustração decorativa. */
+@Composable
+private fun MarcaTurma(codigo: String) {
+    val esquema = MaterialTheme.colorScheme
+    val (fundo, tinta) = when ((codigo.hashCode() and Int.MAX_VALUE) % 3) {
+        0 -> esquema.primaryContainer to esquema.onPrimaryContainer
+        1 -> esquema.secondaryContainer to esquema.onSecondaryContainer
+        else -> esquema.tertiaryContainer to esquema.onTertiaryContainer
+    }
+    val codigoTurma = codigo.trim().substringBefore(' ')
+    val partes = Regex("^(\\d{1,3})[.-](\\d{1,3})$").matchEntire(codigoTurma)
+    Surface(color = fundo, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, tinta.copy(alpha = .12f))) {
+        Column(Modifier.size(56.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            if (partes != null) {
+                Text(partes.groupValues[1], style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = tinta, maxLines = 1)
+                HorizontalDivider(Modifier.width(18.dp), color = tinta.copy(alpha = .35f), thickness = 1.dp)
+                Text(partes.groupValues[2], style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = tinta, maxLines = 1)
+            } else {
+                Text(codigoTurma.take(5).uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = tinta, maxLines = 1, overflow = TextOverflow.Clip)
+            }
+        }
+    }
+}
+
 private fun GrupoPendencias.estadoNoModulo(modulo: Int): EstadoGrupo {
     val resumo = modulos.getOrNull(modulo) ?: return estado
     return when {
@@ -121,7 +147,9 @@ fun CartaoGrupo(grupo: GrupoPendencias, por: Agrupamento, selecionado: Boolean =
         border = if (selecionado) BorderStroke(1.5.dp, corBorda) else null) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(22.dp)) {
+                if (por == Agrupamento.TURMA && grupo.turmaIds.size <= 1) {
+                    MarcaTurma(grupo.resultados.firstOrNull()?.turma?.nome?.substringBefore('/') ?: tituloV)
+                } else Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(22.dp)) {
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         if (por == Agrupamento.TURMA) Text(tituloV.substringBefore(' ').take(6), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.primary, maxLines = 1)
