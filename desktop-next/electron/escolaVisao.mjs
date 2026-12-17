@@ -13,7 +13,7 @@ export function janelaDoPeriodo(painel, periodo) {
   return painel.bimestres?.find((b) => String(b.numero) === String(periodo)) ?? null;
 }
 export const noPeriodo = (d, janela) => !janela || (d >= janela.inicio && d <= janela.fim);
-export const pendenciasDoItem = (it) => (it.datas?.length ?? 0) + (it.chamada?.length ?? 0) + somaPlanos(it.planos);
+export const pendenciasDoItem = (it) => (it.datas?.length ?? 0) + (it.chamada?.length ?? 0) + somaPlanos(it.planos) + (it.atividades?.length ?? 0);
 
 /**
  * Painel recortado no período, com totais recalculados. Professores sem nada pendente passam para `semPendencia`.
@@ -26,12 +26,31 @@ export function visaoPeriodo(painel, periodo = 'bimestre') {
   const atual = !janela || janela.numero === painel.bimestre?.numero;
   const professores = []; const semPendencia = [...(painel.semPendencia ?? [])];
   for (const p of painel.professores ?? []) {
-    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null })).filter((it) => pendenciasDoItem(it) > 0);
+    const itens = p.itens.map((it) => ({ ...it, datas: (it.datas ?? []).filter((d) => noPeriodo(d, janela)), chamada: atual ? it.chamada : null, planos: atual ? it.planos : null, atividades: atual ? (it.atividades ?? []).filter((d) => noPeriodo(d, janela)) : [] })).filter((it) => pendenciasDoItem(it) > 0);
     if (!itens.length) { if (p.id && !semPendencia.includes(p.nome)) semPendencia.push(p.nome); continue; }
-    professores.push({ ...p, itens, dias: itens.reduce((s, i) => s + i.datas.length, 0), chamadas: itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0), planos: itens.reduce((s, i) => s + somaPlanos(i.planos), 0), total: itens.reduce((s, i) => s + pendenciasDoItem(i), 0) });
+    professores.push({ ...p, itens, dias: itens.reduce((s, i) => s + i.datas.length, 0), chamadas: itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0), planos: itens.reduce((s, i) => s + somaPlanos(i.planos), 0), atividades: itens.reduce((s, i) => s + (i.atividades?.length ?? 0), 0), total: itens.reduce((s, i) => s + pendenciasDoItem(i), 0) });
   }
   professores.sort((a, b) => (a.id === '') - (b.id === '') || b.total - a.total || a.nome.localeCompare(b.nome));
-  return { ...painel, periodo: efetivo, janela, professores, semPendencia: semPendencia.sort((a, b) => a.localeCompare(b)) };
+  // Em dia: quem zerou primeiro vem antes (data do histórico); sem data, no fim e em ordem alfabética.
+  const desde = (n) => painel.emDiaDesde?.[n] ?? '9999';
+  return { ...painel, periodo: efetivo, janela, professores, semPendencia: semPendencia.sort((a, b) => desde(a).localeCompare(desde(b)) || a.localeCompare(b)) };
+}
+
+/**
+ * Desde quando cada professor está sem pendência, pelo histórico de sincronizações da coordenação
+ * ([{ em, porProfessor: { nome: total } }], do mais antigo ao mais novo, a última sendo a leitura atual).
+ * É a data da primeira leitura depois da última em que ele tinha pendência; quem nunca teve, a primeira leitura do histórico.
+ */
+export function emDiaDesde(historico, nomes) {
+  const ultimaComPendencia = new Map();
+  (historico ?? []).forEach((h, i) => { for (const [n, total] of Object.entries(h.porProfessor ?? {})) if (total > 0) ultimaComPendencia.set(n, i); });
+  const r = {};
+  for (const n of nomes ?? []) {
+    const i = ultimaComPendencia.get(n);
+    const h = i == null ? historico?.[0] : historico?.[i + 1];
+    if (h?.em) r[n] = h.em.slice(0, 10);
+  }
+  return r;
 }
 
 /** "18 aulas · 19/10 a 18/11". */

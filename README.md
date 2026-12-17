@@ -47,6 +47,12 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 
 Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE. O Projeto Integrador fica fora da contagem; ative nas configurações para verificá-lo.
 
+**No computador**
+- Professor navega por abas no topo; coordenação, por menu lateral.
+- Efeito de vidro (Liquid Glass) nos botões do topo, na busca e na barra de bimestres, com uma lente que acompanha o mouse pelas opções. Fica sólido se o sistema pedir menos transparência, mais contraste ou menos movimento.
+- Temas claro, escuro e **Escuro OLED** (fundo preto puro), em Configurações › Aparência.
+- Atalhos: **Ctrl+,** (Cmd+, no Mac) abre as Configurações, **Ctrl+R** sincroniza e **Ctrl+Shift+R** faz a verificação rápida.
+
 ## Próximas ideias
 
 - **Habilidades do plano de aula x conteúdos:** conferir se a habilidade registrada no conteúdo é a mesma do plano de aula do período.

@@ -65,6 +65,7 @@ function contagens(m) {
     planoAula: pendentesDoPlano(m.planoAula),
     planoCurso: pendentesDoPlano(m.planoCurso),
     pei: pendentesDoPlano(m.pei),
+    atividades: m.atividades?.erro ? null : m.atividades?.datas?.length ?? null,
   };
 }
 
@@ -143,7 +144,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
       const turmasParciais = turmas.map((t) => {
         const k = P.chaveVinculo(t.id, t.disciplina);
         return parciais.get(k) ?? anteriores.get(k) ?? {
-          ...t, modulos: {}, contagens: { conteudo: null, frequencia: null, planoAula: null, planoCurso: null, pei: null },
+          ...t, modulos: {}, contagens: { conteudo: null, frequencia: null, planoAula: null, planoCurso: null, pei: null, atividades: null },
           totalPendencias: 0, pendentes: [], registradas: 0, progresso: 1, status: 'em-dia', carregando: true,
         };
       });
@@ -161,7 +162,12 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
       };
       // Conteúdo e Chamada rodam em paralelo na mesma turma (2x mais rápido por turma).
       await Promise.all([
-        ler('conteudo', async () => { const c = await leitor.conteudos(t, bimestre); return { pendentes: c.pendentes, registradas: c.registradas.length }; }),
+        ler('conteudo', async () => {
+          const c = await leitor.conteudos(t, bimestre);
+          // Atividades/Observações vazias: mesma página do Conteúdo Aplicado, só no bimestre atual (não na consulta de outro bimestre).
+          if (!consulta && config.verificarDescricao !== false) m.atividades = { datas: c.atividades ?? [], lidoEm: new Date().toISOString() };
+          return { pendentes: c.pendentes, registradas: c.registradas.length };
+        }),
         ler('frequencia', () => leitor.frequencia(t, bimestre)),
       ]);
       const prev = anteriores.get(P.chaveVinculo(t.id, t.disciplina))?.modulos;
@@ -182,6 +188,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
       // Feriados e dias sem aula (e o que a pessoa marcou nas Configurações) não são cobrados.
       if (m.conteudo?.pendentes) m.conteudo.pendentes = calendario.soLetivas(m.conteudo.pendentes, config);
       if (m.frequencia?.datas) m.frequencia.datas = calendario.soLetivas(m.frequencia.datas, config);
+      if (m.conteudo?.erro && m.atividades) delete m.atividades;
       // Notas, resumo do SGE, situação dos conteúdos, periodicidade e calendário da escola (só no bimestre atual e modo completo).
       if (!consulta && !rapido) {
         try { m.complementos = await leitor.complementos(t, m, bimestre?.numero); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
@@ -277,8 +284,8 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }),
       emParalelo(turmasEscola, 3, async (t) => {
         let item;
-        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), resumo: c.resumo }; }
-        catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], erro: e.message }; }
+        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), atividades: config.verificarDescricao === false ? [] : (c.atividades ?? []).filter((a) => permitido(a.disciplina)), resumo: c.resumo }; }
+        catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], atividades: [], erro: e.message }; }
         passo('Lendo horários e Conteúdo Aplicado');
         return item;
       }),
@@ -289,7 +296,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const itens = new Map();
     const garantir = (turmaId, componente, professor) => {
       const k = P.chaveVinculo(turmaId, componente);
-      if (!itens.has(k)) itens.set(k, { turmaId, turma: nomeDaTurma.get(turmaId) ?? turmaId, componente, professor: professor ?? naoIdentificado, datas: [], chamada: null, planos: null });
+      if (!itens.has(k)) itens.set(k, { turmaId, turma: nomeDaTurma.get(turmaId) ?? turmaId, componente, professor: professor ?? naoIdentificado, datas: [], chamada: null, planos: null, atividades: [] });
       return itens.get(k);
     };
     for (const v of vinculos.values()) garantir(v.turmaId, v.componente, v.professor);
@@ -305,6 +312,15 @@ function sincronizarEscola(aoProgresso = () => {}) {
     try { bimestres = await leitor.bimestres(turmasEscola[0].v); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
     const hoje = P.hojeIso();
     const bimestre = bimestres.find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null;
+
+    // Atividades/Observações vazias: só no bimestre atual (sem bimestre reconhecido, não cobra).
+    if (bimestre) for (const t of turmas) {
+      for (const a of t.atividades ?? []) {
+        if (a.data < bimestre.inicio || a.data > hoje) continue;
+        const it = garantir(t.id, a.disciplina, vinculos.get(P.chaveVinculo(t.id, a.disciplina))?.professor);
+        if (!it.atividades.includes(a.data)) it.atividades.push(a.data);
+      }
+    }
 
     const lidos = new Map(); // item -> resultado bruto de cada tipo de plano (para a estimativa por área)
     if (detalhes) {
@@ -354,7 +370,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     }
 
     const soma = (o) => Object.values(o ?? {}).reduce((s, v) => s + (v ?? 0), 0);
-    const pendenciasDe = (it) => it.datas.length + (it.chamada?.length ?? 0) + soma(it.planos);
+    const pendenciasDe = (it) => it.datas.length + (it.chamada?.length ?? 0) + soma(it.planos) + (it.atividades?.length ?? 0);
     const porProfessor = new Map();
     const emDiaPor = new Map(); // turmas/componentes do professor sem pendência: o relatório lista como "em dia"
     for (const it of itens.values()) {
@@ -364,7 +380,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }
       const { professor, ...resto } = it;
       if (!porProfessor.has(professor.id)) porProfessor.set(professor.id, { ...professor, itens: [] });
-      porProfessor.get(professor.id).itens.push({ ...resto, datas: resto.datas.sort() });
+      porProfessor.get(professor.id).itens.push({ ...resto, datas: resto.datas.sort(), atividades: resto.atividades.sort() });
     }
     const listaProfessores = [...porProfessor.values()].map((p) => {
       const lista = p.itens.sort((a, b) => pendenciasDe(b) - pendenciasDe(a) || a.turma.localeCompare(b.turma));
@@ -374,6 +390,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
         dias: lista.reduce((s, i) => s + i.datas.length, 0),
         chamadas: lista.reduce((s, i) => s + (i.chamada?.length ?? 0), 0),
         planos: lista.reduce((s, i) => s + soma(i.planos), 0),
+        atividades: lista.reduce((s, i) => s + (i.atividades?.length ?? 0), 0),
         total: lista.reduce((s, i) => s + pendenciasDe(i), 0),
       };
     }).sort((a, b) => (a.id === '') - (b.id === '') || b.total - a.total || a.nome.localeCompare(b.nome));
@@ -383,13 +400,17 @@ function sincronizarEscola(aoProgresso = () => {}) {
 
     const painel = {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos) },
-      turmas: turmas.map((t) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
+      turmas: turmas.map(({ atividades, ...t }) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),
     };
     await armazenamento.gravarCoordenacao(painel);
     const { visaoPeriodo } = await import('./escolaVisao.mjs');
     await armazenamento.registrarHistoricoCoordenacao(visaoPeriodo(painel, 'bimestre')); // o histórico acompanha o bimestre atual
+    // Ordem dos professores em dia: quem zerou primeiro (pelo histórico, já com a leitura de agora).
+    const { emDiaDesde } = await import('./escolaVisao.mjs');
+    painel.emDiaDesde = emDiaDesde(await armazenamento.lerHistoricoCoordenacao(), painel.semPendencia);
+    await armazenamento.gravarCoordenacao(painel);
     return painel;
   });
 }

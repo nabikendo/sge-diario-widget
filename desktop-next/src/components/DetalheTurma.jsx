@@ -49,7 +49,7 @@ export default function DetalheTurma({ turma, aoFechar, aoAbrirSge }) {
 }
 
 function Modulo({ def, dado, aoAbrir }) {
-  const datas = def.chave === 'conteudo' ? dado.pendentes ?? [] : def.chave === 'frequencia' ? dado.datas ?? [] : null;
+  const datas = def.chave === 'conteudo' ? dado.pendentes ?? [] : def.chave === 'frequencia' || def.chave === 'atividades' ? dado.datas ?? [] : null;
   const n = dado.erro ? null : datas ? datas.length : dado.pendentes ?? 0;
   return (
     <section className="rounded-2xl bg-white/70 p-4">
@@ -58,6 +58,7 @@ function Modulo({ def, dado, aoAbrir }) {
           {dado.erro ? <AlertTriangle size={17} className="text-alerta-texto" /> : n > 0 ? <span className="size-2 rounded-full bg-pendente" /> : <CheckCircle2 size={17} className="text-emdia-texto" />}
           {def.rotulo}
         </h3>
+        {def.ajuda && <span className="sr-only">{def.ajuda}</span>}
         <button type="button" onClick={() => aoAbrir(datas ?? [])}
           className="flex items-center gap-1 rounded-full bg-lavanda-clara px-3 py-1.5 text-xs font-semibold text-lavanda-texto transition hover:bg-lavanda-solido hover:text-[#fff]">
           Abrir no SGE <ArrowUpRight size={14} />

@@ -2,7 +2,7 @@
 /** Regras dos avisos (sem Electron): o que é pendência nova, quando avisar no fim do dia e o texto das notificações. */
 
 const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
-const ROTULO = { conteudo: 'Conteúdo', frequencia: 'Chamada', planoAula: 'Plano de aula', planoCurso: 'Plano de curso', pei: 'PEI' };
+const ROTULO = { conteudo: 'Conteúdo', frequencia: 'Chamada', planoAula: 'Plano de aula', planoCurso: 'Plano de curso', pei: 'PEI', atividades: 'Aula sem descrição' };
 
 /**
  * Pendências que existem no painel novo e não existiam no antigo.

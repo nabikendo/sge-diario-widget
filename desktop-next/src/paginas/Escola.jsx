@@ -122,7 +122,7 @@ function VisaoGeral({ e, aoIr }) {
         <Ranking titulo="Professores com mais pendências" itens={prof.filter((p) => p.id).slice(0, 6)} aoAbrir={(g) => aoIr('professor', g.chave)} detalhe={(g) => plural(g.turmas.length, 'turma', 'turmas')} />
         <Ranking titulo="Turmas com mais pendências" itens={turmas.slice(0, 6)} aoAbrir={(g) => aoIr('turma', g.chave)} detalhe={(g) => plural(g.componentes.length, 'componente', 'componentes')} />
       </div>
-      {visao.semPendencia?.length > 0 && <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia-texto">Em dia:</b> {visao.semPendencia.join(', ')}.</p>}
+      {visao.semPendencia?.length > 0 && <p className="mt-6 text-sm text-tinta-suave"><b className="text-emdia-texto">Em dia:</b> {comDesde(visao).join(', ')}.</p>}
     </>
   );
 }
@@ -163,7 +163,7 @@ function Professores({ e, busca, aoAbrir }) {
         {grupos.map((g, i) => <Cartao key={g.chave} indice={i} sobre={g.id ? 'Professor' : 'Sem professor no horário'} titulo={g.rotulo} total={g.total} max={max}
           chips={[plural(g.turmas.length, 'turma', 'turmas'), plural(g.componentes.length, 'componente', 'componentes')]} resumo={resumoPorTipo(g.itens)} aoAbrir={() => aoAbrir('professor', g.chave)} />)}
       </Grade>
-      {visao.semPendencia?.length > 0 && !busca && <EmDia nomes={visao.semPendencia} rotulo="Professores em dia" />}
+      {visao.semPendencia?.length > 0 && !busca && <EmDia nomes={comDesde(visao)} rotulo="Professores em dia" />}
     </>
   );
 }
@@ -197,11 +197,15 @@ function Componentes({ e, busca, aoAbrir }) {
   );
 }
 
+/** Professores em dia, na ordem de quem zerou primeiro, com a data: "Beatriz Lima (desde 09/12)". */
+const comDesde = (visao) => (visao.semPendencia ?? []).map((n) => (visao.emDiaDesde?.[n] ? `${n} (desde ${brData(visao.emDiaDesde[n])})` : n));
+
 /** "Conteúdo 18 · Chamada 3 · Planos 2" somando os itens. */
 function resumoPorTipo(itens) {
   const c = itens.reduce((s, i) => s + i.datas.length, 0); const f = itens.reduce((s, i) => s + (i.chamada?.length ?? 0), 0);
   const p = itens.reduce((s, i) => s + Object.values(i.planos ?? {}).reduce((a, v) => a + (v ?? 0), 0), 0);
-  return [c && `Conteúdo ${c}`, f && `Chamada ${f}`, p && `Planos ${p}`].filter(Boolean).join(' · ');
+  const a = itens.reduce((s, i) => s + (i.atividades?.length ?? 0), 0);
+  return [c && `Conteúdo ${c}`, a && `Sem descrição ${a}`, f && `Chamada ${f}`, p && `Planos ${p}`].filter(Boolean).join(' · ');
 }
 
 function Grade({ children, vazio }) {
@@ -284,6 +288,7 @@ function LinhaItem({ item, rotulo }) {
   const est = (chave) => (item.planosEstimado?.[chave] ? ` (${item.planosEstimado[chave]})` : '');
   const partes = [
     item.datas.length > 0 && resumoDatas(item.datas),
+    item.atividades?.length > 0 && `${plural(item.atividades.length, 'aula sem descrição', 'aulas sem descrição')}`,
     item.chamada?.length > 0 && `Chamada: ${plural(item.chamada.length, 'dia', 'dias')}`,
     p.planoAula > 0 && `${plural(p.planoAula, 'plano de aula', 'planos de aula')}${est('planoAula')}`, p.planoCurso > 0 && `${plural(p.planoCurso, 'plano de curso', 'planos de curso')}${est('planoCurso')}`, p.pei > 0 && `${p.pei} PEI${est('pei')}`,
   ].filter(Boolean);
@@ -300,6 +305,7 @@ function LinhaItem({ item, rotulo }) {
       {aberto && (
         <div className="mt-2 flex flex-wrap gap-1">
           {item.datas.map((d) => <Etiqueta key={`c${d}`}>Conteúdo {brData(d)}</Etiqueta>)}
+          {item.atividades?.map((d) => <Etiqueta key={`a${d}`}>Sem descrição {brData(d)}</Etiqueta>)}
           {item.chamada?.map((d) => <Etiqueta key={`f${d}`}>Chamada {brData(d)}</Etiqueta>)}
           {item.erroChamada && <span className="text-xs text-alerta-texto" title={item.erroChamada}>Chamada não lida</span>}
         </div>
@@ -405,7 +411,7 @@ function Direcao({ e }) {
         <Lista titulo="Componentes com mais pendências" itens={comps} detalhe={(g) => plural(g.turmas.length, 'turma', 'turmas')} />
         <section className="break-inside-avoid rounded-2xl border border-tinta/10 p-4">
           <h2 className="mb-2 text-sm font-semibold">Professores em dia</h2>
-          <p className="text-sm">{visao.semPendencia?.length ? visao.semPendencia.join(', ') : 'Nenhum neste período.'}</p>
+          <p className="text-sm">{visao.semPendencia?.length ? comDesde(visao).join(', ') : 'Nenhum neste período.'}</p>
           {visao.semHorario?.length > 0 && <p className="mt-3 text-xs text-tinta-suave">Fora das contagens (sem horário atual): {visao.semHorario.length}.</p>}
         </section>
       </div>
@@ -438,7 +444,9 @@ function PrimeiraLeitura({ turmasEscola, perfilEscola, sincronizando, aoAbrirSge
 /* ---------- Mensagens de cobrança ---------- */
 function Cobranca({ professores, aoFechar }) {
   const [prazo, setPrazo] = useState('até sexta-feira');
-  const [coordenador, setCoordenador] = useState('');
+  // A assinatura fica guardada neste computador para as próximas vezes.
+  const [coordenador, setCoordenador] = useState(() => { try { return localStorage.getItem('sgeAssinatura') ?? ''; } catch { return ''; } });
+  useEffect(() => { try { localStorage.setItem('sgeAssinatura', coordenador); } catch { /* */ } }, [coordenador]);
   const [copiado, setCopiado] = useState(null);
   const mensagens = useMemo(() => mensagensEmLote(professores, { prazo, coordenador }), [professores, prazo, coordenador]);
   const copiar = async (chave, texto) => { await navigator.clipboard.writeText(texto); setCopiado(chave); setTimeout(() => setCopiado((c) => (c === chave ? null : c)), 1800); };

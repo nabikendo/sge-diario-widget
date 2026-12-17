@@ -31,10 +31,12 @@ export const SECOES_ESCOLA = [
  */
 export function AbasTopo({ ativa, aoTrocar, secoes }) {
   const { ref, lente } = useLenteCursor();
-  const Aba = ({ id, rotulo, icone: Icone }) => {
+  // Função de desenho (não componente): um componente declarado aqui dentro seria remontado a cada render da lente,
+  // e a remontagem durante o clique fazia o botão perder o clique (abas e Configurações sem responder).
+  const aba = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
-      <button type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
+      <button key={id} type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined} title={rotulo} aria-label={rotulo}
         className={`relative z-10 flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-all duration-200 ease-(--ease-mola) active:scale-[0.96] min-[1200px]:gap-2 min-[1200px]:px-3.5 min-[1200px]:text-[13.5px]
           ${sel ? 'bg-tinta text-white shadow-[0_6px_16px_-8px_rgb(20_18_28/0.55)] dark:bg-[#ececf0] dark:text-[#17171b]' : 'text-tinta-suave hover:text-tinta'}`}>
         <Icone size={17} strokeWidth={sel ? 2.2 : 1.9} aria-hidden />
@@ -46,10 +48,10 @@ export function AbasTopo({ ativa, aoTrocar, secoes }) {
     <nav aria-label="Seções" data-nao-imprimir className="sticky top-0 z-20 mb-5 pt-0.5">
       <div ref={ref} className="vidro-real relative flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">
         {lente}
-        {secoes.map((s) => <Aba key={s.id} {...s} />)}
+        {secoes.map(aba)}
         <span className="mx-1 h-6 w-px shrink-0 bg-tinta/10" aria-hidden />
         <div className="flex-1" />
-        <Aba id="configuracoes" rotulo="Configurações" icone={Settings} />
+        {aba({ id: 'configuracoes', rotulo: 'Configurações', icone: Settings })}
       </div>
     </nav>
   );
@@ -61,10 +63,10 @@ export function AbasTopo({ ativa, aoTrocar, secoes }) {
  */
 export function BarraLateral({ ativa, aoTrocar, secoes }) {
   const { ref, lente } = useLenteCursor();
-  const Item = ({ id, rotulo, icone: Icone }) => {
+  const item = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
     return (
-      <button type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined}
+      <button key={id} type="button" data-lente onClick={() => aoTrocar(id)} aria-current={sel ? 'page' : undefined}
         className={`group relative z-10 flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-medium transition-all duration-200 ease-(--ease-mola) active:scale-[0.98]
           ${sel ? 'bg-white text-tinta shadow-[0_2px_8px_-4px_rgb(20_18_28/0.25)] ring-1 ring-black/5' : 'text-tinta-suave hover:text-tinta'}`}>
         <Icone size={18} strokeWidth={sel ? 2.2 : 1.8} className={sel ? 'text-lavanda-texto' : ''} aria-hidden />
@@ -76,9 +78,9 @@ export function BarraLateral({ ativa, aoTrocar, secoes }) {
     <nav ref={ref} aria-label="Seções" data-nao-imprimir className="arrastar-mac relative flex h-full w-[208px] flex-col gap-1 rounded-[22px] bg-tinta/[0.035] p-2.5 pt-4 [&_.lente-cursor]:rounded-xl">
       {lente}
       <p className="mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] text-tinta-suave uppercase">Escola</p>
-      {secoes.map((s) => <Item key={s.id} {...s} />)}
+      {secoes.map(item)}
       <div className="flex-1" />
-      <Item id="configuracoes" rotulo="Configurações" icone={Settings} />
+      {item({ id: 'configuracoes', rotulo: 'Configurações', icone: Settings })}
     </nav>
   );
 }

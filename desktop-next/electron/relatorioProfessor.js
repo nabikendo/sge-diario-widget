@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Relatório da Coordenação separado por professor (HTML puro, sem Electron; o PDF é gerado em relatorio.js).
- * Cada professor tem a sua página: resumo em cinco números e, por turma e componente, o que falta em
+ * Cada professor tem a sua página: resumo em seis números e, por turma e componente, o que falta em
  * Conteúdo, Chamada, Plano de aula, Plano de curso e PEI, com as datas.
  */
 
@@ -10,9 +10,10 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** Os cinco itens do diário, na ordem do SGE. `dado(it)` devolve a lista de datas, um número, ou null quando não foi lido. */
+/** Os seis itens do diário, na ordem do SGE. `dado(it)` devolve a lista de datas, um número, ou null quando não foi lido. */
 const ITENS = [
   { chave: 'conteudo', rotulo: 'Conteúdo Aplicado', frase: (n) => plural(n, 'aula sem conteúdo registrado', 'aulas sem conteúdo registrado'), dado: (it) => it.datas ?? [] },
+  { chave: 'atividades', rotulo: 'Aula sem descrição', frase: (n) => plural(n, 'aula com Atividades/Observações vazio', 'aulas com Atividades/Observações vazio'), dado: (it) => it.atividades ?? null },
   { chave: 'chamada', rotulo: 'Chamada (frequência)', frase: (n) => plural(n, 'dia sem chamada', 'dias sem chamada'), dado: (it) => it.chamada ?? null },
   { chave: 'planoAula', rotulo: 'Plano de aula', frase: (n) => plural(n, 'plano pendente', 'planos pendentes'), dado: (it) => it.planos?.planoAula ?? null },
   { chave: 'planoCurso', rotulo: 'Plano de curso', frase: (n) => plural(n, 'plano pendente', 'planos pendentes'), dado: (it) => it.planos?.planoCurso ?? null },
@@ -32,7 +33,7 @@ function datasPorMes(datas) {
   return [...grupos].map(([m, dias]) => `<span class="mes"><b>${MESES[m]}</b> ${dias.join(', ')}</span>`).join('');
 }
 
-/** Totais do professor nos cinco itens (null quando o item não foi lido para ninguém). */
+/** Totais do professor nos seis itens (null quando o item não foi lido para ninguém). */
 function totais(prof) {
   const t = Object.fromEntries(ITENS.map((i) => [i.chave, null]));
   for (const it of prof.itens) for (const i of ITENS) {
@@ -88,7 +89,7 @@ const ESTILO = `
   .escola{margin:0;font-size:9pt;letter-spacing:.06em;text-transform:uppercase;color:#6b54ee;font-weight:600}
   h1{font-size:21pt;margin:2px 0 2px}header p{margin:0;color:#5f5a78;font-size:9.5pt}
   .chamado{margin:12px 0 10px;font-size:11pt}
-  .caixas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+  .caixas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
   .caixa{border-radius:10px;padding:8px 6px;text-align:center;font-size:8.5pt;line-height:1.25}.caixa b{display:block;font-size:19pt}
   .caixa.pend{background:#fdecea;color:#a4352e}.caixa.ok{background:#e6f5ee;color:#17714c}.caixa.nl{background:#f0eff5;color:#7b7790}
   .turma{break-inside:avoid;border:1px solid #e1def0;border-radius:10px;padding:8px 12px 6px;margin-bottom:9px}
@@ -104,7 +105,7 @@ const ESTILO = `
   table.resumo thead th{font-size:8.5pt;color:#5f5a78;text-transform:uppercase;letter-spacing:.03em;border-top:0}
 `;
 
-/** Capa: quadro com todos os professores e os cinco números de cada um. */
+/** Capa: quadro com todos os professores e os seis números de cada um. */
 function capa(painel, profs) {
   const linhas = profs.map((p) => { const t = totais(p); const tot = ITENS.reduce((s, i) => s + (t[i.chave] ?? 0), 0);
     return `<tr><td>${esc(p.nome)}</td>${ITENS.map((i) => `<td>${t[i.chave] ?? '—'}</td>`).join('')}<td><b>${tot}</b></td></tr>`; }).join('');

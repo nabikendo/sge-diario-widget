@@ -45,6 +45,7 @@ function Aula({ aula, dia, hoje, turma, aoAbrir }) {
     if (hoje && turma.pendentes?.includes(dia)) falta.push({ texto: 'Conteúdo de hoje', forte: true });
     if (hoje && turma.modulos?.frequencia?.datas?.includes(dia)) falta.push({ texto: 'Chamada de hoje', forte: true });
     if (c.conteudo) falta.push({ texto: `${c.conteudo} ${c.conteudo === 1 ? 'dia' : 'dias'} sem conteúdo` });
+    if (c.atividades) falta.push({ texto: `${c.atividades} ${c.atividades === 1 ? 'aula sem descrição' : 'aulas sem descrição'}` });
     if (c.frequencia) falta.push({ texto: `${c.frequencia} ${c.frequencia === 1 ? 'chamada' : 'chamadas'}` });
     if (c.planoAula) falta.push({ texto: `${c.planoAula} plano de aula` });
     if (c.planoCurso) falta.push({ texto: `${c.planoCurso} plano de curso` });

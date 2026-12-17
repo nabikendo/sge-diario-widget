@@ -25,48 +25,62 @@ export function codigoDaTurma(turma) {
 
 const juntar = (itens) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`);
 
-/** Poucas datas aparecem uma a uma; muitas viram contagem e intervalo, para a mensagem caber na tela. */
+/** Poucas datas aparecem uma a uma; muitas viram intervalo, para a mensagem caber na tela do celular. */
 export function resumirDatas(datas, limite = 4) {
   const lista = [...new Set(datas ?? [])].sort();
   if (!lista.length) return '';
   if (lista.length <= limite) return juntar(lista.map(brData));
-  return `${lista.length} dias, entre ${brData(lista[0])} e ${brData(lista[lista.length - 1])}`;
+  return `de ${brData(lista[0])} a ${brData(lista[lista.length - 1])}`;
 }
 
-/** Linhas de pendência de um item da coordenação (turma + componente). */
+/** "4 aulas sem conteúdo (03/12, 05/12, 08/12 e 12/12)". */
+function linhaDeDatas(datas, um, varios) {
+  const lista = [...new Set(datas ?? [])];
+  if (!lista.length) return null;
+  return `- ${lista.length} ${lista.length === 1 ? um : varios} (${resumirDatas(lista)})`;
+}
+
+/** Linhas de pendência de um item da coordenação (turma + componente), no formato do WhatsApp. */
 export function linhasDoItem(item) {
-  const detalhes = [];
-  const conteudo = resumirDatas(item.datas);
-  if (conteudo) detalhes.push(`Conteúdo: ${conteudo}`);
-  const chamada = resumirDatas(item.chamada);
-  if (chamada) detalhes.push(`Chamada: ${chamada}`);
+  const detalhes = [
+    linhaDeDatas(item.datas, 'aula sem conteúdo', 'aulas sem conteúdo'),
+    linhaDeDatas(item.atividades, 'aula sem descrição', 'aulas sem descrição'),
+  ];
+  const chamada = [...new Set(item.chamada ?? [])];
+  if (chamada.length === 1) detalhes.push(`- chamada de ${brData(chamada[0])}`);
+  else if (chamada.length) detalhes.push(`- chamada de ${chamada.length} dias (${resumirDatas(chamada)})`);
   const p = item.planos;
   const planos = [];
   if (p?.planoAula) planos.push(`${p.planoAula} ${p.planoAula === 1 ? 'plano de aula' : 'planos de aula'}`);
   if (p?.planoCurso) planos.push(`${p.planoCurso} ${p.planoCurso === 1 ? 'plano de curso' : 'planos de curso'}`);
   if (p?.pei) planos.push(`${p.pei} PEI`);
-  if (planos.length) detalhes.push(`Planejamento: ${juntar(planos)}`);
-  if (!detalhes.length) return null;
+  if (planos.length) detalhes.push(`- ${juntar(planos)}`);
+  const linhas = detalhes.filter(Boolean);
+  if (!linhas.length) return null;
   const componente = nomeLegivel(item.componente);
-  return [`*${codigoDaTurma(item.turma)}*${componente ? ` · ${componente}` : ''}`, ...detalhes].join('\n');
+  return [`*${codigoDaTurma(item.turma)}*${componente ? ` ${componente}` : ''}`, ...linhas].join('\n');
 }
 
-export function mensagemProfessor(prof, { prazo = '', coordenador = '' } = {}) {
+const saudacao = (agora) => { const h = agora.getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+
+/**
+ * Mensagem curta, como a coordenação escreveria no WhatsApp: saudação pela hora, o que falta por turma e o prazo.
+ * Sem frases prontas ("Tudo bem?", "Se tiver qualquer dúvida") e sem exclamação.
+ */
+export function mensagemProfessor(prof, { prazo = '', coordenador = '', agora = new Date() } = {}) {
   const blocos = prof.itens.map(linhasDoItem).filter(Boolean);
   if (!blocos.length) return '';
   const nome = primeiroNome(prof.nome);
+  const prazoLimpo = String(prazo ?? '').trim().replace(/[?.!]+$/, '');
   return [
-    `Olá${nome ? `, ${nome}` : ''}! Tudo bem?`,
-    'Dei uma olhada no SGE e ainda tem pendência no seu diário:',
+    `${saudacao(agora)}${nome ? `, ${nome}` : ''}. Olhei o SGE hoje e ainda falta lançar:`,
     '',
     blocos.join('\n\n'),
     '',
-    prazo ? `Consegue regularizar ${prazo}?` : 'Consegue regularizar assim que puder?',
-    'Se tiver qualquer dúvida, é só me chamar.',
-    coordenador ? `Obrigado!\n${coordenador}` : 'Obrigado!',
+    prazoLimpo ? `Dá para lançar ${prazoLimpo}?` : 'Dá para lançar esta semana?',
+    ...(coordenador.trim() ? [coordenador.trim()] : []),
   ].join('\n');
 }
-
 /** Todas as mensagens, uma por professor identificado e com pendência. */
 export function mensagensEmLote(professores, opcoes) {
   return professores.filter((p) => p.id).map((p) => ({ professor: p.nome, texto: mensagemProfessor(p, opcoes) })).filter((m) => m.texto);

@@ -81,3 +81,34 @@ test('aulasDoQuadro: formato sem tabelas por dia continua lendo todas as linhas'
   const html = '<table><tr><td>07:00 às 07:50</td><td>QUÍMICA</td><td>13.01/EM</td></tr></table>';
   assert.equal(P.aulasDoQuadro(html, '2026-11-26').length, 1);
 });
+
+// Listagem de Registros do Conteúdo Aplicado (mesmo formato do SGE: rótulos em negrito dentro de .aumentatd).
+const registro = (data, comp, atividades, situacao = 'Aprovado') => `<tr class="linha-conteudo" data-dataaula="${data}">
+  <td><span>${data}</span></td>
+  <td class="td-truncada"><p><i>Componente Curricular:</i> <b>${comp}</b></p><hr>
+    <span class="aumentatd"><i><b>OBJETO DE CONHECIMENTO</b></i> <b>HABILIDADES:</b> - (EM13CNT201) Analisar modelos.
+    <b>OBJETO DE CONHECIMENTO:</b> - Conceitos${atividades === null ? '' : ` <b>ATIVIDADES/OBSERVAÇÕES:</b> ${atividades}`}</span></td>
+  <td><p><i>Situação: </i><b class="td-situacao">${situacao}</b></p></td><td></td></tr>`;
+const listagem = (...linhas) => `<table id="tabelaConteudoAplicado"><thead><tr><th>Data</th></tr></thead><tbody>${linhas.join('')}</tbody></table>`;
+
+test('atividades: campo com menos de 4 letras conta como vazio; texto de verdade não', () => {
+  const html = listagem(
+    registro('03/11/2026', 'QUÍMICA', 'Aula expositiva sobre matéria.'),
+    registro('04/11/2026', 'QUÍMICA', '.'),
+    registro('05/11/2026', 'QUÍMICA', 'ok -'),
+    registro('06/11/2026', 'QUÍMICA', 'Lista'),
+    registro('07/11/2026', 'QUÍMICA', ''),
+    registro('10/11/2026', 'QUÍMICA', null),
+    registro('04/11/2026', 'FÍSICA', '-'),
+  );
+  assert.deepEqual(P.atividadesVazias(html).map((a) => `${a.data} ${a.disciplina}`),
+    ['2026-11-04 quimica', '2026-11-05 quimica', '2026-11-07 quimica', '2026-11-10 quimica', '2026-11-04 fisica']);
+  assert.deepEqual(P.atividadesDoComponente(html, 'Química', '2026-11-04', '2026-11-07'), ['2026-11-04', '2026-11-05', '2026-11-07']);
+});
+
+test('atividades: entram no resultado do Conteúdo Aplicado do componente, só na janela', () => {
+  const html = `<div class="calendario"><table><tr class="semana">${dia('03/11/2026', 'verde', [['Química', true]])}</tr></table></div>`
+    + listagem(registro('15/09/2026', 'QUÍMICA', ''), registro('03/11/2026', 'QUÍMICA', 'x'), registro('03/11/2026', 'QUÍMICA', ''), registro('25/11/2026', 'QUÍMICA', ''));
+  const r = P.conteudos(html, 'Química', '2026-11-19', { inicio: '2026-10-01', fim: '2026-12-20' });
+  assert.deepEqual(r.atividades, ['2026-11-03']); // setembro é de outro bimestre; 25/11 é futuro; duas aulas no mesmo dia viram uma data
+});
