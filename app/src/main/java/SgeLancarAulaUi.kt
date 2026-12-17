@@ -1,6 +1,10 @@
 package br.to.seduc.sgediariowidget
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -166,8 +170,10 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                 val falta = a.id in faltas
                                 Surface(shape = FormaAula,
                                     color = if (falta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface,
+                                    // Caixa de seleção para o leitor de tela: marcada = faltou.
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .clickable { faltas = if (falta) faltas - a.id else faltas + a.id }) {
+                                        .toggleable(value = falta, role = Role.Checkbox) { faltas = if (falta) faltas - a.id else faltas + a.id }
+                                        .semantics { stateDescription = if (falta) "Faltou" else "Presente" }) {
                                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(a.numero, Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -218,19 +224,24 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                 maxLines = 4, overflow = TextOverflow.Ellipsis)
                             val lista = componente?.let { h.objetos[it] } ?: h.objetos.values.flatten()
                             if (lista.isNotEmpty()) {
-                                Text("Objetos de conhecimento (até 2)", style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (objetos.size < 2) "Objetos de conhecimento (até 2)" else "Objetos de conhecimento: 2 escolhidos. Desmarque um para trocar.",
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 lista.forEach { o ->
                                     val marcado = o in objetos
+                                    // Com 2 escolhidos, os outros ficam desativados (antes, o 3º desmarcava o mais antigo sem avisar).
+                                    val podeMarcar = marcado || objetos.size < 2
                                     Surface(shape = FormaAula,
                                         color = if (marcado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.fillMaxWidth().clickable {
-                                            objetos = when { marcado -> objetos - o; objetos.size < 2 -> objetos + o; else -> listOf(objetos.last(), o) }
-                                        }) {
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                            .toggleable(value = marcado, enabled = podeMarcar, role = Role.Checkbox) {
+                                                objetos = if (marcado) objetos - o else objetos + o
+                                            }) {
                                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(if (marcado) "✓" else "○", Modifier.width(22.dp),
-                                                color = if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                                            Text(o, style = MaterialTheme.typography.bodyMedium)
+                                            Text(if (marcado) "✓" else "○", Modifier.width(22.dp).clearAndSetSemantics { },
+                                                color = if (marcado) MaterialTheme.colorScheme.primary else if (podeMarcar) MaterialTheme.colorScheme.outline
+                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                                            Text(o, style = MaterialTheme.typography.bodyMedium,
+                                                color = if (podeMarcar) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                                         }
                                     }
                                 }
