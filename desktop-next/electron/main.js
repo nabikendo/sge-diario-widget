@@ -413,7 +413,9 @@ ipcMain.handle('dados:apagar', async () => { await armazenamento.apagarDados(); 
 ipcMain.handle('relatorio:salvar', async (_e, formato, opcoes) => {
   const porProfessor = formato === 'coord-prof-pdf' || formato === 'coord-prof-pasta';
   const escola = formato === 'coord-csv' || formato === 'coord-pdf' || porProfessor;
-  let painel = escola ? (ultimaCoord ?? await armazenamento.lerCoordenacao()) : (ultimoPainel ?? await motor.lerCache());
+  // Professor: o relatório sai do bimestre que está na tela (a interface manda o painel consultado); senão, o atual.
+  const doBimestreNaTela = !escola && opcoes?.painel?.turmas && Array.isArray(opcoes.painel.turmas) ? opcoes.painel : null;
+  let painel = escola ? (ultimaCoord ?? await armazenamento.lerCoordenacao()) : (doBimestreNaTela ?? ultimoPainel ?? await motor.lerCache());
   if (escola && painel) { const { visaoPeriodo } = await import('./escolaVisao.mjs'); painel = visaoPeriodo(painel, /^(ano|bimestre|[1-4])$/.test(opcoes?.periodo) ? opcoes.periodo : 'bimestre'); } // o relatório sai igual à tela
   if (!painel) return { ok: false, mensagem: escola ? 'Leia a escola na Coordenação antes de gerar o relatório.' : 'Sincronize antes de gerar o relatório.' };
   const dia = new Date().toISOString().slice(0, 10);

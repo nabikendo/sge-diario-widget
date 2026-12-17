@@ -5,7 +5,7 @@ import CartaoTurma from '../components/CartaoTurma';
 import { GradeResumo } from '../components/CardsTopo';
 import * as Interruptor from '@radix-ui/react-switch';
 import GraficoBarras from '../components/GraficoBarras';
-import { sge } from '../lib/sge';
+import { sge, diaMes, frasesPendencia } from '../lib/sge';
 import { aplicarTema } from '../lib/tema';
 import Parabens, { marcarPendente } from '../components/Parabens';
 import { pedirConfirmacao } from '../components/Confirmacao';
@@ -70,10 +70,20 @@ const FILTROS = [
   { id: 'erro', rotulo: 'Não lidas', f: (t) => t.status === 'erro' },
 ];
 
+/** Filtros por tipo de pendência (só aparecem os que têm alguma turma). */
+const TIPOS = [
+  { chave: 'conteudo', rotulo: 'Sem conteúdo' }, { chave: 'atividades', rotulo: 'Sem descrição' },
+  { chave: 'frequencia', rotulo: 'Sem chamada' }, { chave: 'planoAula', rotulo: 'Plano de aula' },
+  { chave: 'planoCurso', rotulo: 'Plano de curso' }, { chave: 'pei', rotulo: 'PEI' },
+];
+
 export function Turmas({ turmas, aoAbrir }) {
   const [filtro, setFiltro] = useState('todas');
+  const [tipo, setTipo] = useState(null);
   const [porEscola, setPorEscola] = useState(true);
-  const lista = turmas.filter(FILTROS.find((x) => x.id === filtro).f);
+  const comTipo = (t, k) => (t.contagens?.[k] ?? 0) > 0;
+  const tipos = TIPOS.map((x) => ({ ...x, n: turmas.filter((t) => comTipo(t, x.chave)).length })).filter((x) => x.n > 0);
+  const lista = turmas.filter(FILTROS.find((x) => x.id === filtro).f).filter((t) => !tipo || comTipo(t, tipo));
   const grupos = porEscola ? Object.entries(Object.groupBy?.(lista, (t) => t.escola || 'Sem escola') ?? { Todas: lista }) : [['', lista]];
   return (
     <>
@@ -93,6 +103,21 @@ export function Turmas({ turmas, aoAbrir }) {
           Agrupar por escola
         </label>
       </div>
+      {tipos.length > 0 && (
+        <div role="group" aria-label="Filtrar por tipo de pendência" className="-mt-2 mb-5 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-tinta-suave">Pendência:</span>
+          {tipos.map((x) => {
+            const sel = tipo === x.chave;
+            return (
+              <button key={x.chave} type="button" aria-pressed={sel} onClick={() => setTipo(sel ? null : x.chave)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${sel ? 'bg-pendente-forte text-[#fff]' : 'bg-rose-50 text-pendente-forte hover:bg-rose-100'}`}>
+                {x.rotulo} <span className="tabular-nums opacity-80">{x.n}</span>
+              </button>
+            );
+          })}
+          {tipo && <button type="button" onClick={() => setTipo(null)} className="ml-1 text-xs text-tinta-suave underline-offset-2 hover:underline">Limpar</button>}
+        </div>
+      )}
       {grupos.map(([escola, ts]) => (
         <section key={escola} className="mb-6">
           {escola && <Titulo direita={`${ts.length} ${ts.length === 1 ? 'turma' : 'turmas'}`}>{escola}</Titulo>}
@@ -180,7 +205,7 @@ export function Relatorios({ painel }) {
   const [aviso, setAviso] = useState(null);
   const salvar = async (formato) => {
     setAviso(null);
-    const r = await sge.salvarRelatorio(formato);
+    const r = await sge.salvarRelatorio(formato, { painel });
     if (r?.ok) setAviso({ ok: true, texto: `Relatório salvo em ${r.caminho}` });
     else if (r?.mensagem) setAviso({ ok: false, texto: r.mensagem });
   };
@@ -191,14 +216,37 @@ export function Relatorios({ painel }) {
       <span><b className="block text-lg">{titulo}</b><span className="text-sm text-tinta-suave">{texto}</span></span>
     </button>
   );
+  const turmas = [...(painel?.turmas ?? [])].sort((a, b) => (b.totalPendencias ?? 0) - (a.totalPendencias ?? 0) || a.nome.localeCompare(b.nome));
+  const b = painel?.bimestre;
   return (
     <>
-      <p className="mb-5 text-tinta-suave">Relatório de Conteúdo Aplicado do bimestre, com as turmas, a situação e as datas sem conteúdo.{!painel && ' Sincronize primeiro.'}</p>
+      <p className="mb-5 text-tinta-suave">{b ? `${b.numero}º bimestre (${diaMes(b.inicio)} a ${diaMes(b.fim)})` : 'Bimestre'}: o que sai no relatório. Escolha outro bimestre acima para ver e exportar.{!painel && ' Sincronize primeiro.'}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Opcao icone={FileText} titulo="Salvar em PDF" texto="Pronto para imprimir ou enviar à coordenação." formato="pdf" />
         <Opcao icone={FileSpreadsheet} titulo="Exportar planilha" texto="Arquivo CSV que abre no Excel ou no Google Planilhas." formato="csv" />
       </div>
       {aviso && <p role="status" className={`mt-4 rounded-2xl px-4 py-3 text-sm ${aviso.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'}`}>{aviso.texto}</p>}
+      {turmas.length > 0 && (
+        <section aria-label="Prévia do relatório" className="vidro mt-6 overflow-hidden rounded-3xl">
+          <table className="w-full text-left text-sm">
+            <caption className="px-5 pt-4 pb-2 text-left text-[15px] font-semibold">Prévia · {turmas.length} {turmas.length === 1 ? 'turma' : 'turmas'}</caption>
+            <thead className="text-xs text-tinta-suave"><tr><th className="px-5 py-2 font-medium">Turma</th><th className="py-2 font-medium">Componente</th><th className="py-2 font-medium">Situação</th><th className="py-2 pr-5 font-medium">O que falta</th></tr></thead>
+            <tbody>
+              {turmas.map((t) => {
+                const falta = frasesPendencia(t.contagens, t.modulos);
+                return (
+                  <tr key={`${t.id}/${t.disciplina}`} className="border-t border-tinta/[0.06] align-top">
+                    <td className="px-5 py-2.5 font-medium whitespace-nowrap">{t.nome.split('/')[0]}</td>
+                    <td className="py-2.5 pr-3">{t.disciplina}</td>
+                    <td className={`py-2.5 pr-3 whitespace-nowrap ${t.status === 'em-dia' ? 'text-emdia-texto' : t.status === 'erro' ? 'text-alerta-texto' : 'text-pendente-forte'}`}>{t.status === 'em-dia' ? 'Em dia' : t.status === 'erro' ? 'Não lida' : `${t.totalPendencias} ${t.totalPendencias === 1 ? 'pendência' : 'pendências'}`}</td>
+                    <td className="py-2.5 pr-5 text-tinta-suave">{t.status === 'erro' ? (t.erro ?? '—') : falta.length ? falta.join(' · ') : '—'}{t.pendentes?.length > 0 && <span className="block text-xs">Sem conteúdo: {t.pendentes.slice(-8).map(diaMes).join(', ')}{t.pendentes.length > 8 ? '…' : ''}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
     </>
   );
 }

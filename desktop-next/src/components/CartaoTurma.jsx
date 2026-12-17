@@ -1,5 +1,7 @@
-import { ChevronRight } from 'lucide-react';
-import { diaMes, MODULOS } from '../lib/sge';
+import { ChevronRight, PanelRightOpen, ArrowUpRight, PenLine, Copy } from 'lucide-react';
+import { MenuDeContexto } from './Menu';
+import { useAcoesTurma } from '../lib/acoesTurma';
+import { diaMes, frasesPendencia } from '../lib/sge';
 
 /** Cores por estado: o verde sempre significa "em dia" (igual ao app Android). */
 const ESTADOS = {
@@ -16,16 +18,24 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
   const estado = ESTADOS[turma.status] ?? ESTADOS.erro;
   const [codigo, turno = ''] = String(turma.nome ?? '').split('/');
   const qtd = turma.pendentes?.length ?? 0;
-  const modulos = turma.contagens
-    ? MODULOS.filter((m) => !turma.modulos?.[m.chave]?.indisponivel && (turma.contagens[m.chave] ?? 0) > 0)
-      .map((m) => `${m.rotulo} ${turma.contagens[m.chave]}`)
-    : [];
+  const modulos = turma.contagens ? frasesPendencia(turma.contagens, turma.modulos) : [];
   const total = turma.contagens ? Object.values(turma.contagens).reduce((s, n) => s + (n ?? 0), 0) : qtd;
   const situacao = turma.status === 'erro' ? (turma.erro ?? 'Não foi possível ler esta turma.')
     : turma.status === 'em-dia' ? `${turma.registradas ?? 0} aulas com conteúdo`
     : modulos.join(' · ') || `${qtd} ${qtd === 1 ? 'dia' : 'dias'} sem conteúdo`;
 
+  const acoes = useAcoesTurma();
+  // Botão direito: as mesmas ações do detalhe, sem abrir o painel (no computador, é onde as pessoas procuram).
+  const resumo = `Turma ${turma.nome} · ${turma.disciplina}: ${turma.status === 'em-dia' ? 'em dia' : situacao}`;
+  const itens = [
+    { rotulo: 'Ver detalhes', icone: PanelRightOpen, aoEscolher: () => aoAbrir?.(turma) },
+    acoes.abrirSge && { rotulo: 'Abrir no SGE', icone: ArrowUpRight, aoEscolher: () => acoes.abrirSge(turma) },
+    acoes.lancar && { rotulo: 'Lançar aula', icone: PenLine, aoEscolher: () => acoes.lancar(turma) },
+    { rotulo: 'Copiar resumo', icone: Copy, aoEscolher: () => navigator.clipboard?.writeText(resumo) },
+  ].filter(Boolean);
+
   return (
+    <MenuDeContexto itens={itens}>
     <button
       type="button"
       onClick={() => aoAbrir?.(turma)}
@@ -58,5 +68,6 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
         </>
       )}
     </button>
+    </MenuDeContexto>
   );
 }

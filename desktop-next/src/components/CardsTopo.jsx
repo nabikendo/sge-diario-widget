@@ -11,6 +11,7 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
   const emDia = turmas.filter((t) => t.status === 'em-dia').length;
   const maisAntiga = turmas.flatMap((t) => t.pendentes ?? []).sort()[0];
   const b = painel?.bimestre;
+  const restam = b ? diasUteisAte(b.fim) : null;
   const pctBimestre = b ? Math.min(1, Math.max(0, (Date.now() - Date.parse(b.inicio)) / (Date.parse(b.fim) - Date.parse(b.inicio)))) : null;
   const pctSync = progresso?.total ? progresso.feitas / progresso.total : null;
   const carregandoInicial = sincronizando && !painel;
@@ -34,7 +35,7 @@ export function GradeResumo({ painel, progresso, sincronizando }) {
             <Indicador indice={1} rotulo="Turmas com pendência" valor={comPendencia} nota={`de ${turmas.length} ${turmas.length === 1 ? 'turma' : 'turmas'}`} />
             <Indicador indice={2} rotulo="Turmas em dia" valor={emDia} cor={emDia ? 'text-emdia-texto' : undefined} nota={turmas.length ? `${Math.round((emDia / turmas.length) * 100)}% das turmas` : null} />
             <Indicador indice={3} rotulo={b ? `${b.numero}º bimestre` : 'Bimestre'} valor={pctBimestre == null ? '—' : `${Math.round(pctBimestre * 100)}%`}
-              nota={b ? `${diaMes(b.inicio)} – ${diaMes(b.fim)}` : 'datas não lidas'}
+              nota={b ? `${diaMes(b.inicio)} – ${diaMes(b.fim)} · ${restam > 0 ? `${restam === 1 ? 'falta 1 dia útil' : `faltam ${restam} dias úteis`} para fechar` : 'encerrado'}` : 'datas não lidas'}
               lado={pctBimestre != null && <Arco fracao={pctBimestre} rotulo={`${b.numero}º bimestre ${Math.round(pctBimestre * 100)}% concluído`} />} />
           </>
         )}
@@ -72,6 +73,18 @@ function Indicador({ indice = 0, rotulo, valor, nota, cor = 'text-tinta', lado =
       {lado}
     </div>
   );
+}
+
+/**
+ * Dias úteis (segunda a sexta) de hoje até o fim do bimestre, contando hoje. Não desconta feriados:
+ * o texto diz "dias úteis", não "dias letivos".
+ */
+export function diasUteisAte(fimIso, hoje = new Date()) {
+  const dia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const fim = new Date(`${fimIso}T00:00:00`);
+  let n = 0;
+  for (; dia <= fim; dia.setDate(dia.getDate() + 1)) if (dia.getDay() % 6 !== 0) n++;
+  return n;
 }
 
 /** Arco de progresso (anel) com a fração do bimestre já passada. */

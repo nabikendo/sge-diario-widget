@@ -140,7 +140,7 @@ function Ranking({ titulo, itens, aoAbrir, detalhe }) {
               <button type="button" onClick={() => aoAbrir(g)} className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-all duration-200 ease-(--ease-mola) hover:bg-white/70 active:scale-[0.99]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{g.rotulo}</span>
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tinta/[0.07]"><span className="block h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-[width] duration-500 ease-(--ease-mola)" style={{ width: `${(g.total / max) * 100}%` }} /></span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-tinta/[0.07]"><span className="block h-full rounded-full bg-lavanda-solido transition-[width] duration-500 ease-(--ease-mola)" style={{ width: `${(g.total / max) * 100}%` }} /></span>
                 </span>
                 <span className="w-28 shrink-0 text-right text-xs text-tinta-suave"><b className="text-sm tabular-nums text-pendente-forte">{g.total}</b> · {detalhe(g)}</span>
                 <ChevronRight size={16} className="shrink-0 text-tinta-suave/60 transition-transform duration-200 ease-(--ease-mola) group-hover:translate-x-1 group-hover:text-lavanda-texto" aria-hidden />
@@ -232,7 +232,7 @@ function Cartao({ sobre, titulo, total, max, chips, resumo, indice, aoAbrir }) {
         <span className="shrink-0 rounded-full bg-rose-50/90 px-3 py-1 text-sm font-semibold text-pendente-forte ring-1 ring-rose-200/70"><b className="tabular-nums">{total}</b> {total === 1 ? 'pendência' : 'pendências'}</span>
       </div>
       <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-tinta/[0.07]">
-        <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-[width] duration-500 ease-(--ease-entrada)" style={{ width: `${Math.max(4, (total / max) * 100)}%` }} />
+        <div className="h-full rounded-full bg-lavanda-solido transition-[width] duration-500 ease-(--ease-entrada)" style={{ width: `${Math.max(4, (total / max) * 100)}%` }} />
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">{chips.map((c) => <span key={c} className="rounded-full bg-lavanda-clara px-2.5 py-1 text-xs font-medium text-lavanda-texto">{c}</span>)}</div>
       <div className="mt-3 flex items-center justify-between gap-3 text-sm text-tinta-suave">
