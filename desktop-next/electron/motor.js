@@ -165,7 +165,8 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
         ler('conteudo', async () => {
           const c = await leitor.conteudos(t, bimestre);
           // Atividades/Observações vazias: mesma página do Conteúdo Aplicado, só no bimestre atual (não na consulta de outro bimestre).
-          if (!consulta && config.verificarDescricao !== false) m.atividades = { datas: c.atividades ?? [], lidoEm: new Date().toISOString() };
+          // Com "verificar o ano todo", vale desde o 1º bimestre (mesma página, sem consulta nova).
+          if (!consulta && config.verificarDescricao !== false) m.atividades = { datas: (config.verificarAnoTodo ? c.atividadesAno : c.atividades) ?? [], anoTodo: Boolean(config.verificarAnoTodo), lidoEm: new Date().toISOString() };
           return { pendentes: c.pendentes, registradas: c.registradas.length };
         }),
         ler('frequencia', () => leitor.frequencia(t, bimestre)),
@@ -181,7 +182,9 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
           const antigo = prev?.[chave];
           const recente = antigo && !antigo.erro && antigo.lidoEm && Date.now() - Date.parse(antigo.lidoEm) < VALIDADE_PLANOS_MS;
           if (!manual && recente && !m.conteudo?.erro) { m[chave] = antigo; return Promise.resolve(); }
-          return ler(chave, () => leitor.planos(t, tipo));
+          // Plano de aula: confere também as habilidades dos conteúdos do bimestre com as do plano (só aviso, fora do total).
+          const conferir = chave === 'planoAula' && config.conferirHabilidades !== false ? { conferirHabilidades: { janela: config.verificarAnoTodo ? null : bimestre } } : {};
+          return ler(chave, () => leitor.planos(t, tipo, conferir));
         });
         await Promise.all(tarefasPlanos);
       }
@@ -313,10 +316,10 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const hoje = P.hojeIso();
     const bimestre = bimestres.find((b) => hoje >= b.inicio && hoje <= b.fim) ?? null;
 
-    // Atividades/Observações vazias: só no bimestre atual (sem bimestre reconhecido, não cobra).
-    if (bimestre) for (const t of turmas) {
+    // Aulas sem descrição: no bimestre atual (sem bimestre reconhecido, não cobra) ou no ano todo, se a pessoa ligou.
+    if (bimestre || config.verificarAnoTodo) for (const t of turmas) {
       for (const a of t.atividades ?? []) {
-        if (a.data < bimestre.inicio || a.data > hoje) continue;
+        if (a.data > hoje || (!config.verificarAnoTodo && a.data < bimestre.inicio)) continue;
         const it = garantir(t.id, a.disciplina, vinculos.get(P.chaveVinculo(t.id, a.disciplina))?.professor);
         if (!it.atividades.includes(a.data)) it.atividades.push(a.data);
       }
@@ -340,8 +343,10 @@ function sincronizarEscola(aoProgresso = () => {}) {
             await tentar(() => leitor.conteudos(t, bimestre)); // o calendário de aulas é a base da cobertura dos planos
             it.planos = {};
             await Promise.all(PLANOS.map(async ({ chave, tipo }) => {
-              const r = await tentar(() => leitor.planos(t, tipo));
+              const conferir = chave === 'planoAula' && config.conferirHabilidades !== false ? { conferirHabilidades: { janela: config.verificarAnoTodo ? null : bimestre } } : {};
+              const r = await tentar(() => leitor.planos(t, tipo, conferir));
               aplicarPlano(it, chave, r);
+              if (chave === 'planoAula' && r.habilidades?.fora?.length) it.habilidadesFora = r.habilidades.fora;
               (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
             }));
           })() : Promise.resolve(),
@@ -399,7 +404,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const semPendencia = ativos.filter((p) => !porProfessor.has(p.id)).map((p) => p.nome);
 
     const painel = {
-      versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos) },
+      versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos), anoTodo: Boolean(config.verificarAnoTodo) },
       turmas: turmas.map(({ atividades, ...t }) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),

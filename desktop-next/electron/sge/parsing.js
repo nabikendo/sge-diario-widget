@@ -133,8 +133,11 @@ function pendente(p$, tr, i, data, disciplina, regs) {
   return (regs.get(`${data}|${normalizarSge(disciplina)}`) ?? 0) <= i;
 }
 
-/** Rótulo do campo no registro da Listagem: "ATIVIDADES/OBSERVAÇÕES:" (com ou sem acento). */
-const ROTULO_ATIVIDADES = /atividades\s*\/\s*observa\S*es\s*:/i;
+/**
+ * Rótulo do campo no registro da Listagem: "ATIVIDADES/OBSERVAÇÕES:" nos componentes comuns e "DESCRIÇÃO:" nos
+ * Projetos Integradores (que têm "TIPO:" e "DESCRIÇÃO:" no lugar), com ou sem acento.
+ */
+const ROTULO_ATIVIDADES = /(?:atividades\s*\/\s*observa\S*es|descri\S{1,2}o)\s*:/i;
 /** Mínimo de letras para o campo Atividades/Observações contar como preenchido ("." ou "ok" contam como vazio). */
 const MIN_LETRAS_ATIVIDADES = 4;
 
@@ -152,7 +155,9 @@ function atividadesVazias(html) {
     if (!m || !c) return;
     const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
     const r = ROTULO_ATIVIDADES.exec(bloco);
-    const texto = r ? bloco.slice(r.index + r[0].length) : '';
+    // Sem nenhum dos rótulos conhecidos é outro formato de registro: não dá para saber se está vazio, então não conta.
+    if (!r) return;
+    const texto = bloco.slice(r.index + r[0].length);
     if ((texto.match(/\p{L}/gu) ?? []).length >= MIN_LETRAS_ATIVIDADES) return;
     lista.push({ data: `${m[3]}-${m[2]}-${m[1]}`, disciplina: c[1].trim() });
   });
@@ -163,6 +168,73 @@ function atividadesVazias(html) {
 function atividadesDoComponente(html, disciplina, desde = '0000-01-01', ate = hojeIso()) {
   const alvo = normalizarSge(disciplina);
   return [...new Set(atividadesVazias(html).filter((a) => a.disciplina === alvo && a.data >= desde && a.data <= ate).map((a) => a.data))].sort();
+}
+
+/** Código de habilidade da BNCC (ou do DCT-TO): EM13MAT313, EF06MA01, EM13LGG101... */
+const RE_HABILIDADE = /\b([A-Z]{2}\d{2}[A-Z]{2,4}\d{2,3}[A-Z]?)\b/g;
+const codigosDeHabilidade = (texto = '') => [...new Set([...String(texto).matchAll(RE_HABILIDADE)].map((m) => m[1]))];
+
+/**
+ * Habilidades marcadas num plano (tela /PlanejamentoTurma/Editar). O SGE não marca as opções como "selected":
+ * a página traz `selecioneItens("ItemDoAgrupador_N", ["2282", ...])`, e os números são os valores das opções.
+ * Vale o agrupador "Habilidades"; sem ele, qualquer agrupador cujas opções tenham código de habilidade.
+ * Devolve { codigos: [...], periodo: 'descrição do período' } ou codigos vazio quando nada foi marcado/lido.
+ */
+function habilidadesDoPlano(html) {
+  const $ = cheerio.load(html);
+  const marcados = new Map();
+  for (const m of html.matchAll(/selecioneItens\(\s*["']([^"']+)["']\s*,\s*\[([^\]]*)\]/g)) {
+    marcados.set(m[1], [...m[2].matchAll(/["']?(\d+)["']?/g)].map((x) => x[1]));
+  }
+  const selects = $('select[id^="ItemDoAgrupador_"]').toArray();
+  const deHabilidade = selects.filter((el) => /habilidade/i.test($(el).attr('data-agrupador-descricao') || ''));
+  const alvo = deHabilidade.length ? deHabilidade : selects.filter((el) => $(el).find('option').toArray().some((o) => codigosDeHabilidade($(o).text()).length));
+  const codigos = new Set();
+  for (const el of alvo) {
+    const ids = new Set(marcados.get($(el).attr('id')) ?? []);
+    $(el).find('option').each((_, o) => {
+      if (ids.has($(o).attr('value')) || $(o).is('[selected]')) codigosDeHabilidade($(o).text()).forEach((c) => codigos.add(c));
+    });
+  }
+  return { codigos: [...codigos].sort(), periodo: ($('#PeriodoDescricao').attr('value') || '').trim() };
+}
+
+/** Registros do Conteúdo Aplicado do componente com as habilidades usadas: [{ data, codigos }], dentro da janela. */
+function habilidadesDosRegistros(html, disciplina, desde = '0000-01-01', ate = hojeIso()) {
+  const $ = cheerio.load(html);
+  const alvo = normalizarSge(disciplina);
+  const lista = [];
+  $('table tbody tr').each((_, tr) => {
+    if (!$(tr).find('b.td-situacao').length) return;
+    const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec($(tr).attr('data-dataaula') || $(tr).find('td').first().text());
+    const c = /componente curricular:\s*(.+?)\s*(objeto|unidade|habilidade|atividade|situacao|$)/.exec(normalizarSge($(tr).text()));
+    if (!m || !c || c[1].trim() !== alvo) return;
+    const data = `${m[3]}-${m[2]}-${m[1]}`;
+    if (data < desde || data > ate) return;
+    const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
+    const ate2 = bloco.search(/objeto de conhecimento\s*:/i); // só o trecho das habilidades (os objetos não têm código)
+    const codigos = codigosDeHabilidade(ate2 > 0 ? bloco.slice(0, ate2) : bloco);
+    if (codigos.length) lista.push({ data, codigos });
+  });
+  return lista.sort((a, b) => a.data.localeCompare(b.data));
+}
+
+/**
+ * Conteúdos cuja habilidade não está no plano de aula do mesmo período. `planos` = [{ inicio, fim, codigos }].
+ * Aula sem plano no período não entra (a falta do plano já é outra pendência); plano sem habilidade lida também não.
+ * Devolve { fora: [{ data, codigos }], conferidos }.
+ */
+function confrontarHabilidades(registros, planos) {
+  const fora = []; let conferidos = 0;
+  for (const r of registros) {
+    const doPeriodo = planos.filter((p) => r.data >= p.inicio && r.data <= p.fim && p.codigos.length);
+    if (!doPeriodo.length) continue;
+    conferidos++;
+    const doPlano = new Set(doPeriodo.flatMap((p) => p.codigos));
+    const faltam = r.codigos.filter((c) => !doPlano.has(c));
+    if (faltam.length) fora.push({ data: r.data, codigos: faltam });
+  }
+  return { fora, conferidos };
 }
 
 function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
@@ -194,7 +266,7 @@ function conteudos(html, disciplina, hoje = hojeIso(), janela = null) {
     if (popup('tr').toArray().some((tr) => mesmaDisciplina(popup, tr) && comConteudo(popup, tr))) registradas.add(d);
   });
 
-  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate, atividades: atividadesDoComponente(html, disciplina, desde, ate) };
+  return { quantidade: pendentes.size, pendentes: [...pendentes].sort(), registradas: [...registradas].sort(), ate, atividades: atividadesDoComponente(html, disciplina, desde, ate), atividadesAno: atividadesDoComponente(html, disciplina, '0000-01-01', hoje) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -463,4 +535,4 @@ function codigoPeriodicidade(html, nome = 'bimestral') {
 }
 const codigoBimestral = (html) => codigoPeriodicidade(html, 'bimestral');
 
-module.exports = { atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { habilidadesDoPlano, habilidadesDosRegistros, confrontarHabilidades, codigosDeHabilidade, atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

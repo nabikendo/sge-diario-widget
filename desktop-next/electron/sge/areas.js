@@ -73,6 +73,17 @@ const rotuloEstimado = (base) => `estimado · base: ${base}`;
  * ou algum estudante de PEI já cadastrado (`idsConhecidos`) bate com o diário. Sem essa confirmação, um código que não
  * bate pode ser só formato diferente: conta como antes e devolve conferido = false (o app avisa), em vez de zerar.
  */
+const nomeChave = (n) => normalizarSge(String(n ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Código do elegível -> nome normalizado (o que o SGE mandar, ou o do Diário de Classe com o mesmo código). */
+function nomesDosElegiveis(elegiveis = [], alunos = []) {
+  const doDiario = new Map(alunos.map((a) => [String(a.id), a.nome]));
+  return new Map(elegiveis.map((e) => {
+    const k = Object.keys(e ?? {}).find((x) => /nome|name/i.test(x) && typeof e[x] === 'string' && e[x].trim());
+    return [String(e.Codigo), nomeChave(k ? e[k] : doDiario.get(String(e.Codigo)))];
+  }).filter(([, n]) => n));
+}
+
 function filtrarCursando(elegiveis = [], alunos = [], { idsConhecidos = [], formatoConfirmado = false } = {}) {
   const texto = (a, re) => {
     const k = Object.keys(a ?? {}).find((x) => re.test(x) && typeof a[x] === 'string' && a[x].trim());
@@ -98,4 +109,4 @@ function filtrarCursando(elegiveis = [], alunos = [], { idsConhecidos = [], form
   return { codigos: pelaSituacao.filter((e, i) => achados[i]?.cursando).map((e) => String(e.Codigo)), conferido: true, formatoConfirmado: confirmado };
 }
 
-module.exports = { ehProjetoIntegrador, areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando };
+module.exports = { ehProjetoIntegrador, areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando, nomesDosElegiveis, nomeChave };

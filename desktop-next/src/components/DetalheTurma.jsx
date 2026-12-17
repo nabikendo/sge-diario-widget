@@ -66,7 +66,7 @@ function Modulo({ def, dado, aoAbrir }) {
       </div>
       <div className="mt-2 text-sm text-tinta-suave">
         {dado.erro ? <p className="text-alerta-texto">{dado.erro}</p>
-          : datas ? (n === 0 ? <p>Nada pendente no bimestre.</p> : (
+          : datas ? (n === 0 ? <p>{dado.anoTodo ? 'Nada pendente no ano.' : 'Nada pendente no bimestre.'}</p> : (
             <div className="flex flex-wrap gap-1.5">
               {[...datas].reverse().slice(0, 12).map((d) => (
                 <button key={d} type="button" onClick={() => aoAbrir([d])} title={`${diaSemana(d)} · abrir este dia no SGE`}
@@ -83,8 +83,26 @@ function Modulo({ def, dado, aoAbrir }) {
               {dado.coberturaErro && <span className="block text-xs text-alerta-texto">Cobertura não verificada: {dado.coberturaErro}</span>}
             </p>
           )}
+        {def.chave === 'planoAula' && <HabilidadesForaDoPlano h={dado.habilidades} />}
       </div>
     </section>
+  );
+}
+
+/** Aviso (fora do total): conteúdos do bimestre com habilidade que não está no plano de aula do mesmo período. */
+function HabilidadesForaDoPlano({ h }) {
+  if (!h) return null;
+  if (h.erro) return <p className="mt-2 text-xs text-alerta-texto">Habilidades não conferidas: {h.erro}</p>;
+  if (!h.fora?.length) return h.conferidos ? <p className="mt-2 text-xs text-emdia-texto">Habilidades dos conteúdos batem com o plano ({h.conferidos} {h.conferidos === 1 ? 'aula conferida' : 'aulas conferidas'}).</p> : null;
+  return (
+    <div className="mt-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+      <p className="text-xs font-semibold text-alerta-texto">Habilidade fora do plano · {h.fora.length} de {h.conferidos} {h.conferidos === 1 ? 'aula' : 'aulas'}</p>
+      <ul className="mt-1.5 space-y-0.5 text-xs text-amber-900">
+        {h.fora.slice(-8).reverse().map((f) => <li key={f.data}><b className="tabular-nums">{diaMes(f.data)}</b> {f.codigos.join(', ')}</li>)}
+      </ul>
+      {h.fora.length > 8 && <p className="mt-1 text-xs text-tinta-suave">e mais {h.fora.length - 8}</p>}
+      <p className="mt-1.5 text-xs text-tinta-suave">Aviso para conferir: não entra no total de pendências.</p>
+    </div>
   );
 }
 

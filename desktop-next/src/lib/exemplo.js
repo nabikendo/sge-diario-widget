@@ -4,7 +4,7 @@ const iso = (diasAtras) => new Date(agora.getTime() - diasAtras * 86_400_000).to
 
 const mod = (pend, freq = [], pa = 0, pc = 0, pei = null, atv = []) => ({
   conteudo: { pendentes: pend, registradas: 14 }, frequencia: { datas: freq }, atividades: { datas: atv },
-  planoAula: { pendentes: pa, aguardando: 1, aprovados: 6, ausentes: pa }, planoCurso: { pendentes: pc, aguardando: 0, aprovados: 1, ausentes: pc },
+  planoAula: { pendentes: pa, aguardando: 1, aprovados: 6, ausentes: pa, habilidades: { conferidos: 9, fora: pa ? [{ data: iso(6), codigos: ['EM13CNT205'] }, { data: iso(3), codigos: ['EM13CNT301', 'EM13CNT302'] }] : [] } }, planoCurso: { pendentes: pc, aguardando: 0, aprovados: 1, ausentes: pc },
   pei: pei == null ? { indisponivel: true } : { pendentes: pei, aguardando: 0, aprovados: 2, ausentes: pei },
 });
 const cont = (m) => ({ conteudo: m.conteudo.pendentes.length, atividades: m.atividades.datas.length, frequencia: m.frequencia.datas.length, planoAula: m.planoAula.pendentes, planoCurso: m.planoCurso.pendentes, pei: m.pei.indisponivel ? null : m.pei.pendentes });
@@ -37,7 +37,7 @@ export const exemploCoordenacao = {
   turmas: [{ id: 'a', nome: '13.01/EM.MAT', dias: 6 }, { id: 'b', nome: '23.02/EM.VESP', dias: 3 }],
   professores: [
     { id: '10', nome: 'Ana Paula Ribeiro', dias: 7, chamadas: 1, planos: 1, total: 9, itens: [
-      { turmaId: 'a', turma: '13.01/EM.MAT', componente: 'Matemática', datas: [iso(12), iso(8), iso(5), iso(1)], atividades: [iso(9), iso(6)], chamada: [iso(1)], planos: { planoAula: 1, planoCurso: 0, pei: null } },
+      { turmaId: 'a', turma: '13.01/EM.MAT', componente: 'Matemática', datas: [iso(12), iso(8), iso(5), iso(1)], atividades: [iso(9), iso(6)], habilidadesFora: [{ data: iso(7), codigos: ['EM13MAT304'] }], chamada: [iso(1)], planos: { planoAula: 1, planoCurso: 0, pei: null } },
       { turmaId: 'b', turma: '23.02/EM.VESP', componente: 'Matemática', datas: [iso(6), iso(4), iso(2)], chamada: [], planos: { planoAula: 0, planoCurso: 0, pei: null } }] },
     { id: '11', nome: 'Carlos Henrique Souza', dias: 2, chamadas: 0, planos: 0, total: 2, itens: [{ turmaId: 'a', turma: '13.01/EM.MAT', componente: 'História', datas: [iso(3), iso(1)], chamada: [], planos: null }] },
     { id: '', nome: 'Professor não identificado', dias: 1, total: 1, itens: [{ turmaId: 'b', turma: '23.02/EM.VESP', componente: 'Eletiva', datas: [iso(2)] }] },

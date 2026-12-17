@@ -3,6 +3,7 @@ import { AbasTopo, BarraLateral, BarraSuperior, SECOES_PROFESSOR, SECOES_ESCOLA 
 import DetalheTurma from './components/DetalheTurma';
 import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
+import { useConfirmar } from './components/Confirmacao';
 import { visaoPeriodo, porProfessor, porTurma, porComponente } from '../electron/escolaVisao.mjs';
 import { Semana } from './paginas/Semana';
 import { Escola } from './paginas/Escola';
@@ -147,7 +148,11 @@ export default function App() {
     if (perfilEscola) { setSecao(x.tipo === 'professor' ? 'professores' : x.tipo === 'turma' ? 'turmas-escola' : 'componentes'); setFoco({ tipo: x.tipo, chave: x.chave }); }
     else { setSecao('turmas'); setAberta(x.turma); }
   };
-  const sair = async () => { if (confirm('Sair do SGE neste computador? Depois, clique em Entrar no SGE para usar outra conta e sincronizar de novo.')) { await sge.sairDoSge(); setLogado(false); } };
+  const [confirmar, caixaConfirmacao] = useConfirmar();
+  const sair = async () => {
+    if (!(await confirmar({ titulo: 'Sair do SGE neste computador?', texto: 'Depois, clique em Entrar no SGE para usar outra conta e sincronizar de novo.', sim: 'Sair' }))) return;
+    await sge.sairDoSge(); setLogado(false);
+  };
   const fecharDetalhe = useCallback(() => setAbertaChave(null), []);
   const setAberta = (t) => setAbertaChave(t ? `${t.id}/${t.disciplina}` : null);
   // O painel aberto acompanha a sincronização: sempre mostra a leitura mais recente da turma.
@@ -166,6 +171,7 @@ export default function App() {
   // Professor: abas em pílula no topo do conteúdo. Coordenação (mais seções): menu lateral.
   return (
     <div className={`imprimir-raiz grid h-full grid-rows-[auto_1fr] gap-y-5 p-5 ${perfilEscola ? 'grid-cols-[208px_1fr] gap-x-5 pl-3' : 'grid-cols-[1fr] espaco-mac'}`}>
+      {caixaConfirmacao}
       {perfilEscola && <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} /></div>}
 
       <BarraSuperior

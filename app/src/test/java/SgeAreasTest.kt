@@ -84,4 +84,13 @@ class SgeAreasTest {
         assertTrue(SgeAreas.ehProjetoIntegrador("Projetos Integradores II"))
         assertFalse(SgeAreas.ehProjetoIntegrador("Projeto de Vida"))
     }
+
+    @Test fun nomeDoElegivelPeloSgeOuPeloDiario() {
+        val m = SgeAreas.nomesDosElegiveis(
+            listOf(SgeAreas.Elegivel("1", nome = "Ícaro  Heitor"), SgeAreas.Elegivel("2"), SgeAreas.Elegivel("3")),
+            listOf(AlunoDaTurma("2", "1", "VYTOR GABRIEL", true)))
+        assertEquals("icaro heitor", m["1"])
+        assertEquals("vytor gabriel", m["2"])
+        assertFalse("3" in m)
+    }
 }

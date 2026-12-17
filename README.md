@@ -33,6 +33,8 @@ Windows e Mac mostram um aviso na primeira abertura, porque o app não tem certi
 
 **Professor (perfil Servidor)**
 - Pendências por turma: conteúdos, chamada, plano de aula, plano de curso e PEI.
+- Aulas sem descrição: conteúdo registrado com o campo Atividades/Observações vazio (no computador; desliga nas Configurações; pode valer para todos os bimestres).
+- Habilidade fora do plano: conteúdo do bimestre cuja habilidade não está no plano de aula do mesmo período. É só um aviso, fora do total (no computador; desliga nas Configurações).
 - Notas não lançadas, com destaque para bimestre já encerrado.
 - Resumo do próprio SGE: conteúdos previstos, registrados e faltando do seu componente.
 - Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
@@ -55,9 +57,8 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 
 ## Próximas ideias
 
-- **Habilidades do plano de aula x conteúdos:** conferir se a habilidade registrada no conteúdo é a mesma do plano de aula do período.
 - **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
-- **Campo de atividades/descrição:** apontar conteúdos lançados com o campo de atividade ou descrição vazio.
+- **Coordenação por área:** travar o perfil de coordenação para mostrar só os professores e componentes da área do coordenador (por exemplo, Ciências da Natureza), com a área definida pela direção. O app só limitaria o que ele mesmo mostra: no SGE pelo navegador, o perfil Unidade escolar continua vendo a escola inteira.
 
 ## Como ler os números
 

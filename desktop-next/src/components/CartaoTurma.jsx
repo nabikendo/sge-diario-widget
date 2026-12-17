@@ -34,7 +34,7 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
       className="surgir vidro cartao-fluido group flex w-full flex-col rounded-2xl p-4 text-left"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-tinta-suave uppercase">{turma.disciplina}</p>
+        <p className="truncate text-xs font-semibold tracking-[0.04em] text-tinta-suave uppercase">{turma.disciplina}</p>
         <ChevronRight size={16} className="shrink-0 text-tinta-suave/50 transition-transform duration-200 ease-(--ease-mola) group-hover:translate-x-1 group-hover:text-lavanda-texto" aria-hidden />
       </div>
       <h2 className="mt-1 text-2xl leading-tight font-semibold tracking-tight">{codigo}</h2>
@@ -52,7 +52,7 @@ export default function CartaoTurma({ turma, indice = 0, aoAbrir }) {
               {turma.status === 'pendente' ? `${total} ${total === 1 ? 'pendência' : 'pendências'}` : estado.rotulo}
             </span>
           </div>
-          <p className="mt-1 truncate text-xs text-tinta-suave" title={situacao}>
+          <p className="mt-1 line-clamp-2 text-xs leading-snug text-tinta-suave" title={situacao}>
             {turma.status === 'pendente' ? (modulos.join(' · ') || turma.pendentes.slice(0, 3).map(diaMes).join(', ')) : situacao}
           </p>
         </>

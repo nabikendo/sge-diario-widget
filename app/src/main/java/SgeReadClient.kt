@@ -518,6 +518,21 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
         val pei = form.selectFirst("#AlunosTurmaId") != null
         // Read existing PEI assignments once, to avoid counting a student already covered.
         val atribuicoes = mutableMapOf<String, MutableSet<String>>()
+        // A lista já traz "Estudante (s)" e "Período": serve quando a tela de edição não mostra os vínculos.
+        val nomesPorPeriodo = mutableMapOf<String, MutableSet<String>>()
+        val indiceEstudante = headers.indexOfFirst { it.lowercase().startsWith("estudante") }
+        val daLista = tabela.select("tbody tr").mapNotNull { tr ->
+            val id = tr.selectFirst(".checkbox_item[data-id]")?.attr("data-id")
+                ?: Regex("carregarPaginaEditarPlanejamento\\((\\d+)\\)").find(tr.html())?.groupValues?.get(1) ?: return@mapNotNull null
+            val tds = tr.select("td")
+            val celula = tds.getOrNull(indiceEstudante)
+            val nomes = when {
+                celula == null -> emptyList()
+                celula.select("br").isNotEmpty() -> celula.html().split(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)).map { Jsoup.parse(it).text() }
+                else -> celula.text().split(Regex("\\s*[,;]\\s*"))
+            }.map { normalizarSge(it) }.filter { it.isNotBlank() }
+            id to (nomes to (tds.getOrNull(indicePeriodo)?.text()?.trim() ?: ""))
+        }.toMap()
         if (pei) {
             val ids = tabela.select(".checkbox_item[data-id]").map { it.attr("data-id") }.distinct()
             val editLinks = tabela.select("[onclick]").mapNotNull {
@@ -529,8 +544,15 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                 val periods = registro.select("#Periodo option[selected]").map { it.attr("value") }.ifEmpty {
                     registro.select("input#Periodo[value]").map { it.attr("value") }.filter { it.isNotBlank() }
                 }
-                check(alunos.isNotEmpty() && periods.isNotEmpty()) { "Vínculos do PEI não identificados" }
-                for (p in periods) atribuicoes.getOrPut(p) { mutableSetOf() }.addAll(alunos)
+                if (alunos.isNotEmpty() && periods.isNotEmpty()) {
+                    for (p in periods) atribuicoes.getOrPut(p) { mutableSetOf() }.addAll(alunos)
+                    continue
+                }
+                val (nomes, periodoTexto) = daLista[id] ?: (emptyList<String>() to "")
+                val codigosPeriodo = (0 until periodos.length()).map { periodos.getJSONObject(it) }
+                    .filter { normalizarSge(it.getString("Descricao")) == normalizarSge(periodoTexto) }.map { it.get("Codigo").toString() }
+                check(nomes.isNotEmpty() && codigosPeriodo.isNotEmpty()) { "Vínculos do PEI não identificados" }
+                for (p in codigosPeriodo) nomesPorPeriodo.getOrPut(p) { mutableSetOf() }.addAll(nomes)
             }
         }
         var ausentes = 0
@@ -557,11 +579,14 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
                     SgeAreas.Elegivel(a.get("Codigo").toString(), campo(a, Regex("situa|status", RegexOption.IGNORE_CASE)), campo(a, Regex("nome|name", RegexOption.IGNORE_CASE)))
                 }
                 // Só estudantes cursando (Diário de Classe, "somente ativos"): transferidos e quem não aparece não contam.
-                val filtro = SgeAreas.filtrarCursando(lidos, alunosParaPei(t), atribuicoes.values.flatten(), formatoPeiConfirmado)
+                val diario = alunosParaPei(t)
+                val filtro = SgeAreas.filtrarCursando(lidos, diario, atribuicoes.values.flatten(), formatoPeiConfirmado)
                 if (filtro.formatoConfirmado) formatoPeiConfirmado = true
                 val (alunos, conferido) = filtro.codigos to filtro.conferido
                 if (!conferido && lidos.isNotEmpty()) avisoCursando = "Situação dos estudantes não conferida no Diário de Classe: PEIs contados sem o filtro de cursando."
-                ausentes += (alunos - (atribuicoes[codigo] ?: emptySet())).size
+                val nomeDe = SgeAreas.nomesDosElegiveis(lidos, diario)
+                val nomesCobertos = nomesPorPeriodo[codigo] ?: emptySet()
+                ausentes += (alunos - (atribuicoes[codigo] ?: emptySet())).count { nomeDe[it] !in nomesCobertos }
             }
         }
         if (semDatas.isNotEmpty()) adicionarHistorico("Períodos sem datas (${t.disciplina}): " + semDatas.joinToString(" | "))
