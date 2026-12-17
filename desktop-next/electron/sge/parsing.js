@@ -155,9 +155,11 @@ function atividadesVazias(html) {
     if (!m || !c) return;
     const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
     const r = ROTULO_ATIVIDADES.exec(bloco);
-    // Sem nenhum dos rótulos conhecidos é outro formato de registro: não dá para saber se está vazio, então não conta.
-    if (!r) return;
-    const texto = bloco.slice(r.index + r[0].length);
+    // Sem o rótulo: se o registro tem o formato comum (Habilidades / Objeto de conhecimento), o SGE pode ter omitido o
+    // campo por estar vazio, e conta como vazio. Em outro formato (ex.: Projeto Integrador, com "TIPO:"), não dá para
+    // saber, e não conta.
+    if (!r && (/\btipo\s*:/i.test(bloco) || !/(habilidades?|objetos? de conhecimento)\s*:/i.test(bloco))) return;
+    const texto = r ? bloco.slice(r.index + r[0].length) : '';
     if ((texto.match(/\p{L}/gu) ?? []).length >= MIN_LETRAS_ATIVIDADES) return;
     lista.push({ data: `${m[3]}-${m[2]}-${m[1]}`, disciplina: c[1].trim() });
   });

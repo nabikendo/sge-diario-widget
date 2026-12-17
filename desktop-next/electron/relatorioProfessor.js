@@ -44,7 +44,9 @@ function totais(prof) {
 }
 
 /** Texto do motivo no relatório: o aviso técnico do leitor vira uma orientação para quem vai corrigir. */
-const textoAviso = (aviso) => (/periodicidade precisa ser definida/i.test(aviso) ? 'defina a periodicidade ao cadastrar o primeiro plano.' : aviso);
+const textoAviso = (aviso) => (/periodicidade precisa ser definida/i.test(aviso) ? 'defina a periodicidade ao cadastrar o primeiro plano.'
+  : /não tem esse tipo de plano/i.test(aviso) ? 'esta turma não tem esse tipo de plano no SGE (nada a fazer).'
+  : /não respondeu/i.test(aviso) ? 'o SGE não respondeu na leitura; sincronize de novo.' : aviso);
 
 function linhaItem(i, it) {
   const d = i.dado(it);

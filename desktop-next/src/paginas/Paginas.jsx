@@ -8,6 +8,7 @@ import GraficoBarras from '../components/GraficoBarras';
 import { sge } from '../lib/sge';
 import { aplicarTema } from '../lib/tema';
 import Parabens, { marcarPendente } from '../components/Parabens';
+import { pedirConfirmacao } from '../components/Confirmacao';
 
 const PESO = { pendente: 0, erro: 1, 'em-dia': 2 };
 const ordenar = (lista) => [...lista].sort((a, b) => PESO[a.status] - PESO[b.status]
@@ -106,7 +107,7 @@ export function Turmas({ turmas, aoAbrir }) {
 export function Historico() {
   const [lista, setLista] = useState(null);
   useEffect(() => { sge.obterHistorico().then(setLista); }, []);
-  const zerar = async () => { if (confirm('Zerar o histórico de sincronizações deste computador? O painel atual e os dados no SGE não são afetados.')) { await sge.zerarHistorico(); setLista([]); } };
+  const zerar = async () => { if (await pedirConfirmacao({ titulo: 'Zerar o histórico de sincronizações?', texto: 'Apaga só o histórico deste computador. O painel atual e os dados no SGE não são afetados.', sim: 'Zerar', perigo: true })) { await sge.zerarHistorico(); setLista([]); } };
   // Uma barra por dia: o último registro de cada dia.
   const porDia = useMemo(() => {
     const m = new Map();
@@ -329,10 +330,10 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
             <Botao icone={FolderOpen} onClick={() => sge.abrirPastaDados()}>Abrir</Botao>
           </Linha>
           <Linha titulo="Zerar histórico" texto="Apaga só o histórico de sincronizações (professor e coordenação). O painel atual fica. Não afeta nada no SGE.">
-            <Botao icone={Trash2} perigo onClick={async () => { if (confirm('Zerar o histórico de sincronizações deste computador? O painel atual e os dados no SGE não são afetados.')) await sge.zerarHistorico(); }}>Zerar</Botao>
+            <Botao icone={Trash2} perigo onClick={async () => { if (await pedirConfirmacao({ titulo: 'Zerar o histórico de sincronizações?', texto: 'Apaga só o histórico deste computador. O painel atual e os dados no SGE não são afetados.', sim: 'Zerar', perigo: true })) await sge.zerarHistorico(); }}>Zerar</Botao>
           </Linha>
           <Linha titulo="Apagar histórico e painel salvo" texto="Não afeta nada no SGE.">
-            <Botao icone={Trash2} perigo onClick={async () => { if (confirm('Apagar o histórico e o painel salvo neste computador?')) await sge.apagarDados(); }}>Apagar</Botao>
+            <Botao icone={Trash2} perigo onClick={async () => { if (await pedirConfirmacao({ titulo: 'Apagar o histórico e o painel salvo?', texto: 'Apaga os dados guardados neste computador. Nada é alterado no SGE.', sim: 'Apagar', perigo: true })) await sge.apagarDados(); }}>Apagar</Botao>
           </Linha>
         </Grupo>
       </>

@@ -45,7 +45,9 @@ async function emParalelo(itens, limite, fn) {
 /** Coordenação: grava a contagem de um tipo de plano no item, com aviso de cobertura e a marca "estimado". */
 function aplicarPlano(it, chave, r) {
   it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
-  if (r.coberturaErro && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = r.coberturaErro;
+  // Motivo de não ter lido (aparece no relatório no lugar de só "Não verificado").
+  const motivo = r.indisponivel ? 'Esta turma não tem esse tipo de plano no SGE.' : r.erro ? `O SGE não respondeu à consulta (${r.erro}).` : r.coberturaErro;
+  if (motivo && it.planos[chave] === null) (it.planosAviso ??= {})[chave] = motivo;
   else if (it.planosAviso?.[chave]) delete it.planosAviso[chave];
   if (r.estimado) (it.planosEstimado ??= {})[chave] = areas.rotuloEstimado(r.estimado);
   if (r.avisoCursando) (it.planosObs ??= {})[chave] = r.avisoCursando; // contado, mas sem o filtro de cursando
