@@ -1,6 +1,7 @@
 # Reformulação do painel e dos widgets
 
 ## Próxima versão: atalhos, Android 17 e Windows
+- [ ] Testar manualmente os widgets Glance (1.2.0, após o PR #73) num aparelho com Android 17. O emulador do GitHub não roda API 37 de forma confiável: o job `ui-previews` pixel_6 (API 37) falhou no PR #73 por problemas do emulador, sem testes executados.
 - [ ] Corrigir extração de datas/horários, seleção de turma/grade e cliques automáticos nos atalhos; testar com DOM semelhante às capturas reais.
 - [ ] Acrescentar diagnóstico de espera do JobScheduler, seleção de contato para compartilhamento e continuidade de navegação no Android 17, com fallback nas versões anteriores.
 - [ ] Preparar executável Windows com painel local, importação de backup e acesso ao SGE, documentando capacidades e limites.
