@@ -1,5 +1,6 @@
 package br.to.seduc.sgediariowidget.data
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -92,5 +93,84 @@ class SgeAreasTest {
         assertEquals("icaro heitor", m["1"])
         assertEquals("vytor gabriel", m["2"])
         assertFalse("3" in m)
+    }
+
+    @Test fun regrasCompartilhadasComOComputador() {
+        val f = Fixtures.json("areas.json")
+
+        val areas = f.getJSONArray("areas")
+        for (i in 0 until areas.length()) {
+            val c = areas.getJSONObject(i)
+            assertEquals(c.getString("componente"), Fixtures.textoOuNulo(c, "esperado"), SgeAreas.area(c.getString("componente")))
+        }
+
+        val projetos = f.getJSONArray("projetoIntegrador")
+        for (i in 0 until projetos.length()) {
+            val c = projetos.getJSONObject(i)
+            assertEquals(c.getString("componente"), c.getBoolean("esperado"), SgeAreas.ehProjetoIntegrador(c.getString("componente")))
+        }
+
+        val referencias = f.getJSONArray("referencia")
+        for (i in 0 until referencias.length()) {
+            val c = referencias.getJSONObject(i)
+            val colegasJson = c.getJSONArray("colegas")
+            val colegas = (0 until colegasJson.length()).map {
+                val o = colegasJson.getJSONObject(it)
+                o.getString("componente") to Fixtures.textoOuNulo(o, "codigo")
+            }
+            val padrao = if (c.has("padrao")) c.getString("padrao") else SgeAreas.BIMESTRAL
+            val esperado = if (c.isNull("esperado")) null else c.getJSONObject("esperado").let {
+                ReferenciaPeriodicidade(Fixtures.textoOuNulo(it, "codigo"), it.getString("base"))
+            }
+            assertEquals(c.optString("nome"), esperado, SgeAreas.escolher(c.getString("componente"), colegas, padrao))
+        }
+
+        val pei = f.getJSONArray("pei")
+        for (i in 0 until pei.length()) {
+            val c = pei.getJSONObject(i)
+            val elegiveisJson = c.getJSONArray("elegiveis")
+            val elegiveis = (0 until elegiveisJson.length()).map {
+                val o = elegiveisJson.getJSONObject(it)
+                SgeAreas.Elegivel(o.getString("codigo"), Fixtures.textoOuNulo(o, "situacao"), Fixtures.textoOuNulo(o, "nome"))
+            }
+            val alunosJson = c.getJSONArray("alunos")
+            val alunos = (0 until alunosJson.length()).map {
+                val o = alunosJson.getJSONObject(it)
+                AlunoDaTurma(o.getString("id"), "", o.getString("nome"), o.getBoolean("cursando"))
+            }
+            val ids = c.optJSONArray("idsConhecidos")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }.orEmpty()
+            val esperadoJson = c.getJSONObject("esperado")
+            val codigos = esperadoJson.getJSONArray("codigos")
+            val esperado = SgeAreas.FiltroPei(
+                (0 until codigos.length()).map { codigos.getString(it) }.toSet(),
+                esperadoJson.getBoolean("conferido"), esperadoJson.getBoolean("formatoConfirmado"),
+            )
+            assertEquals(c.optString("nome"), esperado, SgeAreas.filtrarCursando(elegiveis, alunos, ids, c.optBoolean("formatoConfirmado", false)))
+        }
+
+        val nomes = f.getJSONArray("nomesElegiveis")
+        for (i in 0 until nomes.length()) {
+            val c = nomes.getJSONObject(i)
+            val elegiveisJson = c.getJSONArray("elegiveis")
+            val elegiveis = (0 until elegiveisJson.length()).map {
+                val o = elegiveisJson.getJSONObject(it)
+                SgeAreas.Elegivel(o.getString("codigo"), nome = Fixtures.textoOuNulo(o, "nome"))
+            }
+            val alunosJson = c.getJSONArray("alunos")
+            val alunos = (0 until alunosJson.length()).map {
+                val o = alunosJson.getJSONObject(it)
+                AlunoDaTurma(o.getString("id"), "", o.getString("nome"), true)
+            }
+            val esperadoJson = c.getJSONObject("esperado")
+            val esperado = esperadoJson.keys().asSequence().associateWith { esperadoJson.getString(it) }
+            assertEquals(c.optString("nome"), esperado, SgeAreas.nomesDosElegiveis(elegiveis, alunos))
+        }
+
+        val periodicidades = f.getJSONArray("periodicidade")
+        for (i in 0 until periodicidades.length()) {
+            val c = periodicidades.getJSONObject(i)
+            val form = org.jsoup.Jsoup.parse(c.getString("html"))
+            assertEquals(c.optString("nome"), Fixtures.textoOuNulo(c, "esperado"), SgeParsing.codigoPeriodicidade(form, c.optString("periodicidade", "bimestral")))
+        }
     }
 }

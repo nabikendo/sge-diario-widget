@@ -93,6 +93,11 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+// Testes JVM rodam a partir da raiz do repositório para reutilizar `fixtures/` compartilhadas com o app de computador.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    workingDir = rootProject.projectDir
+}
+
 // Keystore obrigatório em release: verificado no momento da tarefa, não da configuração.
 // O AGP 9 avalia todos os buildTypes na fase de configuração; o require diferido aqui
 // falha alto antes de gravar o APK, sem quebrar assembleDebug em máquina sem keystore.

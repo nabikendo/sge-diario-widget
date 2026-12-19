@@ -45,9 +45,11 @@ O SGE usa o **ano letivo ativo** na barra superior (ex.: "ANO LETIVO: 2026"). O 
 ```
 desktop-next/
 ├─ electron/                 ← processo principal (Node). A interface nunca acessa isto diretamente.
-│  ├─ main.js                ← janelas, bandeja, notificações, IPC, agendamento, fim do dia
+│  ├─ main.js                ← ciclo de vida do app, sincronização automática e fim do dia
+│  ├─ main/                  ← janelas/login, bandeja e notificações, relatórios e pontes IPC
 │  ├─ preload.js             ← ponte mínima: window.sgeDesktop
 │  ├─ motor.js               ← orquestra a leitura e monta os painéis (professor e escola) com cache
+│  ├─ motor/                 ← apoio comum (paralelismo, contagens, Projeto Integrador) e painel da escola
 │  ├─ armazenamento.js       ← config, painéis, históricos, agenda (JSON em userData)
 │  ├─ avisos.js · iconeContador.js · calendario.js   ← regras de avisos, ícone da bandeja, dias sem aula
 │  ├─ escolaVisao.mjs        ← visão da coordenação por período (usada também pela interface)
@@ -55,11 +57,13 @@ desktop-next/
 │  ├─ atualizador.js         ← atualização automática (electron-updater, releases do GitHub)
 │  ├─ nuvem.js · nuvemNucleo.js   ← backup no Google Drive (OAuth + PKCE; núcleo puro e testável)
 │  └─ sge/                   ← tudo que fala com o SGE (cliente, leitor, parsing, janelas)
+│     ├─ leitor.js · leitura/ ← turmas/horário e planos/PEI
+│     └─ parsing.js · parsing/ ← base, turmas, conteúdos, frequência e períodos
 ├─ src/                      ← interface: React 19 + Tailwind 4 (sem Node, sem acesso ao SGE)
-│  ├─ App.jsx · paginas/ (Escola, Semana, Boasvindas, Paginas) · components/ · lib/
+│  ├─ App.jsx · paginas/ (Escola + escola/, Semana, Boasvindas, Paginas + telas do professor) · components/ · lib/
 │  ├─ components/GraficoBarras.jsx   ← gráficos de barras (Recharts, sem animação)
 │  └─ components/Painel.jsx          ← painéis de turma, detalhe e cobrança (Radix Dialog)
-├─ tests/                    ← node --test
+├─ tests/                    ← node --test (inclui os casos compartilhados com o Android em ../fixtures/)
 └─ index.html · vite.config.js · package.json
 ```
 
@@ -68,7 +72,9 @@ desktop-next/
 ```
 npm install
 npm run dev        # Vite + Electron com recarga
-npm test           # testes (parsing, avisos, calendário, nuvem, coordenação)
+npm test           # testes (parsing, avisos, calendário, nuvem, coordenação, regras compartilhadas)
+npm run lint       # verificador automático de qualidade do código
+npm run e2e        # testes de interface no navegador (modo de exemplo)
 npm run build:win    # instalador .exe em release-dist/
 npm run build:linux  # pacotes .deb e .AppImage em release-dist/ (rodar no Linux)
 ```

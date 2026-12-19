@@ -1,0 +1,220 @@
+{
+  "areas": [
+    { "componente": "HISTÓRIA", "esperado": "Ciências Humanas" },
+    { "componente": "Geografia", "esperado": "Ciências Humanas" },
+    { "componente": "Sociologia", "esperado": "Ciências Humanas" },
+    { "componente": "Química", "esperado": "Ciências da Natureza" },
+    { "componente": "Física", "esperado": "Ciências da Natureza" },
+    { "componente": "Ciências", "esperado": "Ciências da Natureza" },
+    { "componente": "Língua Portuguesa", "esperado": "Linguagens" },
+    { "componente": "Língua Inglesa", "esperado": "Linguagens" },
+    { "componente": "Arte", "esperado": "Linguagens" },
+    { "componente": "EDUCAÇÃO FÍSICA", "esperado": "Linguagens" },
+    { "componente": "Matemática", "esperado": "Matemática" },
+    { "componente": "Projeto de Vida", "esperado": null },
+    { "componente": "Eletiva - Robótica", "esperado": null },
+    { "componente": "", "esperado": null },
+    { "componente": "LÍNGUA PORTUGUESA E SUAS LITERATURAS – REDAÇÃO", "esperado": "Linguagens" },
+    { "componente": "Matemática e suas Tecnologias", "esperado": "Matemática" },
+    { "componente": "LETRAMENTO EM LINGUA PORTUGUESA", "esperado": null },
+    { "componente": "Artesanato", "esperado": null }
+  ],
+  "projetoIntegrador": [
+    { "componente": "PROJETO INTEGRADOR", "esperado": true },
+    { "componente": "Projetos Integradores II", "esperado": true },
+    { "componente": "Projeto de Vida", "esperado": false },
+    { "componente": "História", "esperado": false }
+  ],
+  "referencia": [
+    {
+      "nome": "colega da mesma área em ordem alfabética",
+      "componente": "História",
+      "colegas": [
+        { "componente": "Matemática", "codigo": "1" },
+        { "componente": "Sociologia", "codigo": "4" },
+        { "componente": "Geografia", "codigo": "3" },
+        { "componente": "Filosofia", "codigo": null }
+      ],
+      "esperado": { "codigo": "3", "base": "Geografia" }
+    },
+    {
+      "nome": "ordem alfabética entre dois colegas válidos",
+      "componente": "História",
+      "colegas": [
+        { "componente": "Geografia", "codigo": "3" },
+        { "componente": "Filosofia", "codigo": "2" }
+      ],
+      "esperado": { "codigo": "2", "base": "Filosofia" }
+    },
+    {
+      "nome": "sem colega na área usa a bimestral",
+      "componente": "Física",
+      "colegas": [
+        { "componente": "Matemática", "codigo": "1" },
+        { "componente": "Geografia", "codigo": "3" }
+      ],
+      "esperado": { "codigo": null, "base": "bimestral" }
+    },
+    {
+      "nome": "sem colega na área usa a padrão informada (PEI)",
+      "componente": "Física",
+      "colegas": [],
+      "padrao": "semestral",
+      "esperado": { "codigo": null, "base": "semestral" }
+    },
+    {
+      "nome": "fora da BNCC não escolhe referência",
+      "componente": "Projeto de Vida",
+      "colegas": [
+        { "componente": "Matemática", "codigo": "1" }
+      ],
+      "esperado": null
+    },
+    {
+      "nome": "o próprio componente nunca é referência",
+      "componente": "Geografia",
+      "colegas": [
+        { "componente": "GEOGRAFIA", "codigo": "3" }
+      ],
+      "esperado": { "codigo": null, "base": "bimestral" }
+    }
+  ],
+  "pei": [
+    {
+      "nome": "só estudantes cursando contam; quem não aparece no diário não conta",
+      "elegiveis": [
+        { "codigo": "10" },
+        { "codigo": "11" },
+        { "codigo": "12" },
+        { "codigo": "13" }
+      ],
+      "alunos": [
+        { "id": "10", "nome": "Ana", "cursando": true },
+        { "id": "11", "nome": "Bia", "cursando": false },
+        { "id": "12", "nome": "Caio", "cursando": true }
+      ],
+      "esperado": { "codigos": ["10", "12"], "conferido": true, "formatoConfirmado": true }
+    },
+    {
+      "nome": "situação enviada pelo SGE filtra; sem diário não filtra",
+      "elegiveis": [
+        { "codigo": "1", "situacao": "Cursando" },
+        { "codigo": "2", "situacao": "Transferido" }
+      ],
+      "alunos": [],
+      "esperado": { "codigos": ["1"], "conferido": false, "formatoConfirmado": false }
+    },
+    {
+      "nome": "transferida sozinha não conta quando o formato está confirmado",
+      "elegiveis": [
+        { "codigo": "900" }
+      ],
+      "alunos": [
+        { "id": "1", "nome": "Ana", "cursando": true },
+        { "id": "2", "nome": "Bia", "cursando": true }
+      ],
+      "formatoConfirmado": true,
+      "esperado": { "codigos": [], "conferido": true, "formatoConfirmado": true }
+    },
+    {
+      "nome": "estudante de PEI já cadastrado confirma o formato dos códigos",
+      "elegiveis": [
+        { "codigo": "900" }
+      ],
+      "alunos": [
+        { "id": "1", "nome": "Ana", "cursando": true },
+        { "id": "2", "nome": "Bia", "cursando": true }
+      ],
+      "idsConhecidos": ["2"],
+      "esperado": { "codigos": [], "conferido": true, "formatoConfirmado": true }
+    },
+    {
+      "nome": "sem confirmação, código que não bate conta como antes e não zera",
+      "elegiveis": [
+        { "codigo": "900" },
+        { "codigo": "901" }
+      ],
+      "alunos": [
+        { "id": "1", "nome": "Ana", "cursando": true },
+        { "id": "2", "nome": "Bia", "cursando": true }
+      ],
+      "esperado": { "codigos": ["900", "901"], "conferido": false, "formatoConfirmado": false }
+    },
+    {
+      "nome": "código diferente, mas o SGE manda o nome: casa pelo nome",
+      "elegiveis": [
+        { "codigo": "900", "nome": "ANA" },
+        { "codigo": "901", "nome": "Carla" }
+      ],
+      "alunos": [
+        { "id": "1", "nome": "Ana", "cursando": true },
+        { "id": "2", "nome": "Bia", "cursando": true }
+      ],
+      "esperado": { "codigos": ["900"], "conferido": true, "formatoConfirmado": false }
+    },
+    {
+      "nome": "nenhum elegível: lista vazia e filtro conferido",
+      "elegiveis": [],
+      "alunos": [
+        { "id": "1", "nome": "Ana", "cursando": true }
+      ],
+      "esperado": { "codigos": [], "conferido": true, "formatoConfirmado": false }
+    }
+  ],
+  "nomesElegiveis": [
+    {
+      "nome": "nome do SGE ou do Diário de Classe, normalizado",
+      "elegiveis": [
+        { "codigo": "1", "nome": "Ícaro  Heitor" },
+        { "codigo": "2" },
+        { "codigo": "3" }
+      ],
+      "alunos": [
+        { "id": "2", "nome": "VYTOR GABRIEL" }
+      ],
+      "esperado": { "1": "icaro heitor", "2": "vytor gabriel" }
+    },
+    {
+      "nome": "nome em branco no SGE cai para o Diário de Classe",
+      "elegiveis": [
+        { "codigo": "2", "nome": "   " }
+      ],
+      "alunos": [
+        { "id": "2", "nome": "Vytor Gabriel" }
+      ],
+      "esperado": { "2": "vytor gabriel" }
+    }
+  ],
+  "periodicidade": [
+    {
+      "nome": "bimestral pelo seletor do formulário",
+      "html": "<select id=\"TipoPeriodicidade\"><option value=\"\">Selecione</option><option value=\"1\">Mensal</option><option value=\"3\">Bimestral</option></select>",
+      "periodicidade": "bimestral",
+      "esperado": "3"
+    },
+    {
+      "nome": "campo sem select não tem código",
+      "html": "<input id=\"TipoPeriodicidade\" value=\"2\">",
+      "periodicidade": "bimestral",
+      "esperado": null
+    },
+    {
+      "nome": "semestral pelo seletor do formulário",
+      "html": "<select id=\"TipoPeriodicidade\"><option value=\"\">Selecione</option><option value=\"6\">Semestral</option></select>",
+      "periodicidade": "semestral",
+      "esperado": "6"
+    },
+    {
+      "nome": "periodicidade ausente no seletor",
+      "html": "<select id=\"TipoPeriodicidade\"><option value=\"\">Selecione</option><option value=\"3\">Bimestral</option></select>",
+      "periodicidade": "semestral",
+      "esperado": null
+    },
+    {
+      "nome": "seletor identificado pelo name",
+      "html": "<select name=\"TipoPeriodicidadeId\"><option value=\"4\">Trimestral</option></select>",
+      "periodicidade": "trimestral",
+      "esperado": "4"
+    }
+  ]
+}

@@ -22,4 +22,20 @@ class SgeCalendarioTest {
         assertTrue(SgeCalendario.util(LocalDate.of(2027, 3, 3)))     // fora do período lido: aproximação
         assertEquals(2, SgeCalendario.diasUteisEntre(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 16)))
     }
+
+    @Test fun regrasDeCalendarioCompartilhadasComOComputador() {
+        val f = Fixtures.json("calendario.json")
+        val pascoa = f.getJSONArray("pascoa")
+        for (i in 0 until pascoa.length()) {
+            val c = pascoa.getJSONObject(i)
+            assertEquals(c.getInt("ano").toString(), LocalDate.parse(c.getString("data")), SgeCalendario.pascoa(c.getInt("ano")))
+        }
+        val feriados = f.getJSONArray("feriados")
+        for (i in 0 until feriados.length()) {
+            val c = feriados.getJSONObject(i)
+            val datas = c.getJSONArray("datas")
+            val esperado = (0 until datas.length()).map { LocalDate.parse(datas.getString(it)) }.toSet()
+            assertEquals("Feriados ${c.getInt("ano")}", esperado, SgeCalendario.feriados(c.getInt("ano")))
+        }
+    }
 }

@@ -19,7 +19,7 @@ object SgeCalendario {
     }
     fun feriados(ano: Int): Set<LocalDate> = cache.getOrPut(ano) {
         val p = pascoa(ano)
-        val fixos = listOf(1 to 1, 18 to 3, 21 to 4, 1 to 5, 7 to 9, 5 to 10, 12 to 10, 2 to 11, 15 to 11, 20 to 11, 25 to 12)
+        val fixos = listOf(1 to 1, 18 to 3, 21 to 4, 1 to 5, 7 to 9, 8 to 9, 5 to 10, 12 to 10, 2 to 11, 15 to 11, 20 to 11, 25 to 12)
             .map { (dia, mes) -> LocalDate.of(ano, mes, dia) }
         (fixos + listOf(p.minusDays(48), p.minusDays(47), p.minusDays(2), p.plusDays(60))).toSet()
     }

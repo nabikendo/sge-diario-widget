@@ -126,4 +126,26 @@ class SgeParsingTest {
         val c = SgeParsing.pendenciasCoordenacao(html, LocalDate.of(2026, 11, 20))
         assertEquals(listOf("2026-11-05 07:50", "2026-11-06 07:00"), c.map { "${it.data} ${it.hora}" })
     }
+
+    @Test fun regrasDePeriodoCompartilhadasComOComputador() {
+        val f = Fixtures.json("periodos.json")
+        val janelas = f.getJSONArray("janelas")
+        for (i in 0 until janelas.length()) {
+            val c = janelas.getJSONObject(i)
+            val r = SgeParsing.janelaOuNull(c.getString("descricao"), c.getString("codigo"), c.getInt("ano"))
+            if (c.isNull("esperado")) {
+                assertNull("${c.getString("descricao")} (${c.getString("codigo")})", r)
+            } else {
+                val e = c.getJSONObject("esperado")
+                assertEquals("${c.getString("descricao")} (${c.getString("codigo")})",
+                    LocalDate.parse(e.getString("inicio")) to LocalDate.parse(e.getString("fim")), r)
+            }
+        }
+        val bimestres = f.getJSONArray("bimestres")
+        for (i in 0 until bimestres.length()) {
+            val c = bimestres.getJSONObject(i)
+            if (c.isNull("esperado")) assertNull(c.getString("descricao"), SgeParsing.numeroBimestre(c.getString("descricao")))
+            else assertEquals(c.getString("descricao"), c.getInt("esperado"), SgeParsing.numeroBimestre(c.getString("descricao")))
+        }
+    }
 }

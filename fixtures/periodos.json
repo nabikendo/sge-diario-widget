@@ -1,0 +1,31 @@
+{
+  "janelas": [
+    { "descricao": "Novembro", "codigo": "202611", "ano": 2026, "esperado": { "inicio": "2026-11-01", "fim": "2026-11-30" } },
+    { "descricao": "Julho de 2026", "codigo": "202607", "ano": 2026, "esperado": { "inicio": "2026-07-01", "fim": "2026-07-31" } },
+    { "descricao": "Jun/2026", "codigo": "5", "ano": 2026, "esperado": { "inicio": "2026-06-01", "fim": "2026-06-30" } },
+    { "descricao": "06/2026", "codigo": "5", "ano": 2026, "esperado": { "inicio": "2026-06-01", "fim": "2026-06-30" } },
+    { "descricao": "Período letivo", "codigo": "202606", "ano": 2026, "esperado": { "inicio": "2026-06-01", "fim": "2026-06-30" } },
+    { "descricao": "13ª Semana de 2026", "codigo": "202613", "ano": 2026, "esperado": { "inicio": "2026-03-23", "fim": "2026-03-29" } },
+    { "descricao": "6ª Semana de 2026", "codigo": "202606", "ano": 2026, "esperado": { "inicio": "2026-02-02", "fim": "2026-02-08" } },
+    { "descricao": "60ª Semana de 2026", "codigo": "202660", "ano": 2026, "esperado": null },
+    { "descricao": "2º Semestre", "codigo": "2", "ano": 2026, "esperado": { "inicio": "2026-07-01", "fim": "2026-12-31" } },
+    { "descricao": "Segundo Semestre", "codigo": "1", "ano": 2026, "esperado": { "inicio": "2026-07-01", "fim": "2026-12-31" } },
+    { "descricao": "01/08/2026 a 30/09/2026", "codigo": "9", "ano": 2026, "esperado": { "inicio": "2026-08-01", "fim": "2026-09-30" } },
+    { "descricao": "26/10 a 01/11", "codigo": "9", "ano": 2026, "esperado": { "inicio": "2026-10-26", "fim": "2026-11-01" } },
+    { "descricao": "1ª Quinzena [02/02 a 16/02 de 2026 - 11 dias letivos]", "codigo": "1", "ano": 2026, "esperado": { "inicio": "2026-02-02", "fim": "2026-02-16" } },
+    { "descricao": "Período especial", "codigo": "77", "ano": 2026, "esperado": null },
+    { "descricao": "Período especial", "codigo": "19", "ano": 2026, "esperado": null }
+  ],
+  "bimestres": [
+    { "descricao": "1º Bimestre", "esperado": 1 },
+    { "descricao": "2ª bimestre", "esperado": 2 },
+    { "descricao": "Bimestre 3", "esperado": 3 },
+    { "descricao": "IV Bimestre", "esperado": 4 },
+    { "descricao": "Quarto Bimestre", "esperado": 4 },
+    { "descricao": "3o bim.", "esperado": 3 },
+    { "descricao": "Bimestre - 2", "esperado": 2 },
+    { "descricao": "Bimestre I", "esperado": 1 },
+    { "descricao": "Período especial", "esperado": null },
+    { "descricao": "5º Bimestre", "esperado": null }
+  ]
+}
