@@ -22,3 +22,23 @@ SGE Diário 2.22.0
 
 ### Android
 - **Dias úteis pelo calendário da escola:** quando o app já leu o Calendário Escolar do SGE, a contagem de dias úteis (mapa de dias e relatório em tabela) segue esse calendário, com recessos e sábados letivos. Sem ele, continua a conta aproximada.
+
+---
+
+### Itens 1, 2 e 3 — em andamento (status atual)
+
+**1) Atalhos e Android 17** — já estão no app:
+- Atalhos na tela inicial do Android: Meu diário, Sincronizar, Coordenação e Relatório.
+- Diagnóstico de espera do JobScheduler no Android 17 (motivos como rede, carregamento e bateria).
+- Seleção de contato para compartilhar o relatório em PDF.
+- Continuidade de navegação (handoff): abre direto na tela da turma e módulo escolhidos.
+- Ainda falta: testar em um aparelho ou emulador real e com capturas reais da tela do SGE.
+
+**2) Executável para Windows (instalador .exe)** — a configuração já está pronta:
+- electron-builder com NSIS, ícone do app, atalho na área de trabalho e no menu Iniciar.
+- Capacidades previstas: painel local, importação de backup e acesso ao SGE.
+- Limite neste ambiente: não foi possível gerar o .exe porque falta o `makensis` (NSIS), que precisa ser instalado no computador onde o instalador será produzido. Não testado em Windows real.
+
+**3) Ferramentas do dia a dia do professor** — parte já pronta:
+- Coluna "Hoje" na Home, com as aulas de hoje e de amanhã e o que falta em cada uma.
+- Ainda falta (aguardando amostra real da tela do SGE): seletor de ano e atalho direto por turma/data, porque a URL e o ano letivo não são preservados pelo leitor atual do app.
