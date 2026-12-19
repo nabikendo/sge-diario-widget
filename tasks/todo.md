@@ -93,6 +93,7 @@ A correção dos períodos continua adiada por solicitação do usuário; não s
 - [x] Tile do Painel rápido e shortcut launcher “Meu diário”; tablet lado a lado já existia.
 - [x] Testes JVM para ranking, lembrete, horário e parser contra zero falso.
 - [ ] Seletor de ano, atalho turma/data e widget Hoje: aguardam amostra da tela/agenda real do SGE, porque a URL/ano e o dia/horário não estão preservados pelo parser atual.
+  - 2026-12-19: captura do seletor "Ano letivo" (2027, 2026, 2025, 2024, Todos) recebida. Ela mostra só a interface: não revela se a troca de ano altera a requisição. O quadro de horário hoje envia `dataReferencia` = hoje (`SgeReadClient.kt`, `QuadroHorarioProfessor`). Falta o HTML da página depois de trocar o ano ou a requisição capturada (endpoint e parâmetros) para decidir a mudança.
 - [ ] Envio semanal automático de PDF: aguarda destinatário e canal definidos; os relatórios atuais permanecem locais e são compartilhados pela pessoa usuária.
 - [ ] Build e testes finais no GitHub Actions para esta branch de teste.
 
