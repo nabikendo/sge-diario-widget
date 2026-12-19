@@ -96,6 +96,9 @@ export function FrequenciaEntreComponentes({ sincronizando }) {
   const visiveis = itens.filter((i) => !tipo || i.tipo === tipo);
   const grupos = useMemo(() => agruparConsistencia(visiveis, dados?.bimestres ?? []), [visiveis, dados?.bimestres]);
   const incompletas = (dados?.turmas ?? []).filter((t) => t.erro || t.falhas?.length);
+  const justificativas = (dados?.turmas ?? []).flatMap((t) => t.justificativas ?? []);
+  const pendentes = justificativas.filter((j) => j.situacao !== 'JUSTIFICADA');
+  const justificadasCount = justificativas.filter((j) => j.situacao === 'JUSTIFICADA').length;
   const alternar = (k) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const texto = () => [
     `Frequência entre componentes · ${brData(dados.inicio)} a ${brData(dados.fim)}`,
@@ -129,6 +132,30 @@ export function FrequenciaEntreComponentes({ sincronizando }) {
         </div>
         {dados && <p className="mt-3 text-xs text-tinta-suave">Consultado {tempoRelativo(dados.geradoEm)}: {brData(dados.inicio)} a {brData(dados.fim)}. Mês e bimestre demoram mais.</p>}
       </section>
+
+      {justificativas.length > 0 && (
+        <section className="vidro space-y-3 rounded-3xl p-5">
+          <header className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold">Faltas e justificativas</h2>
+            <span className="text-xs text-tinta-suave">{plural(pendentes.length, 'dia sem justificativa', 'dias sem justificativa')} · {plural(justificadasCount, 'dia justificado', 'dias justificados')}</span>
+          </header>
+          {pendentes.length === 0 ? (
+            <p className="text-sm text-tinta-suave">Todas as faltas do período já têm justificativa lançada.</p>
+          ) : (
+            <ul className="divide-y divide-tinta/5 text-sm">
+              {pendentes.map((j) => (
+                <li key={`${j.turmaId}|${j.alunoId}|${j.data}`} className="py-2">
+                  <b>{brData(j.data)}</b> · {j.aluno} <span className="text-tinta-suave">· {j.turma.split('/')[0]}</span>
+                  <div className="text-xs text-tinta-suave">
+                    Sem justificativa em {j.pendentes.map(rotuloAula).join(', ')}
+                    {j.justificadas.length > 0 && <> · justificada em {j.justificadas.map(rotuloAula).join(', ')}</>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {itens.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">

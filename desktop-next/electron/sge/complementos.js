@@ -188,6 +188,34 @@ function analisarConsistencia(turmaId, turma, marcas) {
   return r.sort((a, b) => ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo) || a.data.localeCompare(b.data) || a.aluno.localeCompare(b.aluno));
 }
 
+const SITUACOES_JUSTIFICATIVA = { PENDENTE: 0, PARCIAL: 1, JUSTIFICADA: 2 };
+
+/**
+ * Faltas por estudante e dia, conforme o lançamento de justificativa no Diário de Classe:
+ * F = falta sem justificativa; J = justificada; A = abonada (tratada como justificada).
+ * PENDENTE: só faltas. JUSTIFICADA: só J/A. PARCIAL: parte das aulas do dia ainda sem justificativa.
+ */
+function analisarJustificativas(turmaId, turma, marcas) {
+  const grupos = new Map();
+  for (const m of marcas) {
+    if (m.marca === '*') continue;
+    const k = `${m.alunoId}|${m.data}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(m);
+  }
+  const aulas = (lista) => [...new Map(lista.map((a) => [`${a.componente}|${a.aula}`, { componente: a.componente, aula: a.aula }])).values()]
+    .sort((a, b) => a.componente.localeCompare(b.componente) || a.aula - b.aula);
+  const r = [];
+  for (const dia of grupos.values()) {
+    const pendentes = aulas(dia.filter((m) => m.marca === 'F'));
+    const justificadas = aulas(dia.filter((m) => m.marca === 'J' || m.marca === 'A'));
+    if (!pendentes.length && !justificadas.length) continue;
+    const situacao = !justificadas.length ? 'PENDENTE' : !pendentes.length ? 'JUSTIFICADA' : 'PARCIAL';
+    r.push({ turmaId, turma, alunoId: dia[0].alunoId, aluno: dia[0].aluno, data: dia[0].data, situacao, pendentes, justificadas });
+  }
+  return r.sort((a, b) => SITUACOES_JUSTIFICATIVA[a.situacao] - SITUACOES_JUSTIFICATIVA[b.situacao] || a.data.localeCompare(b.data) || a.aluno.localeCompare(b.aluno));
+}
+
 /** Janela do período: semana (últimos 7 dias), mês atual ou bimestre (cai para o mês sem as datas). */
 function janelaConsistencia(periodo, hoje, bimestre) {
   const d = new Date(`${hoje}T12:00:00`);
@@ -200,5 +228,5 @@ function janelaConsistencia(periodo, hoje, bimestre) {
 
 module.exports = {
   resumoRegistros, resumoDoComponente, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
-  periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
+  periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, analisarJustificativas, janelaConsistencia, TIPOS,
 };

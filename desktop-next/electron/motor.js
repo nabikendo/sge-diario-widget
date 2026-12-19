@@ -462,8 +462,9 @@ function verificarFrequencia(aoProgresso = () => {}) {
         const itens = C.analisarConsistencia(t.v, t.t, marcas).map((i) => ({
           ...i, destoantes: i.destoantes.map((a) => ({ ...a, professor: professorDe.get(P.chaveVinculo(t.v, a.componente)) ?? null })),
         }));
-        r = { id: t.v, nome: t.t, componentes: comps.length, falhas, itens, erro: comps.length ? null : 'O SGE não listou componentes no Diário de Classe.' };
-      } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { id: t.v, nome: t.t, componentes: 0, falhas: [], itens: [], erro: e.message }; }
+        const justificativas = C.analisarJustificativas(t.v, t.t, marcas);
+        r = { id: t.v, nome: t.t, componentes: comps.length, falhas, itens, justificativas, erro: comps.length ? null : 'O SGE não listou componentes no Diário de Classe.' };
+      } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { id: t.v, nome: t.t, componentes: 0, falhas: [], itens: [], justificativas: [], erro: e.message }; }
       aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas: ++feitas, total });
       return r;
     });
