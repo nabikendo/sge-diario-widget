@@ -205,3 +205,28 @@ test('ajuda: aviso depois de atualizar, perguntas, atalhos, novidades e copiar o
   assert.deepEqual(pagina.erros, []);
   await contexto.close();
 });
+
+test('atalhos e busca do topo: Ctrl+, abre as Configurações; a busca de uma disciplina leva às turmas filtradas', async () => {
+  const pagina = await abrir('#semana');
+  await pagina.getByPlaceholder('Buscar turma ou disciplina').fill('Química');
+  await pagina.waitForTimeout(300);
+  assert.equal((await titulo(pagina).textContent()).trim(), 'Turmas', 'a busca não levou para Turmas');
+  const cartoes = await pagina.locator('main button[aria-label^="Turma "]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+  assert.ok(cartoes.length > 0, 'nenhuma turma de Química apareceu');
+  assert.ok(cartoes.every((rotulo) => /Química/.test(rotulo)), `turmas de outras disciplinas ficaram na lista: ${cartoes.join(' | ')}`);
+  await pagina.getByPlaceholder('Buscar turma ou disciplina').fill('');
+  await pagina.keyboard.press('Control+,');
+  await pagina.waitForTimeout(300);
+  assert.equal((await titulo(pagina).textContent()).trim(), 'Configurações', 'Ctrl+, não abriu as Configurações');
+  semErros(pagina, 'atalhos');
+  await pagina.close();
+});
+
+test('lançar aula: a tela abre sem escolher turma, com conteúdo na tela e sem erro', async () => {
+  const pagina = await abrir('#lancar');
+  assert.equal((await titulo(pagina).textContent()).trim(), 'Lançar aula');
+  await pagina.locator('main').getByText(/.{20,}/).first().waitFor({ timeout: 12000 });
+  await semRolagemLateral(pagina, 'Lançar aula');
+  semErros(pagina, 'lançar aula');
+  await pagina.close();
+});
