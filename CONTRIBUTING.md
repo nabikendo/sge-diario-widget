@@ -1,0 +1,51 @@
+# Guia de Contribuição - SGE Diário
+
+Obrigado pelo interesse em contribuir com o SGE Diário! Este projeto visa auxiliar professores e coordenações da Seduc-TO a gerenciar suas pendências no SGE 3.0 de forma eficiente, segura e *offline-first*.
+
+## 🛠️ Configuração do Ambiente
+
+### Android (Kotlin / Jetpack Compose)
+1. Clone o repositório: `git clone https://github.com/nabikendo/sge-diario-widget.git`
+2. Abra a pasta raiz no **Android Studio**.
+3. Sincronize o projeto com os arquivos Gradle.
+4. Para testes locais sem depender do SGE real, use os testes JVM em `app/src/test/java/`. Ainda não existe uma pasta de mocks separada para o Android.
+
+### Desktop (Electron / React / Node.js)
+1. Navegue até a pasta `desktop-next` (a versão ativa e recomendada).
+2. Execute `npm install`.
+3. Para desenvolvimento: `npm run dev`.
+4. Para build: `npm run build:win` (instalador `.exe`) ou `npm run build:linux` (`.deb` e `.AppImage`). Para só a interface, use `npm run build:ui`. Consulte `README.md` da pasta para detalhes por sistema operacional.
+
+## 📐 Padrões de Código e Lições Aprendidas
+
+Antes de abrir um Pull Request, consulte obrigatoriamente o arquivo [`tasks/lessons.md`](tasks/lessons.md). Alguns pontos críticos de atenção:
+- **Kotlin/Jsoup**: Sempre converta `org.jsoup.select.Elements` para `.toList()` antes de usar `.filter { }`, para evitar chamar o método Java `filter(NodeFilter)` por engano.
+- **Android Intents**: Ao usar `Intent.setClipData`, faça isso dentro de um bloco `apply { }` antes de definir flags ou iniciar a atividade, pois o método não retorna o `Intent`.
+- **Sessão**: Ao sair do app, cancele as consultas pendentes e invalide a sessão *antes* de limpar os cookies. Blocos `finally` não canceláveis não devem restaurar cookies de sessões anteriores.
+
+## 🧪 Testes
+
+Não aceitamos PRs que quebrem os testes existentes. O projeto possui:
+- **Testes JVM (Android)**: Em `app/src/test/java/`, para lógica de negócio e parsers. Rodam rapidamente, sem emulador.
+- **Testes do Desktop**: Em `desktop-next/tests/*.test.js`, com o runner nativo do Node.
+- **Testes de Interface (UI)**: No Android, testes Compose em `app/src/androidTest/`. No Desktop, testes end-to-end com Playwright em `desktop-next/tests/e2e/`.
+- **Parsers e HTML do SGE**: O parser deve ser testado contra arquivos HTML estáticos que simulam o SGE, garantindo que mudanças no site oficial não quebrem o app silenciosamente. Hoje esses arquivos ainda não estão versionados no repositório; ao mexer em parser, inclua um HTML de exemplo junto com o teste.
+
+Execute os testes localmente:
+- Android: `./gradlew test` ainda não funciona no repositório, porque o Gradle Wrapper não está versionado. Rode os testes do módulo `app` pelo Android Studio.
+- Desktop: `npm run test` (na pasta `desktop-next`). Para os testes de interface, `npm run e2e`, com `--trace off` se quiser evitar traces.
+
+## 📝 Processo de Pull Request
+
+1. Crie uma branch descritiva: `fix/parser-agenda` ou `feat/widget-hoje`.
+2. Faça commits atômicos e com mensagens claras (preferencialmente em português).
+3. Confira o estilo do código existente. O projeto ainda não tem ktlint nem ESLint configurados.
+4. Abra o PR descrevendo o que foi resolvido e como testar a mudança.
+
+## 🔒 Segurança e Privacidade
+
+- **Nunca** armazene senhas dos usuários. Apenas tokens de sessão temporários.
+- Dados de estudantes devem ser tratados com sigilo. Evite logs (`Log.d`, `console.log`) que exponham nomes, turmas ou notas em builds de produção.
+- Qualquer nova funcionalidade de armazenamento local deve considerar a criptografia (ex: AndroidX Security).
+
+Dúvidas? Abra uma *Issue* com a label `question` antes de começar a codificar.
