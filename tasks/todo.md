@@ -94,6 +94,7 @@ A correção dos períodos continua adiada por solicitação do usuário; não s
 - [x] Testes JVM para ranking, lembrete, horário e parser contra zero falso.
 - [ ] Seletor de ano, atalho turma/data e widget Hoje: aguardam amostra da tela/agenda real do SGE, porque a URL/ano e o dia/horário não estão preservados pelo parser atual.
   - 2026-12-19: captura do seletor "Ano letivo" (2027, 2026, 2025, 2024, Todos) recebida. Ela mostra só a interface: não revela se a troca de ano altera a requisição. O quadro de horário hoje envia `dataReferencia` = hoje (`SgeReadClient.kt`, `QuadroHorarioProfessor`). Falta o HTML da página depois de trocar o ano ou a requisição capturada (endpoint e parâmetros) para decidir a mudança.
+  - 2026-12-19, HTML salvo da home do SGE recebido: o seletor é `#AnoLetivoSelecionadoId` (input hidden), com `a.anoLetivoSelecionado[data-id]`: 4 = 2027, 3 = 2026, 2 = 2025, 1 = 2024, vazio = Todos. A página salva está com 2025 (id 2). O handler de troca fica em JS externo que não veio no HTML, e o HTML não contém dados do quadro de horário. Falta o JS da página (pasta `_files`) ou a requisição feita ao trocar o ano.
 - [ ] Envio semanal automático de PDF: aguarda destinatário e canal definidos; os relatórios atuais permanecem locais e são compartilhados pela pessoa usuária.
 - [ ] Build e testes finais no GitHub Actions para esta branch de teste.
 
