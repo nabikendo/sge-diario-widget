@@ -4,10 +4,6 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'app/**'
-      - 'AndroidManifest.xml'
-      - '*.gradle.kts'
-      - 'gradle.properties'
       - 'release/versao.txt'
       - '.github/workflows/release-estavel.yml'
   workflow_dispatch:
