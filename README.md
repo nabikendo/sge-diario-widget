@@ -102,3 +102,9 @@ Ferramentas de apoio ficam em [ferramentas/](ferramentas/): a extração da [Mat
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
+
+## Status do Projeto
+
+Este projeto está em **manutenção**. As funcionalidades principais estão completas e o app está seguro para uso em produção.
+
+Melhorias futuras estão listadas nas [issues](https://github.com/nabikendo/sge-diario-widget/issues) do repositório.
