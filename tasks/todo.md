@@ -92,7 +92,7 @@ A correção dos períodos continua adiada por solicitação do usuário; não s
 - [x] PDF adaptado ao modelo anexado: metadados, prazo, coluna Feito, observações e destaque de mais de 100 dias úteis aproximados.
 - [x] Tile do Painel rápido e shortcut launcher “Meu diário”; tablet lado a lado já existia.
 - [x] Testes JVM para ranking, lembrete, horário e parser contra zero falso.
-- [ ] Seletor de ano, atalho turma/data e widget Hoje: aguardam amostra da tela/agenda real do SGE, porque a URL/ano e o dia/horário não estão preservados pelo parser atual.
+- [x] Seletor de ano, atalho turma/data e widget Hoje: resolvido em 2026-12-19. O seletor "Ano letivo" troca o ano por POST em `/home/ChangeAnoLetivoSelecionado` (guarda o ano na sessão do servidor; a página recarrega). O quadro de horário (`/HorarioDeAulaDoProfessor/QuadroHorarioProfessor`) recebe `dataReferencia`, `tipo`, `colaboradorId`, `escolaId`, `turno` e `somenteConflitos`, sem parâmetro de ano. Testado nas sessões 2025 e 2026 com as mesmas datas: a resposta não muda com o ano da sessão; datas de 2026 trazem quadro e datas de 2025 vêm vazias nas duas. Ressalva: não havia aula de 2025 para este professor, então não foi possível testar um quadro de 2025 de fato. Conclusão: a data é que decide o quadro, e o app já envia a data de hoje. Nenhuma mudança é necessária no quadro para respeitar o ano; para ver outro ano, basta enviar a `dataReferencia` correspondente.
 - [ ] Envio semanal automático de PDF: aguarda destinatário e canal definidos; os relatórios atuais permanecem locais e são compartilhados pela pessoa usuária.
 - [ ] Build e testes finais no GitHub Actions para esta branch de teste.
 
