@@ -1,0 +1,330 @@
+name: Release estável
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'AndroidManifest.xml'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'release/versao.txt'
+      - '.github/workflows/release-estavel.yml'
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão (ex.: 2.5.16)'
+        required: true
+      somente_teste_fechado:
+        description: 'Executar apenas o envio para o teste fechado'
+        type: boolean
+        default: false
+      somente_desktop:
+        description: 'Versão só do desktop: não gera o APK nem envia à Play Store'
+        type: boolean
+        default: false
+      incluir_mac:
+        description: 'Gerar também os .dmg do Mac (a fila de macOS do GitHub pode demorar)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sge-release-estavel
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    runs-on: ubuntu-22.04
+    outputs:
+      numero: ${{ steps.versao.outputs.numero }}
+      estavel: ${{ steps.versao.outputs.estavel }}
+      android: ${{ steps.versao.outputs.android }}
+      anterior: ${{ steps.versao.outputs.anterior }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Definir versão
+        id: versao
+        env:
+          SGE_VERSAO_MANUAL: ${{ inputs.versao }}
+          SGE_SOMENTE_TESTE_FECHADO: ${{ inputs.somente_teste_fechado }}
+          SGE_SOMENTE_DESKTOP: ${{ inputs.somente_desktop }}
+          SGE_COMMIT_ANTERIOR: ${{ github.event.before }}
+        run: |
+          SGE_VERSAO="${SGE_VERSAO_MANUAL:-$(cat release/versao.txt)}"
+          [[ "$SGE_VERSAO" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Versão inválida.'; exit 1; }
+          echo "numero=$SGE_VERSAO" >> "$GITHUB_OUTPUT"
+          estavel=false
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$SGE_SOMENTE_TESTE_FECHADO" != true ]]; then
+              estavel=true; echo "estavel=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            alteracoes=$(git diff --name-only "$SGE_COMMIT_ANTERIOR" "$GITHUB_SHA" -- release/versao.txt)
+            if [[ -n "$alteracoes" ]]; then
+              estavel=true; echo "estavel=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          # O app Android só é gerado e enviado à Play Store quando o código Android mudou desde a última versão publicada.
+          anterior=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v$SGE_VERSAO" | head -1)
+          echo "anterior=$anterior" >> "$GITHUB_OUTPUT"
+          # Versão estável nova: compara com a anterior. Fora dela (merge comum), a versão do versao.txt
+          # já foi publicada; compara com a tag dela, senão todo merge parece ter mudado o Android.
+          base="$anterior"
+          if [[ "$estavel" != true ]] && git rev-parse -q --verify "refs/tags/v$SGE_VERSAO" > /dev/null; then
+            base="v$SGE_VERSAO"
+          fi
+          if [[ ( "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SGE_SOMENTE_DESKTOP" != true ) || -z "$base" ]]; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$(git diff --name-only "$base" "$GITHUB_SHA" -- app AndroidManifest.xml '*.gradle.kts' gradle.properties gradle scripts/metadata-atualizacao.py)" ]]; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+            echo "Android sem mudanças desde $base: APK e Play Store ficam de fora."
+          fi
+  desktop:
+    needs: versao
+    if: github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configuração do Google (backup no Drive)
+        working-directory: desktop-next
+        shell: pwsh
+        run: |
+          '{"segredo":"' + $env:GOOGLE_CLIENT_SECRET + '"}' | Set-Content -NoNewline electron/google.segredo.json
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      - name: Instalar, testar e compilar Windows
+        working-directory: desktop-next
+        run: |
+          npm version "$env:SGE_VERSAO" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:win
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+          # Assinatura digital: cadastre os segredos WIN_CSC_LINK (.pfx em base64) e WIN_CSC_KEY_PASSWORD. Sem eles, o instalador sai sem assinatura.
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-estavel
+          # Instalador + dados da atualização automática (latest.yml e blockmap).
+          path: |
+            desktop-next/release-dist/SGE-Diario-Desktop-Setup-*.exe
+            desktop-next/release-dist/SGE-Diario-Desktop-Setup-*.exe.blockmap
+            desktop-next/release-dist/latest.yml
+  desktop-linux:
+    needs: versao
+    if: github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configuração do Google (backup no Drive)
+        working-directory: desktop-next
+        run: printf '{"segredo":"%s"}' "$GOOGLE_CLIENT_SECRET" > electron/google.segredo.json
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      - name: Instalar, testar e compilar Linux
+        working-directory: desktop-next
+        run: |
+          npm version "$SGE_VERSAO" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:linux
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux-estavel
+          # Pacote .deb + dados da atualização automática (latest-linux.yml).
+          path: |
+            desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.deb
+            desktop-next/release-dist/SGE-Diario-Desktop-*-amd64.AppImage
+            desktop-next/release-dist/latest-linux.yml
+  desktop-mac:
+    needs: versao
+    if: github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true' && github.event.inputs.incluir_mac != 'false'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configuração do Google (backup no Drive)
+        working-directory: desktop-next
+        run: printf '{"segredo":"%s"}' "$GOOGLE_CLIENT_SECRET" > electron/google.segredo.json
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      - name: Instalar, testar e compilar Mac
+        working-directory: desktop-next
+        run: |
+          npm version "$SGE_VERSAO" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:mac
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-mac-estavel
+          # Dois .dmg: Mac com chip Apple (arm64) e Mac com Intel (x64). Sem certificado da Apple: o Mac mostra um aviso na primeira abertura.
+          path: desktop-next/release-dist/SGE-Diario-Desktop-*-mac-*.dmg
+  release:
+    # desktop-linux e desktop-mac não bloqueiam: se falharem, a release sai sem o .deb ou sem os .dmg.
+    needs: [versao, desktop, desktop-linux, desktop-mac, android-play]
+    # android-play pode ter sido pulado (Android sem mudanças): a release segue mesmo assim.
+    if: always() && github.ref == 'refs/heads/main' && needs.versao.outputs.estavel == 'true' && needs.desktop.result == 'success' && needs.android-play.result != 'failure'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.versao.outputs.android == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - if: needs.versao.outputs.android == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Restaurar chave de assinatura
+        if: needs.versao.outputs.android == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Gerar APK assinado
+        if: needs.versao.outputs.android == 'true'
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleRelease "-Pversao=$SGE_VERSAO" -Pcodigo=${{ github.run_number }} --no-daemon --stacktrace 2>&1 | tee build.log
+      - name: Resumo dos erros
+        if: failure()
+        run: |
+          grep -A30 'What went wrong' build.log | head -40 > erros.txt || true
+          grep -E 'Missing class|ERROR|error:|Compilation failed|R8:' build.log | head -40 >> erros.txt || true
+          cat erros.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' > erros_fmt.txt
+          echo "::error title=Erros do build::$(cat erros_fmt.txt)"
+      - name: Upload log de erros
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-erro
+          path: |
+            build.log
+            erros.txt
+          retention-days: 3
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-estavel
+          path: .
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-linux.result == 'success'
+        with:
+          name: desktop-linux-estavel
+          path: .
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-mac.result == 'success'
+        with:
+          name: desktop-mac-estavel
+          path: .
+      - name: Publicar versão estável
+        id: publicar
+        continue-on-error: false
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+          SGE_ANDROID: ${{ needs.versao.outputs.android }}
+          SGE_ANTERIOR: ${{ needs.versao.outputs.anterior }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$SGE_ANDROID" == true ]]; then
+            apk="SGE-Diario-$SGE_VERSAO.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$apk"
+            python scripts/metadata-atualizacao.py "$apk" atualizacao.json
+          else
+            # Só o desktop mudou: repete o APK e o atualizacao.json da versão anterior,
+            # para o app Android não ver "atualização" nova.
+            gh release download "$SGE_ANTERIOR" -p '*.apk' -p atualizacao.json
+            apk=$(ls SGE-Diario-*.apk | head -1)
+          fi
+          linux=()
+          [[ -f "SGE-Diario-Desktop-$SGE_VERSAO-amd64.deb" ]] && linux=("SGE-Diario-Desktop-$SGE_VERSAO-amd64.deb" latest-linux.yml)
+          [[ -f "SGE-Diario-Desktop-$SGE_VERSAO-amd64.AppImage" ]] && linux+=("SGE-Diario-Desktop-$SGE_VERSAO-amd64.AppImage")
+          mac=()
+          for dmg in SGE-Diario-Desktop-"$SGE_VERSAO"-mac-*.dmg; do [[ -f "$dmg" ]] && mac+=("$dmg"); done
+          gh release create "v$SGE_VERSAO" "$apk" "SGE-Diario-Desktop-Setup-$SGE_VERSAO.exe" "SGE-Diario-Desktop-Setup-$SGE_VERSAO.exe.blockmap" latest.yml "${linux[@]}" "${mac[@]}" atualizacao.json --latest --target "$GITHUB_SHA" \
+            --title "SGE Diário $SGE_VERSAO" \
+            --notes-file release/NOTAS.md
+  android-play:
+    needs: versao
+    if: github.ref == 'refs/heads/main' && needs.versao.outputs.android == 'true' && (needs.versao.outputs.estavel == 'true' || vars.PLAY_PUBLICAR_AUTOMATICAMENTE == 'true')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Restaurar chave de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Gerar AAB assinado para a Play Store
+        env:
+          SGE_VERSAO: ${{ needs.versao.outputs.numero }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest bundleRelease -PdistribuicaoPlay=true "-Pversao=$SGE_VERSAO" -Pcodigo=${{ github.run_number }} --no-daemon --stacktrace 2>&1 | tee build.log
+          LC_ALL=C jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -F 'jar verified.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-play-estavel
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+  play-store:
+    needs: [versao, android-play]
+    if: vars.PLAY_PUBLICAR_AUTOMATICAMENTE == 'true' && needs.android-play.result == 'success'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-play-estavel
+      - name: Enviar versão para o teste fechado
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: br.to.seduc.sgediariowidget
+          releaseFiles: app-release.aab
+          releaseName: ${{ needs.versao.outputs.numero }}
+          tracks: alpha
+          status: completed

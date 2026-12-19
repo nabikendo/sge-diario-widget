@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone de vidro do SGE Diário. Desenho mestre: desktop-next/assets/icone/icone.svg (mesmas coordenadas, viewport 1024). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:scaleX="0.8" android:scaleY="0.8" android:pivotX="512" android:pivotY="512">
+      <group android:rotation="-6" android:pivotX="470" android:pivotY="520">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="18" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M515,766H322a68,68 0 0 1 -68,-68V322a68,68 0 0 1 68,-68H588a68,68 0 0 1 68,68V566"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="12" android:pathData="M299,365a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M316,366l10,10l19,-21"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:pathData="M398,365h172"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="12" android:pathData="M299,475a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M316,476l10,10l19,-21"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:pathData="M398,475h132"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="12" android:strokeAlpha="0.6" android:pathData="M299,585a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeAlpha="0.6" android:pathData="M398,585h96"/>
+      </group>
+      <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="18" android:pathData="M562,704a128,128 0 1 0 256,0a128,128 0 1 0 -256,0z"/>
+      <path android:strokeColor="#FFFFFFFF" android:strokeWidth="42" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M626,708l44,44l82,-96"/>
+    </group>
+</vector>
