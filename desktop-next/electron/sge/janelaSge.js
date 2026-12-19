@@ -100,7 +100,7 @@ const JS_TURMAS_ESCOLA = `(function(){var s=document.querySelector('#SelecaoDeTu
   return Array.prototype.slice.call(s.options).filter(function(o){return o.value;}).map(function(o){
   return {v:o.value,t:o.text.trim(),tp:o.getAttribute('data-tipodeturma')||'0'};});})()`;
 
-function criar(pai) {
+function criar() {
   janela = new BrowserWindow({
     title: 'SGE Web', width: 1280, height: 860, show: false, autoHideMenuBar: true,
     icon: require('../plataforma').icone,

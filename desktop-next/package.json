@@ -1,6 +1,6 @@
 {
   "name": "sge-diario-desktop-next",
-  "version": "3.0.0",
+  "version": "2.22.0",
   "private": true,
   "description": "SGE Diário Desktop autônomo: entra no SGE e lê os dados sozinho",
   "main": "electron/main.js",
@@ -9,6 +9,7 @@
     "build:ui": "vite build",
     "start": "npm run build:ui && electron .",
     "test": "node --test tests/*.test.js",
+    "lint": "eslint src electron tests scripts",
     "build:win": "vite build && electron-builder --win nsis --x64 --publish never && node scripts/garantir-latest-yml.js win",
     "build:linux": "vite build && electron-builder --linux deb AppImage --x64 --publish never && node scripts/garantir-latest-yml.js linux",
     "build:mac": "vite build && electron-builder --mac dmg --x64 --arm64 --publish never",
@@ -27,12 +28,17 @@
     "recharts": "^3.11.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "^4.1.0",
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.1.0",
     "cross-env": "^7.0.3",
     "electron": "^35.7.5",
     "electron-builder": "^26.0.12",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
     "lucide-react": "^0.500.0",
     "playwright": "1.63.0",
     "react": "^19.3.1",

@@ -6,7 +6,7 @@ import SeletorBimestre from './components/SeletorBimestre';
 import BuscaGlobal from './components/BuscaGlobal';
 import { useConfirmar, CaixaDeConfirmacao } from './components/Confirmacao';
 import { AcoesTurma } from './lib/acoesTurma';
-import { visaoPeriodo, porProfessor, porTurma, porComponente } from '../electron/escolaVisao.mjs';
+import { visaoPeriodo, porProfessor, porComponente } from '../electron/escolaVisao.mjs';
 import { Semana } from './paginas/Semana';
 import { Escola } from './paginas/Escola';
 import { Boasvindas, Tutorial } from './paginas/Boasvindas';

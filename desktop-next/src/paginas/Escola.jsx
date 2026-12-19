@@ -14,7 +14,7 @@ const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /* ---------- Dados e período ---------- */
-function usarEscola() {
+function useEscola() {
   const [dados, setDados] = useState(null);
   const [historico, setHistorico] = useState([]);
   const [periodo, setPeriodoEstado] = useState(() => { try { const v = localStorage.getItem('periodoEscola'); return /^(ano|[1-4])$/.test(v) ? v : 'bimestre'; } catch { return 'bimestre'; } });
@@ -33,14 +33,14 @@ function usarEscola() {
 
 /** Coordenação (perfil Unidade escolar): só consulta. Uma seção por vez; todas partem dos mesmos dados lidos do SGE. */
 export function Escola({ secao, busca, perfilEscola, sincronizando, aoAbrirSge, foco, aoFocar }) {
-  const e = usarEscola();
+  const e = useEscola();
   const [detalhe, setDetalhe] = useState(null); // { tipo: 'professor'|'turma'|'componente', chave }
   const [cobranca, setCobranca] = useState(false);
   useEffect(() => setDetalhe(foco ?? null), [secao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (foco) { setDetalhe(foco); aoFocar?.(null); } }, [foco]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!e.dados) return null;
   if (!e.painel) return <PrimeiraLeitura turmasEscola={e.dados.turmasEscola} perfilEscola={perfilEscola} sincronizando={sincronizando} aoAbrirSge={aoAbrirSge} />;
-  const { visao, painel, periodo } = e;
+  const { visao, periodo } = e;
 
   if (secao === 'frequencia') return <FrequenciaEntreComponentes sincronizando={sincronizando} />;
   const Secao = { visao: VisaoGeral, professores: Professores, 'turmas-escola': Turmas, componentes: Componentes, historico: HistoricoEscola, relatorios: RelatoriosEscola, direcao: Direcao }[secao] ?? VisaoGeral;

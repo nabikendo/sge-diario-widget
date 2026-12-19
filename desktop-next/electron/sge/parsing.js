@@ -6,7 +6,7 @@
  */
 const cheerio = require('cheerio');
 
-const normalizar = (x = '') => x.replace(/ /g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
+const normalizar = (x = '') => x.replace(/\u00a0/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
 /** Como `normalizarSge` do Android: também tira acentos. */
 const normalizarSge = (x = '') => normalizar(x.normalize('NFD').replace(/\p{M}+/gu, ''));
 const chaveVinculo = (turmaId, componente) => `${turmaId}|${normalizarSge(componente)}`;

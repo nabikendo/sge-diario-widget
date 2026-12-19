@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, LogIn, Users, BellRing, RefreshCw, ArrowRight, ArrowLeft, Sparkles, MonitorSmartphone, Loader2 } from 'lucide-react';
-import { sge } from '../lib/sge';
 import marcaUrl from '../assets/marca.svg';
 
 /** Marca do app: o mesmo ícone de vidro do aplicativo (assets/icone/icone.svg). */

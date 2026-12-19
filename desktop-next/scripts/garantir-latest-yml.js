@@ -28,7 +28,6 @@ if (fs.existsSync(destino)) {
 }
 const hash = (n) => crypto.createHash('sha512').update(fs.readFileSync(path.join(pasta, n))).digest('base64');
 const sha512 = hash(nome);
-const tamanho = fs.statSync(instalador).size;
 fs.writeFileSync(destino, [
   `version: ${versao}`,
   'files:',
