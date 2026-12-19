@@ -7,9 +7,33 @@ export const PALETAS = [
   { id: 'grafite', rotulo: 'Grafite', destaque: '#3d4660', fundo: ['#dfe2eb', '#e9e4ee', '#d9e4ea'] },
 ];
 
-/** Marca o <html> com a classe "oled" quando o tema escolhido é o escuro OLED (preto puro). */
+const TEMAS = ['sistema', 'claro', 'escuro', 'oled'];
+const consultaEscuro = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(prefers-color-scheme: dark)')
+  : null;
+let temaAtual = 'sistema';
+
+/**
+ * Aplica o tema escolhido no <html>: classe "dark" (usada pelo CSS e pelos componentes Tailwind/Liquid Glass),
+ * classe "oled" (preto puro) e color-scheme (controles nativos e vidro líquido).
+ * "Claro" e "escuro" valem mesmo quando o tema do sistema é o oposto — inclusive fora do Electron (prévia).
+ */
+function pintarTema() {
+  const el = document.documentElement;
+  const forcado = temaAtual === 'claro' ? false : (temaAtual === 'escuro' || temaAtual === 'oled' ? true : null);
+  const escuro = forcado ?? Boolean(consultaEscuro?.matches);
+  el.classList.toggle('dark', escuro);
+  el.classList.toggle('oled', temaAtual === 'oled');
+  el.dataset.tema = temaAtual;
+  el.style.colorScheme = escuro ? 'dark' : 'light';
+}
+
+consultaEscuro?.addEventListener?.('change', () => { if (temaAtual === 'sistema') pintarTema(); });
+
+/** Aplica o tema escolhido: 'sistema' | 'claro' | 'escuro' | 'oled'. */
 export function aplicarTema(tema) {
-  document.documentElement.classList.toggle('oled', tema === 'oled');
+  temaAtual = TEMAS.includes(tema) ? tema : 'sistema';
+  pintarTema();
 }
 
 /** Paleta de cor: o atributo data-paleta troca o destaque e o fundo colorido (Lavanda é a base, sem atributo). */

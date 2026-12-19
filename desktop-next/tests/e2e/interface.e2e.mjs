@@ -128,6 +128,51 @@ test('configurações: todas as categorias abrem; tema de cor e OLED aplicam na 
   await pagina.close();
 });
 
+test('tema: claro e escuro funcionam mesmo quando o sistema está no tema oposto', async () => {
+  const ler = (pagina) => pagina.evaluate(() => ({
+    dark: document.documentElement.classList.contains('dark'),
+    oled: document.documentElement.classList.contains('oled'),
+    tinta: getComputedStyle(document.documentElement).getPropertyValue('--color-tinta').trim(),
+    esquema: getComputedStyle(document.documentElement).colorScheme,
+  }));
+  const escolher = async (pagina, valor) => {
+    await pagina.selectOption('select[aria-label="Tema"]', valor);
+    await pagina.waitForFunction((v) => document.documentElement.dataset.tema === v, valor);
+  };
+
+  // Sistema escuro: "Claro" precisa deixar a tela clara de verdade.
+  const noEscuro = await abrir('#configuracoes', { esquema: 'dark' });
+  await noEscuro.getByRole('button', { name: 'Aparência', exact: true }).click();
+  assert.equal((await ler(noEscuro)).dark, true, 'sistema escuro deveria começar escuro');
+  await escolher(noEscuro, 'claro');
+  assert.deepEqual(await ler(noEscuro), { dark: false, oled: false, tinta: '#14121c', esquema: 'light' });
+  // Trocar de tela e voltar mantém a escolha.
+  await noEscuro.locator('nav[aria-label="Seções"] button', { hasText: 'Home' }).click();
+  await noEscuro.locator('nav[aria-label="Seções"] button', { hasText: 'Configurações' }).click();
+  await noEscuro.getByRole('button', { name: 'Aparência', exact: true }).click();
+  assert.equal(await noEscuro.inputValue('select[aria-label="Tema"]'), 'claro');
+  assert.equal((await ler(noEscuro)).dark, false, 'o modo claro se perdeu ao trocar de tela');
+  await escolher(noEscuro, 'escuro');
+  assert.deepEqual(await ler(noEscuro), { dark: true, oled: false, tinta: '#ececf0', esquema: 'dark' });
+  await escolher(noEscuro, 'oled');
+  assert.equal((await ler(noEscuro)).oled, true);
+  await escolher(noEscuro, 'sistema');
+  assert.equal((await ler(noEscuro)).dark, true, 'em "Do sistema" com sistema escuro a tela deveria ficar escura');
+  semErros(noEscuro, 'tema no sistema escuro');
+  await noEscuro.close();
+
+  // Sistema claro: "Escuro" precisa deixar a tela escura de verdade.
+  const naClara = await abrir('#configuracoes', { esquema: 'light' });
+  await naClara.getByRole('button', { name: 'Aparência', exact: true }).click();
+  assert.equal((await ler(naClara)).dark, false, 'sistema claro deveria começar claro');
+  await escolher(naClara, 'escuro');
+  assert.deepEqual(await ler(naClara), { dark: true, oled: false, tinta: '#ececf0', esquema: 'dark' });
+  await escolher(naClara, 'claro');
+  assert.equal((await ler(naClara)).dark, false);
+  semErros(naClara, 'tema no sistema claro');
+  await naClara.close();
+});
+
 test('primeira abertura: boas-vindas com Entrar no SGE e o tutorial até o fim', async () => {
   const pagina = await navegador.newPage({ viewport: { width: 1366, height: 820 } });
   pagina.erros = []; pagina.on('pageerror', (e) => pagina.erros.push(e.message));

@@ -123,9 +123,11 @@ test('paletas: cada tema tem as cores no CSS, e a configuração só aceita as p
   const ids = [...tema.matchAll(/\{ id: '(\w+)', rotulo/g)].map((m) => m[1]);
   assert.deepEqual(ids, ['lavanda', 'oceano', 'floresta', 'porsol', 'grafite']);
   for (const id of ids.filter((x) => x !== 'lavanda')) {
-    // claro e escuro: o seletor aparece duas vezes
-    assert.equal(css.split(`html[data-paleta="${id}"]`).length - 1, 2, `${id}: faltam as cores do claro ou do escuro`);
+    // claro e escuro: um seletor para cada (o escuro é controlado pela classe .dark no <html>)
+    assert.ok(css.includes(`html[data-paleta="${id}"]`), `${id}: faltam as cores do tema claro`);
+    assert.ok(css.includes(`html.dark[data-paleta="${id}"]`), `${id}: faltam as cores do tema escuro`);
   }
+  assert.match(tema, /classList\.toggle\('dark'/, 'o tema claro/escuro precisa alternar a classe dark no <html>');
   const arm = require('../electron/armazenamento.js');
   assert.equal(arm.CONFIG_PADRAO.paleta, 'lavanda');
 });
