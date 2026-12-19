@@ -73,6 +73,29 @@ class SgeComplementosTest {
         assertEquals(listOf(AulaHorario("Segunda", "07:00 às 07:50", "QUÍMICA", "13.01/EM.MAT-ANL")), h)
     }
 
+    @Test fun quadroHorarioIgnoraLinhasIncompletasEDeVariosDias() {
+        val h = SgeComplementos.quadroHorario("""
+            <table><thead><tr><th>Segunda</th></tr></thead><tbody>
+              <tr><td>07:00 às 07:50</td><td>QUÍMICA</td><td>13.01/EM.MAT-ANL</td></tr>
+              <tr><td>07:50 às 08:40</td><td>FÍSICA</td></tr>
+              <tr><td>08:40 às 09:30</td><td>BIOLOGIA</td><td>13.02</td></tr>
+            </tbody></table>
+            <table><thead><tr><th>Terça</th></tr></thead><tbody>
+              <tr><td>07:00 às 07:50</td><td>QUÍMICA</td><td>13.01</td></tr>
+              <tr><td>Reunião</td><td>Coordenação</td><td>-</td></tr>
+            </tbody></table>""")
+        assertEquals(listOf(
+            AulaHorario("Segunda", "07:00 às 07:50", "QUÍMICA", "13.01/EM.MAT-ANL"),
+            AulaHorario("Segunda", "08:40 às 09:30", "BIOLOGIA", "13.02"),
+            AulaHorario("Terça", "07:00 às 07:50", "QUÍMICA", "13.01"),
+        ), h)
+    }
+
+    @Test fun quadroHorarioSemTabelaDevolveListaVazia() {
+        assertEquals(emptyList<AulaHorario>(), SgeComplementos.quadroHorario("<html><body>Sem quadro de horário</body></html>"))
+        assertEquals(emptyList<AulaHorario>(), SgeComplementos.quadroHorario(""))
+    }
+
     @Test fun frequenciaDesconsideraDiaComSoTransferidoSemMarcacao() {
         fun cel(dia: String, marca: String) = """<td class="cellFrequencia" data-dia="$dia - segunda-feira">""" +
             (if (marca.isEmpty()) "" else "<b><font>$marca</font></b>") + "</td>"
