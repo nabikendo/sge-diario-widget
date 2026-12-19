@@ -81,7 +81,7 @@ class MainActivity : FragmentActivity() {
             }?.takeIf { it.contains('@') } ?: error("Contato sem e-mail disponível")
             val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf")
                 .putExtra(Intent.EXTRA_EMAIL, arrayOf(email)).putExtra(Intent.EXTRA_STREAM, pdf)
-                .apply { clipData = android.content.ClipData.newUri(contentResolver, "Relatório SGE", pdf); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .apply { setClipDataSafely(pdf, "Relatório SGE", "application/pdf"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivity(Intent.createChooser(enviar, "Compartilhar PDF com $email"))
         }.onFailure { aviso("Não foi possível obter o e-mail deste contato. Compartilhe o PDF pelo menu normal.") }
     }
@@ -543,7 +543,7 @@ class MainActivity : FragmentActivity() {
             runCatching {
                 val uri = FileProvider.getUriForFile(this,"$packageName.arquivos",arquivo)
                 val enviar = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM,uri)
-                    .apply { clipData = android.content.ClipData.newUri(contentResolver,"Arquivo SGE",uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    .apply { setClipDataSafely(uri, "Arquivo SGE", tipo); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 startActivity(Intent.createChooser(enviar,"Salvar ou compartilhar arquivo"))
             }.onFailure { aviso("Não foi possível abrir o compartilhamento deste arquivo.") }
         }
@@ -590,7 +590,7 @@ class MainActivity : FragmentActivity() {
                         return@launch
                     }
                     val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-                        .apply { clipData = android.content.ClipData.newUri(contentResolver, "Relatório SGE", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        .apply { setClipDataSafely(uri, "Relatório SGE", "application/pdf"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     startActivity(Intent.createChooser(enviar, "Compartilhar PDF"))
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { Toast.makeText(this@MainActivity, "Não foi possível gerar ou compartilhar o PDF.", Toast.LENGTH_LONG).show() }

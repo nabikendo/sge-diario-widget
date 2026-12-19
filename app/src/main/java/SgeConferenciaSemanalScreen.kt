@@ -1,7 +1,6 @@
 package br.to.seduc.sgediariowidget
 
 import androidx.compose.foundation.lazy.itemsIndexed
-import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -120,7 +119,7 @@ fun TelaConferenciaSemanal(
                             val arquivo = withContext(Dispatchers.IO) { SgePdfSemanal.criar(File(ctx.cacheDir, "relatorios"), texto) }
                             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
                             val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-                                .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("Relatório semanal", uri) }
+                                .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { setClipDataSafely(uri, "Relatório semanal", "application/pdf") }
                             ctx.startActivity(Intent.createChooser(enviar, "Compartilhar relatório semanal"))
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { erro = true }
