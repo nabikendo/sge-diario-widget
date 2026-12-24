@@ -12,7 +12,7 @@
 const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, nativeTheme, ipcMain, shell, powerMonitor, dialog, session, net, screen } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { SGE, PARTICAO } = require('./sge/constantes');
+const { SGE, PARTICAO, ehSge } = require('./sge/constantes');
 const { naTelaDeLogin } = require('./sge/janelaOculta');
 const janelaOculta = require('./sge/janelaOculta');
 const motor = require('./motor');
@@ -132,10 +132,10 @@ function abrirLogin() {
     });
     const wc = janelaLogin.webContents;
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-    wc.on('will-navigate', (e, url) => { if (!url.startsWith(SGE)) e.preventDefault(); });
+    wc.on('will-navigate', (e, url) => { if (!ehSge(url)) e.preventDefault(); });
     // Assim que o SGE sair da tela de login, a sessão está pronta: fecha e sincroniza.
     const conferir = (_e, url) => {
-      if (url.startsWith(SGE) && !naTelaDeLogin(url)) {
+      if (ehSge(url) && !naTelaDeLogin(url)) {
         janelaLogin?.close();
         enviar('sge:sessao', { logado: true });
         sincronizarEAvisar();
