@@ -229,6 +229,26 @@ class SgeUiSmokeTest {
         resolver.openOutputStream(destino)!!.use { out -> arquivo.inputStream().use { it.copyTo(out) } }
     }
 
+    @Test fun relatorioDoMesGeraPdfPaginado() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val mes = java.time.YearMonth.of(2026, 11); val fim = LocalDate.of(2026, 12, 2); val inicio = LocalDate.of(2026, 10, 19)
+        val componentes = listOf("QUÍMICA", "LÍNGUA PORTUGUESA", "EDUCAÇÃO FÍSICA", "MATEMÁTICA")
+        fun dias(n: Int) = (0 until n).map { mes.atDay(2 + it * 3) }
+        val rs = (1..40).map { i -> ResultadoTurma(TurmaMonitorada("$i", "%d3.%02d/EM.MAT".format(i % 3 + 1, i), "Escola de demonstração", componentes[i % 4]), listOf(
+            ResultadoModulo(i % 9, coberturaCompleta = true, datas = DatasModulo(inicio, fim, dias(i % 9))),
+            if (i % 11 == 0) ResultadoModulo() else ResultadoModulo(i % 4, coberturaCompleta = true, datas = DatasModulo(inicio, fim, dias(i % 4))),
+            ResultadoModulo(i % 3, coberturaCompleta = true), ResultadoModulo(0, coberturaCompleta = true), ResultadoModulo(0, coberturaCompleta = true)), "02/12 10:30") }
+        val docentes = PainelDocentes(vinculos = rs.drop(2).mapIndexed { i, r -> VinculoDocente(r.turma.id, r.turma.disciplina, DocenteRef("${i % 12}", "Docente de exemplo com nome comprido número ${i % 12 + 1}")) })
+        val r = SgeRelatorioMensal.montar(rs, docentes, emptyMap(), mes)
+        val arquivo = SgeRelatorioMensalPdf.criar(File(ctx.cacheDir, "relatorios"), r, "Escola de demonstração", "Coordenação de exemplo", "")
+        PdfRenderer(ParcelFileDescriptor.open(arquivo, ParcelFileDescriptor.MODE_READ_ONLY)).use { check(it.pageCount in 3..8) { "${it.pageCount} páginas" } }
+        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "relatorio-do-mes-exemplo.pdf"); put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/SGEPreview")
+        })!!
+        ctx.contentResolver.openOutputStream(uri)!!.use { out -> arquivo.inputStream().use { it.copyTo(out) } }
+    }
+
     @OptIn(ExperimentalGlanceApi::class)
     @Test fun widgetDaCoordenacaoOcultaDadosQuandoProtegido() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -268,6 +288,14 @@ class SgeUiSmokeTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Gerar 1 relatório(s) e recibos"))
         compose.onNodeWithText("Gerar 1 relatório(s) e recibos").performClick()
         compose.runOnIdle { check(quantidade==1) }
+    }
+    @Test fun relatorioDoMesPedeOMesEscolhido() {
+        var pedido: PedidoMensal? = null
+        content { TelaLote(rs, docentes, FiltroAvancado(), emptyMap(), {}, { pedido = it }) { _, _, _, _ -> } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Gerar PDF do mês"))
+        foto("12b-relatorio-do-mes")
+        compose.onNodeWithText("Gerar PDF do mês").performClick()
+        compose.runOnIdle { check(pedido?.mes == java.time.YearMonth.now() && pedido?.resultados?.size == 2) }
     }
     @Test fun filtrosAvancadosAplicamModuloESituacao() {
         var aplicado=FiltroAvancado()

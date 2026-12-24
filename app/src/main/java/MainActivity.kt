@@ -371,7 +371,8 @@ class MainActivity : FragmentActivity() {
                         { SgeSyncWorker.tentarFalhas(this@MainActivity) },
                         pausaDiario = pausaDiario, aoPausarDiario = { SgeSyncWorker.pausarPessoal(this@MainActivity) },
                         aoRetomarDiario = { extrairTurmas { SgeSyncWorker.retomarPessoal(this@MainActivity) } },
-                        aoBackupNuvem = { comProtecao { backupNuvem() } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } }),
+                        aoBackupNuvem = { comProtecao { backupNuvem() } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } },
+                        aoMensal = { gerarMensal(it) }),
                     horarioLembrete = String.format(java.util.Locale.ROOT, "%02d:%02d", lembreteMinuto / 60, lembreteMinuto % 60),
                     aoEscolherHorarioLembrete = {
                         val atual = prefs.getInt("lembrete_minuto", 17 * 60).coerceIn(0, 1439)
@@ -503,6 +504,23 @@ class MainActivity : FragmentActivity() {
                 lifecycle.withResumed { lotePronto = l }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso("Não foi possível gerar o lote de relatórios.") }
+            finally { operando = false }
+        } }
+    }
+    /** Coordenação: um PDF do mês com o quadro da escola e as pendências por professor. */
+    private fun gerarMensal(p: PedidoMensal) {
+        if (operando) return
+        comProtecao { lifecycleScope.launch {
+            operando = true
+            try {
+                val arquivo = withContext(Dispatchers.IO) {
+                    val rs = p.resultados.filter { SgeEscopo.permitida(this@MainActivity, it.turma.nome) }
+                    val r = SgeRelatorioMensal.montar(rs, SgeDocentesStore.ler(this@MainActivity), SgeComplementosStore.todos(this@MainActivity), p.mes, p.professor)
+                    SgeRelatorioMensalPdf.criar(File(cacheDir, "relatorios"), r, p.escola, p.responsavel, p.recorte)
+                }
+                lifecycle.withResumed { compartilharArquivo(arquivo, "application/pdf") }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { aviso("Não foi possível gerar o relatório do mês.") }
             finally { operando = false }
         } }
     }
