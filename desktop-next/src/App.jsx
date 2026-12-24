@@ -89,6 +89,8 @@ export default function App() {
       sge.aoFimSync(() => { setSincronizando(false); setProgresso(null); setLogado(true); }),
       sge.aoAtualizacao(setAtualizacao),
       sge.aoMural?.(setMural) ?? (() => {}),
+      // "Apagar dados" avisa com a coordenação vazia: relê o Mural, que também foi apagado.
+      sge.aoCoordenacao((c) => { if (!c) sge.obterMural?.().then(setMural); }),
       sge.aoAtalho?.((acao) => acoes.current[acao]?.()) ?? (() => {}),
     ];
     const relogio = setInterval(() => tique((n) => n + 1), 30_000); // atualiza "há X min"

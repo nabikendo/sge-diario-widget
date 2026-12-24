@@ -425,7 +425,7 @@ ipcMain.handle('config:salvar', async (_e, parcial) => {
   return { ...config, versao: app.getVersion(), pastaDados: app.getPath('userData'), sistema: plataforma.nomeSistema };
 });
 ipcMain.handle('dados:abrirPasta', () => shell.openPath(app.getPath('userData')));
-ipcMain.handle('dados:apagar', async () => { await armazenamento.apagarDados(); ultimoPainel = null; ultimaCoord = null; enviar('coord:concluida', null); enviar('mural:pronto', null); atualizarContador(0, 'sem dados'); });
+ipcMain.handle('dados:apagar', async () => { await armazenamento.apagarDados(); ultimoPainel = null; ultimaCoord = null; enviar('coord:concluida', null); atualizarContador(0, 'sem dados'); });
 ipcMain.handle('relatorio:salvar', async (_e, formato, opcoes) => {
   const porProfessor = formato === 'coord-prof-pdf' || formato === 'coord-prof-pasta';
   const escola = formato === 'coord-csv' || formato === 'coord-pdf' || porProfessor;
