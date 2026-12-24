@@ -117,8 +117,12 @@ const gravarLancamentos = (d) => gravar('lancamentos.json', d);
 async function lerConsistencia() { return ler('consistencia.json', null); }
 async function gravarConsistencia(dados) { await gravar('consistencia.json', dados); }
 
+/** Recados do Mural do SGE: ficam só neste computador (fora do backup). */
+const lerMural = () => ler('mural.json', null);
+const gravarMural = (m) => gravar('mural.json', m);
+
 async function apagarDados() {
-  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json', 'lancamentos.json'].map((n) => fs.rm(arquivo(n), { force: true })));
+  await Promise.all(['painel.json', 'historico.json', 'coordenacao.json', 'historico-coordenacao.json', 'turmas-escola.json', 'agenda.json', 'consistencia.json', 'lancamentos.json', 'mural.json'].map((n) => fs.rm(arquivo(n), { force: true })));
 }
 
 /** Zera só os históricos (professor e coordenação); o painel atual e as configurações ficam. */
@@ -134,4 +138,4 @@ async function restaurarCopia({ painel, coordenacao, historico, historicoCoorden
   await gravar('historico-coordenacao.json', (historicoCoordenacao ?? []).slice(-120));
 }
 
-module.exports = { lerLancamentos, gravarLancamentos, lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, zerarHistorico, CONFIG_PADRAO };
+module.exports = { lerMural, gravarMural, lerLancamentos, gravarLancamentos, lerConsistencia, gravarConsistencia, restaurarCopia, lerAgenda, gravarAgenda, lerHistoricoCoordenacao, registrarHistoricoCoordenacao, lerEstado, gravarEstado, lerCoordenacao, gravarCoordenacao, lerTurmasEscola, gravarTurmasEscola, lerConfig, gravarConfig, registrarHistorico, lerHistorico, lerPainel, gravarPainel, apagarDados, zerarHistorico, CONFIG_PADRAO };

@@ -177,6 +177,7 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             // Dados novos substituem as marcas "feito" do widget e disparam os alertas opcionais.
             SgeResolvidas.limpar(ctx)
             runCatching { SgeNotificacoes.aoConcluirConsulta(ctx, antigo.turmas, resultados) }
+            if (!rapido) lerMural(client)
             return Result.success()
         } catch (e: TimeoutCancellationException) {
             guardarDiagnostico("Tempo limite de 90s excedido", cliente)
@@ -219,6 +220,13 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 SgeWidgets.atualizar(ctx)
             }
         }
+    }
+    /** Recados do Mural, depois que o painel já foi mostrado. Falha aqui (inclusive sessão) não muda o resultado da consulta. */
+    private suspend fun lerMural(client: SgeReadClient) {
+        try {
+            SgeMuralStore.gravarLeitura(ctx, withTimeout(45_000L) { withContext(Dispatchers.IO) { client.mural() } })
+        } catch (_: TimeoutCancellationException) {
+        } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
     private suspend fun avisar(coordenacao: Boolean, p: PainelSge) {
         if (coordenacao) SgeCoordStore.salvar(ctx, SgeCoordStore.ler(ctx).copy(mensagem = p.mensagem, sincronizando = false, inicioConsulta = 0L)) else mostrar(p)

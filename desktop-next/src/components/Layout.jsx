@@ -1,4 +1,4 @@
-import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, LogOut, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation, Zap, ChevronDown } from 'lucide-react';
+import { PenLine, Clock, ListChecks, Home, CalendarDays, Users, School, History, FileText, Settings, Search, RefreshCw, LogIn, LogOut, BookOpenCheck, Eye, LayoutDashboard, GraduationCap, Library, Presentation, Zap, ChevronDown, Megaphone } from 'lucide-react';
 import { tempoRelativo } from '../lib/sge';
 import { MenuSuspenso } from './Menu';
 import { BotaoVidro, CampoBusca, useLenteCursor } from './VidroLiquido';
@@ -14,6 +14,7 @@ export const SECOES_PROFESSOR = [
   { id: 'turmas', rotulo: 'Turmas', icone: Users },
   { id: 'horario', rotulo: 'Horário', icone: Clock },
   { id: 'lancar', rotulo: 'Lançar aula', icone: PenLine },
+  { id: 'mural', rotulo: 'Mural', icone: Megaphone },
   { id: 'historico', rotulo: 'Histórico', icone: History },
   { id: 'relatorios', rotulo: 'Relatórios', icone: FileText },
 ];
@@ -33,7 +34,7 @@ export const SECOES_ESCOLA = [
  * Perfil Unidade escolar: menu lateral com ícone e rótulo lado a lado (como a barra lateral do Finder e do Ajustes),
  * item ativo em pílula sólida. Configurações no fim. No Mac, o topo fica livre para os botões da janela.
  */
-export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
+export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola', comNovidade = {} }) {
   const { ref, lente } = useLenteCursor();
   const item = ({ id, rotulo, icone: Icone }) => {
     const sel = ativa === id;
@@ -43,6 +44,8 @@ export function BarraLateral({ ativa, aoTrocar, secoes, titulo = 'Escola' }) {
           ${sel ? 'bg-white text-tinta shadow-[0_2px_8px_-4px_rgb(20_18_28/0.25)] ring-1 ring-black/5' : 'text-tinta-suave hover:text-tinta'}`}>
         <Icone size={18} strokeWidth={sel ? 2.2 : 1.8} className={sel ? 'text-lavanda-texto' : ''} aria-hidden />
         <span className="truncate">{rotulo}</span>
+        {/* Ponto de novidade; o texto (ex.: "2 recados novos") vai para o leitor de tela e a dica. */}
+        {comNovidade[id] && <span role="img" aria-label={comNovidade[id]} title={comNovidade[id]} className="ml-auto size-2 shrink-0 rounded-full bg-lavanda-solido" />}
       </button>
     );
   };

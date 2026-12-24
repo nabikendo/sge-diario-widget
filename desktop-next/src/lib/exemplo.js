@@ -54,3 +54,12 @@ export const exemploAgenda = { geradoEm: agora.toISOString(), dias: [
   { data: hojeIso, aulas: [{ inicio: '07:00', fim: '07:50', disciplina: 'Química', turma: '33.01' }, { inicio: '07:50', fim: '08:40', disciplina: 'Química', turma: '33.01' }, { inicio: '09:00', fim: '09:50', disciplina: 'Física', turma: '33.03' }] },
   { data: amanhaIso, aulas: [{ inicio: '07:00', fim: '07:50', disciplina: 'Química', turma: '13.02' }, { inicio: '10:00', fim: '10:50', disciplina: 'Química', turma: '33.02' }] },
 ] };
+
+/** Mural fictício: um recado novo e um já lido. */
+export const exemploMural = {
+  atualizadoEm: new Date(agora.getTime() - 5 * 60_000).toISOString(), erro: '', reconhecido: true, estrutura: 'PUBLICACAO: json{success,html}\ndiv.panel', lidos: ['PUBLICACAO:1'],
+  recados: [
+    { id: 'PUBLICACAO:2', origem: 'PUBLICACAO', titulo: 'Reunião pedagógica', texto: 'Sexta-feira, às 8h, na sala dos professores.\nTragam os planos de aula do bimestre.', autor: 'Coordenação (exemplo)', data: '18/12/2026 às 14:30', temLink: false },
+    { id: 'PUBLICACAO:1', origem: 'PUBLICACAO', titulo: 'Prazo das notas', texto: 'O lançamento de notas do bimestre termina na próxima semana.', autor: '', data: '10/12/2026', temLink: true },
+  ],
+};

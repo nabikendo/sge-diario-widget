@@ -49,7 +49,7 @@ const PASSOS = [
   { icone: ShieldCheck, titulo: 'Entre uma vez, com segurança', texto: 'Ao clicar em Entrar, abre a página do SGE para você fazer o login normalmente.',
     itens: ['A senha é digitada só no SGE; o app não a vê nem a guarda.', 'O app guarda apenas a sessão. Ler as pendências nunca altera o SGE; só o “Enviar ao SGE” do Lançar aula salva, depois da sua confirmação.', 'Para sair a qualquer momento: Configurações → Sair do SGE.'] },
   { icone: Users, titulo: 'Professor ou coordenação, automático', texto: 'O app reconhece o perfil ativo no SGE e muda o menu lateral sozinho.',
-    itens: ['Servidor: Home, Semana, Turmas, Horário, Lançar aula, Histórico e Relatórios.', 'Unidade escolar: Visão geral, Professores, Turmas, Componentes, Frequência, Histórico, Direção e Relatórios, por bimestre ou ano letivo.', 'Trocou de perfil no SGE? O app acompanha na próxima sincronização.'] },
+    itens: ['Servidor: Home, Semana, Turmas, Horário, Lançar aula, Mural, Histórico e Relatórios.', 'Unidade escolar: Visão geral, Professores, Turmas, Componentes, Frequência, Histórico, Direção e Relatórios, por bimestre ou ano letivo.', 'Trocou de perfil no SGE? O app acompanha na próxima sincronização.'] },
   { icone: MonitorSmartphone, titulo: 'Abra o SGE na tela certa', texto: 'Para o professor, cada pendência leva direto ao lugar de resolver.',
     itens: ['Fazer diário abre o SGE dentro do app, já logado.', 'Em cada turma, Abrir no SGE seleciona turma, componente e o dia pendente.', 'Quem coordena consulta e cobra; o diário é do professor.'] },
   { icone: BellRing, titulo: 'Avisos que ajudam', texto: 'O app trabalha em segundo plano e avisa só quando importa.',

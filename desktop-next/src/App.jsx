@@ -14,6 +14,7 @@ import { Inicio, Turmas, Historico, Relatorios, Configuracoes } from './paginas/
 import { sge, modoExemplo, atalho } from './lib/sge';
 import { MeuHorario } from './paginas/Complementos';
 import { Lancar } from './paginas/Lancar';
+import { Mural } from './paginas/Mural';
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const SUBTITULOS = {
@@ -21,6 +22,7 @@ const SUBTITULOS = {
   turmas: 'Todas as suas turmas e componentes',
   horario: 'Seu quadro de horário no SGE',
   lancar: 'Conteúdo e chamada feitos aqui, enviados ao SGE quando você pedir',
+  mural: 'Recados do Mural Informativo do SGE',
   frequencia: 'Presença e falta no mesmo dia',
   visao: 'Só consulta',
   direcao: 'Uma página com os indicadores, para imprimir',
@@ -54,6 +56,7 @@ export default function App() {
   const [paleta, setPaleta] = useState(false);
   const [foco, setFoco] = useState(null);                    // Coordenação: abre o detalhe de um professor/turma/componente
   const [painelEscola, setPainelEscola] = useState(null);
+  const [mural, setMural] = useState(null);
   const [, tique] = useState(0);
   const campoBusca = useRef(null);
   const conteudo = useRef(null);
@@ -63,6 +66,7 @@ export default function App() {
   // Assinaturas do motor (progresso, fim, sessão, erros) + cache salvo.
   useEffect(() => {
     sge.obterPainel().then((p) => p && setPainel(p));
+    sge.obterMural?.().then(setMural);
     sge.obterPerfil().then((p) => p && setPerfil(p)); // o app abre já no último perfil conhecido
     sge.obterConfig().then((c) => {
       setIntro(!c.introVista);
@@ -84,6 +88,7 @@ export default function App() {
       sge.aoPerfil(({ escola }) => setPerfil(escola ? 'escola' : 'professor')),
       sge.aoFimSync(() => { setSincronizando(false); setProgresso(null); setLogado(true); }),
       sge.aoAtualizacao(setAtualizacao),
+      sge.aoMural?.(setMural) ?? (() => {}),
       sge.aoAtalho?.((acao) => acoes.current[acao]?.()) ?? (() => {}),
     ];
     const relogio = setInterval(() => tique((n) => n + 1), 30_000); // atualiza "há X min"
@@ -168,6 +173,8 @@ export default function App() {
     if (!(await confirmar({ titulo: 'Sair do SGE neste computador?', texto: 'Depois, clique em Entrar no SGE para usar outra conta e sincronizar de novo.', sim: 'Sair' }))) return;
     await sge.sairDoSge(); setLogado(false);
   };
+  const lerMural = useCallback(() => sge.marcarMuralLido().then(setMural), []);
+  const recadosNovos = (mural?.recados ?? []).filter((r) => !mural.lidos.includes(r.id)).length;
   const fecharDetalhe = useCallback(() => setAbertaChave(null), []);
   const setAberta = (t) => setAbertaChave(t ? `${t.id}/${t.disciplina}` : null);
   // O painel aberto acompanha a sincronização: sempre mostra a leitura mais recente da turma.
@@ -195,7 +202,8 @@ export default function App() {
       {caixaConfirmacao}
       <CaixaDeConfirmacao />
       {/* Seções no menu lateral nos dois perfis (como a barra lateral do Finder e do Ajustes). */}
-      <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} titulo={perfilEscola ? 'Escola' : 'Meu diário'} /></div>
+      <div className="row-span-2"><BarraLateral ativa={secao} aoTrocar={setSecao} secoes={secoes} titulo={perfilEscola ? 'Escola' : 'Meu diário'}
+        comNovidade={{ mural: recadosNovos ? `${recadosNovos} ${recadosNovos === 1 ? 'recado novo' : 'recados novos'}` : '' }} /></div>
 
       <BarraSuperior
         titulo={titulo} subtitulo={subtitulo}
@@ -245,6 +253,7 @@ export default function App() {
           {!perfilEscola && secao === 'turmas' && <Turmas turmas={turmas} aoAbrir={setAberta} />}
           {!perfilEscola && secao === 'horario' && <MeuHorario painel={painel} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'lancar' && <Lancar key={lancarTurma} turmaInicial={lancarTurma} />}
+          {!perfilEscola && secao === 'mural' && <Mural mural={mural} aoLer={lerMural} aoAbrirSge={() => sge.abrirSge()} aoSincronizar={sincronizar} sincronizando={sincronizando} />}
           {!perfilEscola && secao === 'historico' && <Historico />}
           {!perfilEscola && secao === 'relatorios' && <Relatorios painel={exibido} />}
           {secao === 'configuracoes' && <Configuracoes logado={logado} aoSair={sair} atualizacao={atualizacao} aoVerTutorial={() => setIntro(true)} />}

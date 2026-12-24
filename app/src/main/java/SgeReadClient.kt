@@ -234,6 +234,17 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
             numeroBimestreAtual(t.id), periodicidades[t.id + "/" + t.disciplina].orEmpty(), fora, calendario != null, System.currentTimeMillis())
     }
 
+    /** Mural Informativo: as duas listas que a tela do SGE carrega (só leitura). Consulta que falhou vem como null. */
+    fun mural(): Map<OrigemMural, LeituraMural?> = OrigemMural.entries.associateWith { o ->
+        try {
+            // Mural sem recados pode responder com o corpo vazio, que [request] trata como erro.
+            val resposta = try { request(o.rota, o.params) } catch (e: IllegalStateException) {
+                if (e.message.orEmpty().startsWith("SGE retornou resposta vazia")) "" else throw e
+            }
+            SgeMural.ler(resposta, o)
+        } catch (e: SessaoExpirada) { throw e } catch (_: Exception) { null }
+    }
+
     private fun horarioHtml(): String {
         val resposta = horarioResposta()
         val json = runCatching { JSONObject(resposta) }.getOrNull()

@@ -48,7 +48,7 @@ const titulo = (pagina) => pagina.locator('h1').first();
 test('professor: cada seção do menu lateral abre, marca a seção e não quebra a tela', async () => {
   const pagina = await abrir('#home');
   const nomes = await pagina.locator('nav[aria-label="Seções"] button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
-  assert.deepEqual(nomes, ['Home', 'Semana', 'Turmas', 'Horário', 'Lançar aula', 'Histórico', 'Relatórios', 'Configurações']);
+  assert.deepEqual(nomes, ['Home', 'Semana', 'Turmas', 'Horário', 'Lançar aula', 'Mural', 'Histórico', 'Relatórios', 'Configurações']);
   for (const nome of [...nomes].reverse().concat(nomes)) { // ida e volta: pega o defeito de remontar no clique
     const botao = pagina.locator('nav[aria-label="Seções"] button', { hasText: nome });
     await botao.click({ timeout: 12000 });
@@ -58,6 +58,18 @@ test('professor: cada seção do menu lateral abre, marca a seção e não quebr
     await semRolagemLateral(pagina, nome);
   }
   semErros(pagina, 'professor');
+  await pagina.close();
+});
+
+test('mural: recado novo aparece marcado, com o ponto no menu até abrir a tela', async () => {
+  const pagina = await abrir('#home');
+  const ponto = pagina.locator('nav[aria-label="Seções"] [aria-label="1 recado novo"]');
+  await ponto.waitFor({ timeout: 12000 });
+  await pagina.locator('nav[aria-label="Seções"] button', { hasText: 'Mural' }).click();
+  await pagina.getByRole('heading', { name: 'Reunião pedagógica' }).waitFor({ timeout: 12000 });
+  await ponto.waitFor({ state: 'detached', timeout: 12000 });
+  assert.equal(await pagina.locator('article', { hasText: 'Novo ·' }).count(), 1, 'só o recado novo fica marcado nesta visita');
+  semErros(pagina, 'mural');
   await pagina.close();
 });
 
