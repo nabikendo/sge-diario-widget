@@ -97,7 +97,9 @@ O fluxo `release-estavel.yml` roda ao enviar para `main` com `release/versao.txt
 |---|---|---|
 | `br.to.seduc.sgediariowidget` | da chave de release (`KEYSTORE_BASE64`) | APK das releases do GitHub |
 | `br.to.seduc.sgediariowidget` | da chave de assinatura do app no Play Console | instalação pela Play Store |
-| `br.to.seduc.sgediariowidget.teste` | `F1:7B:79:DA:8E:E3:48:AE:C6:93:EE:38:F0:DD:0B:4A:66:F9:21:7F` (`app/debug.keystore`) | APK de teste |
+| `br.to.seduc.sgediariowidget.teste` | da chave do canal de teste | APK de teste |
+
+Para o APK de teste, use uma chave privada: a `app/debug.keystore` (SHA-1 `F1:7B:79:DA:8E:E3:48:AE:C6:93:EE:38:F0:DD:0B:4A:66:F9:21:7F`) está neste repositório público, e um cliente com ela deixaria outra pessoa publicar um app que se apresenta ao Google como o SGE Diário. Se cadastrar essa chave para um teste rápido, apague o cliente depois.
 
 O ID do cliente OAuth do desktop não é secreto e está em `electron/nuvemNucleo.js`. No Google Cloud, o projeto precisa da **Google Drive API** ativada e, enquanto o app estiver em modo "Testando", dos e-mails permitidos em Público-alvo → Usuários de teste. Para outras pessoas usarem, mude o app para "Em produção".
 
