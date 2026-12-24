@@ -92,7 +92,7 @@ jobs:
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest SGE-Diario-teste.apk atualizacao-teste.json --prerelease --target "$GITHUB_SHA" \
             --title "Canal de testes (última versão)" \
-            --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y). Se o app de teste recusar a atualização por causa da assinatura, salve um backup em arquivo, desinstale o app de teste e instale este APK."
+            --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y). Se o app de teste recusar a atualização por causa da assinatura, envie os lançamentos offline, salve um backup em arquivo, desinstale o app de teste e instale este APK."
 
   ui-previews:
     if: startsWith(github.ref, 'refs/heads/feat/') || github.event_name == 'pull_request'
