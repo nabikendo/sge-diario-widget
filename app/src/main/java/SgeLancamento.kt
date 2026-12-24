@@ -400,9 +400,17 @@ class SgeInjetor(private val web: WebView, ctx: Context) {
     private suspend fun chamar(requestId: String, chamada: String, tempoMs: Long = 45_000): ResultadoSge {
         val espera = CompletableDeferred<ResultadoSge>()
         aguardando[requestId] = espera
-        withContext(Dispatchers.Main) {
+        val injetado = withContext(Dispatchers.Main) {
+            // Só injeta na página do SGE: o pedido leva dados da turma e não pode ir para outro site
+            // aberto no navegador interno.
+            if (!paginaDoSge(web.url)) return@withContext false
             // O script se protege contra carga dupla (confere a versão).
             web.evaluateJavascript("$script\n;window.SgeAutomacao.$chamada;", null)
+            true
+        }
+        if (!injetado) {
+            aguardando.remove(requestId)
+            return ResultadoSge(requestId, "erro", "pagina_errada", "Abra o SGE no app antes de lançar. A página aberta não é do SGE.")
         }
         return try {
             withTimeout(tempoMs) { espera.await() }
@@ -414,6 +422,15 @@ class SgeInjetor(private val web: WebView, ctx: Context) {
     }
 
     private fun novoId(prefixo: String) = "$prefixo-${UUID.randomUUID()}"
+
+    companion object {
+        /** A página é do SGE? Compara o esquema e o domínio inteiros, não o começo do endereço. */
+        fun paginaDoSge(url: String?): Boolean {
+            val u = url?.let { runCatching { java.net.URI(it) }.getOrNull() } ?: return false
+            val base = java.net.URI(SgeSyncWorker.BASE)
+            return u.scheme == "https" && u.host != null && u.host.equals(base.host, ignoreCase = true) && u.port == -1 && u.rawUserInfo == null
+        }
+    }
 }
 
 // ───────────────────────── Sincronização ─────────────────────────
