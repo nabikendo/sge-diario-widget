@@ -36,6 +36,7 @@ const CONFIG_PADRAO = Object.freeze({
   diasSemAula: '',           // datas sem aula além dos feriados (uma por linha: "AAAA-MM-DD motivo")
   diasLetivos: '',           // sábados letivos e feriados trabalhados (uma data por linha)
   coordPlanos: false,        // Coordenação: ler também Plano de aula, Plano de curso e PEI
+  coordNotas: false,         // Coordenação: ler também as notas em aberto de bimestres encerrados (uma consulta por turma e componente)
   verificarDescricao: true,  // aulas sem descrição: campo Atividades/Observações com menos de 4 letras
   conferirHabilidades: true, // conteúdo com habilidade fora do plano de aula do período (aviso, fora do total)
   verificarAnoTodo: false,   // aulas sem descrição e habilidades fora do plano desde o 1º bimestre (não só o atual)

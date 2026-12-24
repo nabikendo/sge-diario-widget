@@ -135,4 +135,4 @@ const htmlUmProfessor = (painel, prof) => doc(blocoProfessor(painel, prof, { que
 /** Nome de arquivo seguro para o Windows. */
 const nomeDeArquivo = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'professor';
 
-module.exports = { htmlProfessores, htmlUmProfessor, nomeDeArquivo, totais, ITENS };
+module.exports = { htmlProfessores, htmlUmProfessor, nomeDeArquivo, totais, ITENS, esc, plural };

@@ -101,6 +101,17 @@ function notasAtrasadas(notas, bimestreAtual) {
   return Object.fromEntries(Object.entries(notas).filter(([b, n]) => n > 0 && (numeroBimestreTexto(b) ?? 99) < bimestreAtual));
 }
 
+/** Coordenação: { número do bimestre: estudantes sem nota } dos bimestres que já terminaram em `hoje` (datas lidas do SGE). */
+function notasDeBimestresEncerrados(notas, bimestres, hoje) {
+  const fim = new Map((bimestres ?? []).map((b) => [b.numero, b.fim]));
+  const r = {};
+  for (const [nome, n] of Object.entries(notas ?? {})) {
+    const b = numeroBimestreTexto(nome);
+    if (n > 0 && fim.has(b) && fim.get(b) < hoje) r[b] = n;
+  }
+  return r;
+}
+
 /** Calendário escolar: dia letivo = célula com data-data e número sublinhado. */
 function diasLetivos(html) {
   const $ = cheerio.load(html);
@@ -199,6 +210,6 @@ function janelaConsistencia(periodo, hoje, bimestre) {
 }
 
 module.exports = {
-  resumoRegistros, resumoDoComponente, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
+  resumoRegistros, resumoDoComponente, situacaoConteudos, notasSemLancamento, notasAtrasadas, notasDeBimestresEncerrados, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
   periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
 };

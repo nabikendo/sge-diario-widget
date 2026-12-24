@@ -381,6 +381,9 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
         <Linha titulo="Ler também Plano de aula, Plano de curso e PEI" texto="Muitas consultas por professor e componente: a primeira leitura pode levar vários minutos.">
           <Chave ligada={c.coordPlanos} aoMudar={(v) => mudar({ coordPlanos: v })} />
         </Linha>
+        <Linha titulo="Ler também as notas não lançadas" texto="Estudantes sem nota em bimestre já encerrado, para o relatório do mês. Uma consulta a mais por turma e componente.">
+          <Chave ligada={c.coordNotas} aoMudar={(v) => mudar({ coordNotas: v })} />
+        </Linha>
         <Linha titulo="Frequência entre componentes: período" texto="Período comparado ao procurar presença numa aula e falta em outra no mesmo dia. Semana é o padrão; mês e bimestre demoram mais.">
           <select aria-label="Período da frequência entre componentes" value={c.periodoConsistencia ?? 'semana'} onChange={(e) => mudar({ periodoConsistencia: e.target.value })} className={CAMPO}>
             <option value="semana">Semana (últimos 7 dias)</option><option value="mes">Mês atual</option><option value="bimestre">Bimestre atual</option>

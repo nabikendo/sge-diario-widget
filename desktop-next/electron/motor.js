@@ -269,7 +269,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     aoProgresso({ etapa: 'Lendo os professores', feitas: 0, total: null });
     const professores = await leitor.professoresDaEscola();
     const nomeDaTurma = new Map(turmasEscola.map((t) => [t.v, t.t]));
-    const detalhes = Boolean(config.coordChamada || config.coordPlanos);
+    const detalhes = Boolean(config.coordChamada || config.coordPlanos || config.coordNotas);
     // Cada professor leva 1 consulta de horário; cada turma, 1 de Conteúdo. Os detalhes somam as consultas por vínculo (abaixo).
     let total = professores.length + turmasEscola.length;
     let feitas = 0;
@@ -330,11 +330,12 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }
     }
 
+    const notasLidas = new Map(); // item -> { bimestre: estudantes sem nota }; fora do total de pendências, só para o relatório do mês
     const lidos = new Map(); // item -> resultado bruto de cada tipo de plano (para a estimativa por área)
     if (detalhes) {
       const lista = [...itens.values()].filter((it) => it.professor.id);
       total += lista.length; // os detalhes entram na barra de progresso
-      aoProgresso({ etapa: 'Lendo Chamada e Planos', feitas, total });
+      aoProgresso({ etapa: 'Lendo Chamada, Planos e Notas', feitas, total });
       await emParalelo(lista, CONCORRENCIA, async (it) => {
         const t = { id: it.turmaId, disciplina: it.componente };
         const tentar = async (fn) => { try { return await fn(); } catch (e) { if (e instanceof SessaoExpirada) throw e; return { erro: e.message }; } };
@@ -355,8 +356,12 @@ function sincronizarEscola(aoProgresso = () => {}) {
               (lidos.get(it) ?? lidos.set(it, {}).get(it))[chave] = r;
             }));
           })() : Promise.resolve(),
+          config.coordNotas ? (async () => {
+            const r = await tentar(async () => ({ notas: await leitor.notasDoComponente(t) }));
+            if (r.notas) notasLidas.set(it, C.notasDeBimestresEncerrados(r.notas, bimestres, hoje)); else it.erroNotas = r.erro || 'A tela de notas não veio como esperado.';
+          })() : Promise.resolve(),
         ]);
-        passo('Lendo Chamada e Planos');
+        passo('Lendo Chamada, Planos e Notas');
       });
 
       // Quem nunca cadastrou um tipo de plano (o SGE não tem a periodicidade dele): a periodicidade vem de um
@@ -381,6 +386,12 @@ function sincronizarEscola(aoProgresso = () => {}) {
 
     const soma = (o) => Object.values(o ?? {}).reduce((s, v) => s + (v ?? 0), 0);
     const pendenciasDe = (it) => it.datas.length + (it.chamada?.length ?? 0) + soma(it.planos) + (it.atividades?.length ?? 0);
+    // Para o relatório do mês: notas em aberto e o que o SGE não respondeu (inclusive nos itens que hoje aparecem sem pendência).
+    const identidade = (it) => ({ professorId: it.professor.id, professor: it.professor.nome, turmaId: it.turmaId, turma: it.turma, componente: it.componente });
+    const notas = [...notasLidas].filter(([, atrasadas]) => Object.keys(atrasadas).length).map(([it, atrasadas]) => ({ ...identidade(it), atrasadas }));
+    const NOME_PLANO = { planoAula: 'plano de aula', planoCurso: 'plano de curso', pei: 'PEI' };
+    const naoVerificados = [...itens.values()].map((it) => ({ ...identidade(it), modulos: [it.erroChamada && 'chamada', it.erroNotas && 'notas',
+      ...Object.entries(it.planosAviso ?? {}).filter(([, motivo]) => !/não tem esse tipo de plano/i.test(motivo)).map(([k]) => NOME_PLANO[k])].filter(Boolean) })).filter((n) => n.modulos.length);
     const porProfessor = new Map();
     const emDiaPor = new Map(); // turmas/componentes do professor sem pendência: o relatório lista como "em dia"
     for (const it of itens.values()) {
@@ -409,7 +420,8 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const semPendencia = ativos.filter((p) => !porProfessor.has(p.id)).map((p) => p.nome);
 
     const painel = {
-      versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos), anoTodo: Boolean(config.verificarAnoTodo) },
+      versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos), notas: Boolean(config.coordNotas), anoTodo: Boolean(config.verificarAnoTodo), descricao: config.verificarDescricao !== false },
+      notas, naoVerificados,
       turmas: turmas.map(({ atividades, ...t }) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),

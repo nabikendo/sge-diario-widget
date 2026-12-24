@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { School, Printer, MessageSquareText, X, Copy, Check, TrendingDown, TrendingUp, ChevronRight, ChevronDown, FileText, FileSpreadsheet, Files, Trash2 } from 'lucide-react';
+import { School, Printer, MessageSquareText, X, Copy, Check, TrendingDown, TrendingUp, ChevronRight, ChevronDown, FileText, FileSpreadsheet, Files, Trash2, CalendarDays } from 'lucide-react';
 import { sge } from '../lib/sge';
 import Painel from '../components/Painel';
 import GraficoBarras from '../components/GraficoBarras';
@@ -9,6 +9,7 @@ import { pedirConfirmacao } from '../components/Confirmacao';
 import { FrequenciaEntreComponentes } from './Complementos';
 import { SegmentosPeriodo } from '../components/VidroLiquido';
 import { visaoPeriodo, porProfessor, porTurma, porComponente, casaBusca, resumoDatas } from '../../electron/escolaVisao.mjs';
+import { mesesDoPainel } from '../../electron/visaoMes.mjs';
 
 const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -346,9 +347,12 @@ function HistoricoEscola({ e }) {
 
 function RelatoriosEscola({ e }) {
   const [aviso, setAviso] = useState(null);
-  const salvar = async (formato) => {
+  const meses = useMemo(() => mesesDoPainel(e.painel), [e.painel]);
+  const [mesEscolhido, setMes] = useState(null);
+  const mes = meses.some((m) => m.valor === mesEscolhido) ? mesEscolhido : meses[0]?.valor;
+  const salvar = async (formato, opcoes = { periodo: e.periodo }) => {
     setAviso(null);
-    const r = await sge.salvarRelatorio(formato, { periodo: e.periodo });
+    const r = await sge.salvarRelatorio(formato, opcoes);
     if (r?.ok) setAviso({ ok: true, texto: r.total ? `${r.total} PDFs salvos em ${r.caminho}` : `Relatório salvo em ${r.caminho}` }); else if (r?.mensagem) setAviso({ ok: false, texto: r.mensagem });
   };
   const Opcao = ({ icone: Icone, titulo, texto, formato }) => (
@@ -359,6 +363,19 @@ function RelatoriosEscola({ e }) {
   );
   return (
     <>
+      {mes && (
+        <section aria-label="Relatório do mês" className="surgir vidro mb-6 flex flex-wrap items-center gap-4 rounded-3xl p-6">
+          <span className="rounded-2xl bg-lavanda-clara p-3 text-lavanda-texto"><CalendarDays size={26} aria-hidden /></span>
+          <div className="min-w-60 flex-1">
+            <h2 className="text-lg font-bold">Relatório do mês</h2>
+            <p className="text-sm text-tinta-suave">Um PDF só, para a coordenação: o quadro da escola e, por professor, os dias sem conteúdo e sem chamada no mês. Planos, PEI e notas entram com a situação na data da leitura.</p>
+          </div>
+          <select aria-label="Mês do relatório" value={mes} onChange={(ev) => setMes(ev.target.value)} className="rounded-xl bg-white px-4 py-2.5 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda">
+            {meses.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+          </select>
+          <button type="button" onClick={() => salvar('coord-mes-pdf', { mes })} className="rounded-full bg-lavanda-solido px-5 py-2.5 text-sm font-semibold text-[#fff] hover:brightness-110">Gerar PDF do mês</button>
+        </section>
+      )}
       <p className="mb-5 text-tinta-suave">Pendências da escola por professor, turma e componente, no período escolhido acima ({e.periodo === 'ano' ? 'ano letivo' : `${e.periodo}º bimestre`}).</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Opcao icone={FileText} titulo="PDF por professor" texto="Uma página para cada professor, com Conteúdo, Chamada, Plano de aula, Plano de curso e PEI por turma. Para imprimir e entregar." formato="coord-prof-pdf" />

@@ -2,6 +2,7 @@
 /** Relatórios a partir do painel: CSV (abre no Excel) e PDF (gerado numa janela oculta). */
 const { BrowserWindow } = require('electron');
 const RP = require('./relatorioProfessor');
+const { htmlMensal } = require('./relatorioMensal');
 
 const brData = (iso) => iso.split('-').reverse().join('/');
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -78,12 +79,17 @@ const pdf = (painel) => paraPdf(html(painel));
 const pdfCoordenacao = (painel) => paraPdf(htmlCoordenacao(painel));
 const pdfProfessores = (painel) => paraPdf(RP.htmlProfessores(painel));
 const pdfDoProfessor = (painel, prof) => paraPdf(RP.htmlUmProfessor(painel, prof));
-async function paraPdf(documento) {
+/** Relatório do mês: pode ter várias páginas corridas, então leva número de página no rodapé. */
+const pdfMensal = (visao) => paraPdf(htmlMensal(visao), {
+  margins: { top: 0.55, bottom: 0.7, left: 0.55, right: 0.55 }, displayHeaderFooter: true, headerTemplate: '<span></span>',
+  footerTemplate: '<div style="width:100%;padding:0 14mm;font:8px sans-serif;color:#5f5a78;display:flex;justify-content:space-between"><span>SGE Diário · somente leitura</span><span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span></div>',
+});
+async function paraPdf(documento, opcoes = {}) {
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
   try {
     await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(documento));
-    return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } });
+    return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' }, ...opcoes });
   } finally { w.destroy(); }
 }
 
-module.exports = { csv, pdf, csvCoordenacao, pdfCoordenacao, pdfProfessores, pdfDoProfessor };
+module.exports = { csv, pdf, csvCoordenacao, pdfCoordenacao, pdfProfessores, pdfDoProfessor, pdfMensal };
