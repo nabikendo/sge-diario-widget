@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   nuvemSair: () => ipcRenderer.invoke('nuvem:sair'),
   nuvemEnviar: () => ipcRenderer.invoke('nuvem:enviar'),
   nuvemRestaurar: () => ipcRenderer.invoke('nuvem:restaurar'),
+  nuvemSincronizar: () => ipcRenderer.invoke('nuvem:sincronizar'),
   lerPeriodo: (n) => ipcRenderer.invoke('professor:periodo', n),
   entrar: () => ipcRenderer.invoke('sge:entrar'),
   abrirSge: (atalho) => ipcRenderer.invoke('sge:abrirWeb', atalho ?? null),

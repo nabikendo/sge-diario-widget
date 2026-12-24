@@ -394,7 +394,8 @@ fun AppDiario(
                         "lote" -> TelaLote(rsCoord, docentes, filtroCoord, recursos.organizacao, { filtrosAbertos = true }, recursos.aoLote)
                         "organizacao" -> TelaOrganizacao(conhecidas, rsCoord, recursos.organizacao, recursos.aoOrganizacao)
                         "economia" -> TelaEconomia(recursos.economia, recursos.aoEconomia)
-                        "backup" -> TelaBackup(recursos.aoBackup, recursos.aoRestaurar, recursos.aoBackupNuvem, recursos.aoRestaurarNuvem)
+                        "backup" -> TelaBackup(recursos.aoBackup, recursos.aoRestaurar, recursos.aoBackupNuvem, recursos.aoRestaurarNuvem,
+                            recursos.aoSincronizarPc, recursos.sincroniaAuto, recursos.aoSincroniaAuto)
                         "semana" -> TelaConferenciaSemanal(coord, conhecidas, docentes, semana, aoSemana)
                         "frequencia" -> TelaConsistenciaFrequencia(docentes)
                         "horario" -> TelaMeuHorario()

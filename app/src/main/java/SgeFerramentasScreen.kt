@@ -25,7 +25,8 @@ data class RecursosSge(
     val aoSalvarFiltro: (FontePainel,FiltroSalvo)->Unit = {_,_->}, val aoExcluirFiltro: (FontePainel,String)->Unit = {_,_->},
     val filaCoord: FilaCoord? = null, val aoPausarFila: ()->Unit = {}, val aoRetomarFila: ()->Unit = {}, val aoTentarFalhas: ()->Unit = {},
     val pausaDiario: PausaPessoal? = null, val aoPausarDiario: ()->Unit = {}, val aoRetomarDiario: ()->Unit = {},
-    val aoBackupNuvem: ()->Unit = {}, val aoRestaurarNuvem: ()->Unit = {}
+    val aoBackupNuvem: ()->Unit = {}, val aoRestaurarNuvem: ()->Unit = {},
+    val aoSincronizarPc: ()->Unit = {}, val sincroniaAuto: Boolean = false, val aoSincroniaAuto: (Boolean)->Unit = {}
 )
 
 @Composable fun EscolhaFiltro(titulo: String, atual: String, opcoes: List<Pair<String,String>>, escolher: (String)->Unit) {
@@ -169,13 +170,21 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
         Button(onClick={salvar(d)}) { Text("Salvar preferências") }
     }
 }
-@Composable fun TelaBackup(criar:()->Unit,restaurar:()->Unit,criarNuvem:()->Unit={},restaurarNuvem:()->Unit={}) {
+@Composable fun TelaBackup(criar:()->Unit,restaurar:()->Unit,criarNuvem:()->Unit={},restaurarNuvem:()->Unit={},
+    sincronizarPc:()->Unit={},sincroniaAuto:Boolean=false,aoSincroniaAuto:(Boolean)->Unit={}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Backup e restauração",style=MaterialTheme.typography.headlineLarge)
         Text("Guarde os painéis, histórico, vínculos de professores, organização das turmas e preferências em um arquivo. Você escolhe a pasta e pode usar o Google Drive se ele estiver disponível no seletor do Android.")
         Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
         Button(onClick=criar,modifier=Modifier.fillMaxWidth()) { Text("Criar backup") }
         OutlinedButton(onClick=restaurar,modifier=Modifier.fillMaxWidth()) { Text("Restaurar de um arquivo") }
+        HorizontalDivider()
+        Text("Celular e computador",style=MaterialTheme.typography.titleMedium)
+        Text("Veja os mesmos dados aqui e no SGE Diário Desktop. Entre com a mesma conta do Google nos dois: cada um envia o que leu do SGE e fica com a leitura mais recente. Histórico, rascunhos e preferências continuam separados.")
+        Button(onClick=sincronizarPc,modifier=Modifier.fillMaxWidth()) { Text("Sincronizar com o computador") }
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).linhaInterruptor(sincroniaAuto) { aoSincroniaAuto(it) },verticalAlignment=Alignment.CenterVertically) {
+            Text("Sincronizar ao abrir o app e depois de cada consulta",Modifier.weight(1f)); Switch(sincroniaAuto,null)
+        }
         HorizontalDivider()
         Text("Google Drive",style=MaterialTheme.typography.titleMedium)
         Text("O backup na nuvem fica numa pasta oculta do aplicativo no seu Google Drive, que não aparece entre os seus arquivos. Exige internet e a autorização da conta Google. Mantém um único backup, que é substituído a cada envio.")

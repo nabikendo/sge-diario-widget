@@ -13,6 +13,7 @@ const armazenamento = require('./armazenamento');
 const calendario = require('./calendario');
 const C = require('./sge/complementos');
 const areas = require('./sge/areas');
+const { pendentesDoPlano, resumirTurma, montarProfessores } = require('./contagens');
 
 class PerfilEscola extends Error {
   constructor() { super('Perfil Unidade escolar ativo no SGE.'); this.name = 'PerfilEscola'; }
@@ -37,11 +38,6 @@ async function emParalelo(itens, limite, fn) {
   return resultados;
 }
 
-/**
- * Plano/PEI sem leitura confiável = null ("não verificado"), nunca 0. Quando a cobertura falha (ex.: o professor ainda
- * não definiu a periodicidade) e não há registro pendente, o 0 viria só de "não existe plano cadastrado" e apareceria
- * como "Em dia". Se já há registros pendentes, o número segue valendo como mínimo.
- */
 /** Coordenação: grava a contagem de um tipo de plano no item, com aviso de cobertura e a marca "estimado". */
 function aplicarPlano(it, chave, r) {
   it.planos[chave] = r.erro || r.indisponivel ? null : pendentesDoPlano(r) ?? (r.coberturaErro ? null : 0);
@@ -51,24 +47,6 @@ function aplicarPlano(it, chave, r) {
   else if (it.planosAviso?.[chave]) delete it.planosAviso[chave];
   if (r.estimado) (it.planosEstimado ??= {})[chave] = areas.rotuloEstimado(r.estimado);
   if (r.avisoCursando) (it.planosObs ??= {})[chave] = r.avisoCursando; // contado, mas sem o filtro de cursando
-}
-
-function pendentesDoPlano(r) {
-  if (!r || r.erro || r.indisponivel) return null;
-  if (r.coberturaErro && !(r.pendentes > 0)) return null;
-  return r.pendentes ?? null;
-}
-
-/** Quantidade pendente de cada módulo (null = não lido). */
-function contagens(m) {
-  return {
-    conteudo: m.conteudo?.erro ? null : m.conteudo?.pendentes?.length ?? null,
-    frequencia: m.frequencia?.erro ? null : m.frequencia?.datas?.length ?? null,
-    planoAula: pendentesDoPlano(m.planoAula),
-    planoCurso: pendentesDoPlano(m.planoCurso),
-    pei: pendentesDoPlano(m.pei),
-    atividades: m.atividades?.erro ? null : m.atividades?.datas?.length ?? null,
-  };
 }
 
 async function prepararSessao(aoProgresso) {
@@ -201,19 +179,7 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
       if (!consulta && !rapido) {
         try { m.complementos = await leitor.complementos(t, m, bimestre?.numero); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
       }
-      const n = contagens(m);
-      const totalPendencias = Object.values(n).reduce((s, v) => s + (v ?? 0), 0);
-      const reg = m.conteudo?.registradas ?? 0;
-      const pend = m.conteudo?.pendentes?.length ?? 0;
-      const item = {
-        ...t,
-        modulos: m, contagens: n, totalPendencias,
-        // Campos de resumo usados nos cartões (Conteúdo Aplicado).
-        pendentes: m.conteudo?.pendentes ?? [], registradas: reg,
-        progresso: reg + pend ? reg / (reg + pend) : 1,
-        status: m.conteudo?.erro ? 'erro' : totalPendencias > 0 ? 'pendente' : 'em-dia',
-        erro: m.conteudo?.erro,
-      };
+      const item = resumirTurma(t, m);
       parciais.set(P.chaveVinculo(t.id, t.disciplina), item);
       aoProgresso({ etapa: etapaAtual, feitas: ++feitas, total });
       emitirParcial();
@@ -379,34 +345,11 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }
     }
 
-    const soma = (o) => Object.values(o ?? {}).reduce((s, v) => s + (v ?? 0), 0);
-    const pendenciasDe = (it) => it.datas.length + (it.chamada?.length ?? 0) + soma(it.planos) + (it.atividades?.length ?? 0);
-    const porProfessor = new Map();
-    const emDiaPor = new Map(); // turmas/componentes do professor sem pendência: o relatório lista como "em dia"
-    for (const it of itens.values()) {
-      if (!pendenciasDe(it)) {
-        if (it.professor.id) (emDiaPor.get(it.professor.id) ?? emDiaPor.set(it.professor.id, []).get(it.professor.id)).push({ turma: it.turma, componente: it.componente });
-        continue;
-      }
-      const { professor, ...resto } = it;
-      if (!porProfessor.has(professor.id)) porProfessor.set(professor.id, { ...professor, itens: [] });
-      porProfessor.get(professor.id).itens.push({ ...resto, datas: resto.datas.sort(), atividades: resto.atividades.sort() });
-    }
-    const listaProfessores = [...porProfessor.values()].map((p) => {
-      const lista = p.itens.sort((a, b) => pendenciasDe(b) - pendenciasDe(a) || a.turma.localeCompare(b.turma));
-      return {
-        id: p.id, nome: p.nome, itens: lista,
-        emDia: (emDiaPor.get(p.id) ?? []).sort((a, b) => a.turma.localeCompare(b.turma) || a.componente.localeCompare(b.componente)),
-        dias: lista.reduce((s, i) => s + i.datas.length, 0),
-        chamadas: lista.reduce((s, i) => s + (i.chamada?.length ?? 0), 0),
-        planos: lista.reduce((s, i) => s + soma(i.planos), 0),
-        atividades: lista.reduce((s, i) => s + (i.atividades?.length ?? 0), 0),
-        total: lista.reduce((s, i) => s + pendenciasDe(i), 0),
-      };
-    }).sort((a, b) => (a.id === '') - (b.id === '') || b.total - a.total || a.nome.localeCompare(b.nome));
+    const listaProfessores = montarProfessores(itens.values());
+    const comPendencia = new Set(listaProfessores.map((p) => p.id));
     const ativos = professores.filter((p) => comHorario.has(p.id));
     const semHorario = professores.filter((p) => !comHorario.has(p.id)).map((p) => p.nome);
-    const semPendencia = ativos.filter((p) => !porProfessor.has(p.id)).map((p) => p.nome);
+    const semPendencia = ativos.filter((p) => !comPendencia.has(p.id)).map((p) => p.nome);
 
     const painel = {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos), anoTodo: Boolean(config.verificarAnoTodo) },
