@@ -189,7 +189,7 @@ fun AppDiario(
     }
     val titulo = when {
         pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" || pagina == "lancamento" || pagina == "chamada" -> "Lançar aula"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
-        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
+        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "horario" -> "Meu horário"; pagina == "mural" -> "Mural"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
     }
     val cabecalhoNaTela = pagina == null && detalhe == null && aba != 2
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -322,7 +322,8 @@ fun AppDiario(
                                         aoHistorico = { abrirPagina("historico") },
                                         aoLembrete = { abrirPagina("ajustes"); categoriaAjustes = CategoriaAjustes.NOTIFICACOES },
                                         aoMatriz = { abrirPagina("lancamento") },
-                                        aoSincronizarRapido = if (rota.aba == 0) aoSincronizarRapido else null)
+                                        aoSincronizarRapido = if (rota.aba == 0) aoSincronizarRapido else null,
+                                        aoMural = { abrirPagina("mural") })
                                 }
                             }
                             @Composable fun detalhes(g: GrupoPendencias) {
@@ -398,6 +399,7 @@ fun AppDiario(
                         "semana" -> TelaConferenciaSemanal(coord, conhecidas, docentes, semana, aoSemana)
                         "frequencia" -> TelaConsistenciaFrequencia(docentes)
                         "horario" -> TelaMeuHorario()
+                        "mural" -> TelaMural { pagina = null; detalhe = null; aba = 2; abrirMuralNoSge(web) }
                         "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear, docentes = docentes)
                         "rascunhos", "chamada", "lancamento" -> TelaLancarAula { pagina = null; detalhe = null; aba = 2 }
                         "sobre" -> TelaSobre(versao, aoUrl)

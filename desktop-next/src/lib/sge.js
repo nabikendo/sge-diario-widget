@@ -2,7 +2,7 @@
  * Acesso da interface ao motor. No Electron, usa a ponte do preload (window.sgeDesktop).
  * Aberto no navegador (npm run build:ui + vite preview, ou testes de layout), usa dados de exemplo.
  */
-import { exemploPainel, exemploHistorico, exemploCoordenacao, exemploHistoricoCoordenacao, exemploAgenda } from './exemplo';
+import { exemploPainel, exemploHistorico, exemploCoordenacao, exemploHistoricoCoordenacao, exemploAgenda, exemploMural } from './exemplo';
 
 // Prévia no navegador (dados fictícios).
 const _it = (turmaId, turma, alunoId, aluno, data, tipo = 'FALTA_ISOLADA') => ({ turmaId, turma, alunoId, aluno, data, tipo,
@@ -55,6 +55,9 @@ export const sge = ponte ?? {
   obterPerfil: async () => (location.search.includes('escola') ? 'escola' : null),
   obterAgenda: async () => exemploAgenda,
   aoAgenda: nada,
+  obterMural: async () => exemploMural,
+  marcarMuralLido: async () => ({ ...exemploMural, lidos: exemploMural.recados.map((r) => r.id) }),
+  aoMural: nada,
   obterHistoricoCoordenacao: async () => exemploHistoricoCoordenacao,
   aoPerfil: nada, aoCoordenacao: nada, aoTurmasEscola: nada, aoFimSync: nada, aoAtualizacao: nada,
   sairDoSge: async () => {},

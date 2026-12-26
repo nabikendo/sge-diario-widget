@@ -25,6 +25,7 @@ const atualizador = require('./atualizador');
 const avisos = require('./avisos');
 const calendario = require('./calendario');
 const nuvem = require('./nuvem');
+const mural = require('./mural');
 const { gerarBitmap, gerarModeloMac } = require('./iconeContador');
 const plataforma = require('./plataforma');
 
@@ -260,6 +261,8 @@ async function sincronizarEAvisar({ manual = false, rapido = false } = {}) {
     const novas = avisos.novasPendencias(anterior, ultimoPainel);
     if (novas.length && configAtual?.notificarNovas && !(vitrine?.isVisible() && vitrine.isFocused())) notificar(avisos.textoNovas(novas));
     motor.agenda().then((a) => enviar('agenda:pronta', a)).catch(() => {});
+    // Recados do Mural: leitura à parte; falha aqui não atrapalha a sincronização.
+    if (!rapido) mural.ler().then((m) => enviar('mural:pronto', m)).catch(() => {});
     return ultimoPainel;
   } catch (e) {
     if (e instanceof motor.SessaoExpirada) {
@@ -400,6 +403,8 @@ ipcMain.handle('ajuda:diagnostico', async () => {
     perfil: estado.perfil ?? null, config, painel: ultimoPainel ?? await motor.lerCache(), coordenacao: ultimaCoord ?? await armazenamento.lerCoordenacao(),
   });
 });
+ipcMain.handle('mural:obter', () => mural.obter());
+ipcMain.handle('mural:lidos', () => mural.marcarLidos());
 ipcMain.handle('coord:historico', () => armazenamento.lerHistoricoCoordenacao());
 ipcMain.handle('sge:sair', async () => {
   // Apaga só a sessão do SGE (cookies e armazenamento da partição); a próxima sincronização pede login.

@@ -24,6 +24,7 @@ O app reconhece sozinho se o seu perfil é **Servidor** (professor) ou **Unidade
 
 - **Turmas:** todas as turmas, com filtros (pendentes, em dia, não lidas) e por tipo de pendência. O botão direito num cartão abre um menu com *Abrir no SGE* e *Lançar aula*.
 - **Lançar aula:** marque as faltas e registre o conteúdo, mesmo sem internet. Depois, **Enviar ao SGE** lança tudo, e só depois da sua confirmação.
+- **Mural:** os recados do Mural Informativo do SGE, lidos a cada sincronização completa. Um ponto no menu avisa quando há recado novo.
 - **Relatórios:** a prévia do que sai e a exportação em PDF ou planilha, do bimestre que estiver escolhido.
 
 Cada pendência diz o que falta: *dias sem conteúdo*, *dias sem chamada*, *aulas sem descrição* (o campo Atividades/Observações está vazio), *planos de aula*, *planos de curso* e *PEI*.

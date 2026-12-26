@@ -3,7 +3,7 @@
 App para Windows e Linux que entra no SGE 3.0 (Seduc-TO) e mostra as pendências do diário, sem precisar do backup do celular.
 Funciona com os dois perfis do SGE e troca de tela sozinho conforme o perfil ativo:
 
-- **Servidor (professor):** Home, Semana, Turmas, Horário, Lançar aula (offline com Matriz de Recomposição 2026), Histórico e Relatórios. Conteúdo Aplicado, Chamada, Plano de aula, Plano de curso e PEI por turma; escolha do 1º ao 4º bimestre (consulta); **verificação rápida** (só Conteúdo e Chamada em segundos); botão que abre o SGE direto na turma e no dia pendente.
+- **Servidor (professor):** Home, Semana, Turmas, Horário, Lançar aula (offline com Matriz de Recomposição 2026), Mural (recados do SGE), Histórico e Relatórios. Conteúdo Aplicado, Chamada, Plano de aula, Plano de curso e PEI por turma; escolha do 1º ao 4º bimestre (consulta); **verificação rápida** (só Conteúdo e Chamada em segundos); botão que abre o SGE direto na turma e no dia pendente.
 - **Unidade escolar (coordenação, só consulta):** Visão geral, Professores, Turmas, Componentes, Histórico, Direção e Relatórios, por bimestre ou ano letivo; comparação com a semana passada; mensagens de cobrança prontas para o WhatsApp; PDF e planilha.
 
 Também tem: notificação do sistema para pendência nova, resumo no fim da tarde ("você deu 4 aulas hoje e falta registrar o conteúdo de 2"), ícone na bandeja com o número de pendências, tema claro/escuro, busca global (Ctrl+K), calendário escolar (feriados e dias sem aula), tutorial de boas-vindas, atualização automática e backup no Google Drive.

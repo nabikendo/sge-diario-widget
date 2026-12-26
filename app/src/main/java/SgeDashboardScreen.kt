@@ -247,7 +247,7 @@ fun TelaCartoes(
     filtrosSalvos: List<FiltroSalvo> = emptyList(), aoAplicarFiltro: (FiltroAvancado)->Unit = {}, aoSalvarFiltro: (FiltroSalvo)->Unit = {}, aoExcluirFiltro: (String)->Unit = {},
     filaCoord: FilaCoord? = null, aoPausarFila: ()->Unit = {}, aoRetomarFila: ()->Unit = {}, aoTentarFalhas: ()->Unit = {}, pausaDiario: PausaPessoal? = null, aoPausarDiario: ()->Unit = {}, aoRetomarDiario: ()->Unit = {}, perfil: PerfilSge? = null,
     aoLembrete: (() -> Unit)? = null, aoHistorico: (() -> Unit)? = null, aoMatriz: (() -> Unit)? = null,
-    aoSincronizarRapido: (() -> Unit)? = null
+    aoSincronizarRapido: (() -> Unit)? = null, aoMural: (() -> Unit)? = null
 ) {
     var busca by rememberSaveable(fonte.name) { mutableStateOf("") }
     val filtro = filtroAvancado.estado
@@ -443,6 +443,7 @@ fun TelaCartoes(
                 }
                 // Issue #23: atalhos para o histórico da semana e o lembrete do dia no "Meu diário".
                 if (!escola) AtalhosDiario(aoHistorico, aoLembrete, aoMatriz, aoHorario)
+                if (!escola && aoMural != null) CartaoMural(aoMural)
             }
         }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
