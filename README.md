@@ -49,7 +49,7 @@ No primeiro uso, veja os [Primeiros passos](docs/ajuda.md), com as telas do app 
 **Coordenação (perfil Unidade escolar), só consulta**
 - Pendências da escola por turma, componente ou professor, com o nome do professor em cada item.
 - Frequência entre componentes: estudante com presença numa aula e falta em outra no mesmo dia, organizada por bimestre, mês e turma. Por padrão compara a semana; mês e bimestre ficam nas configurações.
-- Conferência semanal e relatórios em texto ou PDF.
+- Conferência semanal e relatórios em texto ou PDF, com um relatório do mês por professor.
 
 Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE. O Projeto Integrador fica fora da contagem; ative nas configurações para verificá-lo.
 

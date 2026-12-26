@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.to.seduc.sgediariowidget.data.*
+import java.time.LocalDate
+import java.time.YearMonth
 
 data class RecursosSge(
     val organizacao: Map<String,DadosTurma> = emptyMap(), val economia: EconomiaSge = EconomiaSge(),
@@ -25,7 +27,8 @@ data class RecursosSge(
     val aoSalvarFiltro: (FontePainel,FiltroSalvo)->Unit = {_,_->}, val aoExcluirFiltro: (FontePainel,String)->Unit = {_,_->},
     val filaCoord: FilaCoord? = null, val aoPausarFila: ()->Unit = {}, val aoRetomarFila: ()->Unit = {}, val aoTentarFalhas: ()->Unit = {},
     val pausaDiario: PausaPessoal? = null, val aoPausarDiario: ()->Unit = {}, val aoRetomarDiario: ()->Unit = {},
-    val aoBackupNuvem: ()->Unit = {}, val aoRestaurarNuvem: ()->Unit = {}
+    val aoBackupNuvem: ()->Unit = {}, val aoRestaurarNuvem: ()->Unit = {},
+    val aoMensal: (PedidoMensal)->Unit = {}
 )
 
 @Composable fun EscolhaFiltro(titulo: String, atual: String, opcoes: List<Pair<String,String>>, escolher: (String)->Unit) {
@@ -130,12 +133,14 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
     }
 }
 
-@Composable fun TelaLote(rs: List<ResultadoTurma>, docentes: PainelDocentes, filtro: FiltroAvancado, org: Map<String,DadosTurma>, filtrar: ()->Unit, gerar: (List<GrupoPendencias>,String,String,String)->Unit) {
+@Composable fun TelaLote(rs: List<ResultadoTurma>, docentes: PainelDocentes, filtro: FiltroAvancado, org: Map<String,DadosTurma>, filtrar: ()->Unit, gerarMes: (PedidoMensal)->Unit = {}, gerar: (List<GrupoPendencias>,String,String,String)->Unit) {
     val filtrados=SgeOrganizacao.filtrar(rs,filtro,org,docentes)
     val grupos=SgeOrganizacao.porProfessor(filtrados,docentes,filtro.professor)
     var selecionados by remember(grupos.map { it.chave }) { mutableStateOf(grupos.map { it.chave }.toSet()) }
     var escola by remember { mutableStateOf(filtro.escola.ifBlank { filtrados.map { SgeOrganizacao.dados(it,org).escola }.distinct().singleOrNull().orEmpty() }) }
     var responsavel by remember { mutableStateOf("") }
+    val meses = remember { SgeRelatorioMensal.opcoes(LocalDate.now()) }
+    var mes by remember { mutableStateOf(meses.first()) }
     val semVinculo=filtrados.count { SgeOrganizacao.professores(it,docentes).isEmpty() }
     LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { Text("Relatórios em lote",style=MaterialTheme.typography.displaySmall) }
@@ -145,6 +150,13 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
         if(semVinculo>0) item { Text("$semVinculo turma(s)/componente(s) sem professor identificado ficam fora do lote nominal. Ajuste os vínculos nos cartões.",color=corAlerta()) }
         item { OutlinedTextField(escola,{escola=it.take(200)},Modifier.fillMaxWidth(),label={Text("Escola no cabeçalho (opcional)")}) }
         item { OutlinedTextField(responsavel,{responsavel=it.take(200)},Modifier.fillMaxWidth(),label={Text("Quem entrega (opcional)")}) }
+        item { Surface(shape=MaterialTheme.shapes.medium) { Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("Relatório do mês",style=MaterialTheme.typography.titleMedium)
+            Text("Um PDF só, para a coordenação: o quadro da escola e, por professor, os dias sem conteúdo e sem frequência no mês. Planos, PEI e notas entram com a situação da última consulta.",style=MaterialTheme.typography.bodySmall)
+            EscolhaFiltro("Mês",mes.toString(),meses.map { it.toString() to SgeRelatorioMensal.rotulo(it) }) { mes=YearMonth.parse(it) }
+            Button(onClick={gerarMes(PedidoMensal(filtrados,filtro.professor,mes,escola.trim(),responsavel.trim(),if(filtro.ativo)descreverFiltro(filtro,docentes) else ""))},enabled=filtrados.isNotEmpty(),modifier=Modifier.fillMaxWidth()) { Text("Gerar PDF do mês") }
+        } } }
+        item { Text("Relatórios por professor, com recibo",style=MaterialTheme.typography.titleMedium) }
         item { val todos = selecionados.size==grupos.size && grupos.isNotEmpty(); Row(Modifier.heightIn(min = 48.dp).linhaCaixa(todos){ selecionados=if(it)grupos.map { g->g.chave }.toSet() else emptySet() },verticalAlignment=Alignment.CenterVertically) { Checkbox(todos,null);Text("Selecionar todos · ${selecionados.size}/${grupos.size}") } }
         items(grupos,key={it.chave}) { g-> Surface(shape=MaterialTheme.shapes.medium) { Row(Modifier.fillMaxWidth().linhaCaixa(g.chave in selecionados){ selecionados=if(it)selecionados+g.chave else selecionados-g.chave }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
             Checkbox(g.chave in selecionados,null);Column(Modifier.weight(1f)) { Text(g.titulo,style=MaterialTheme.typography.titleSmall);Text(g.subtitulo,style=MaterialTheme.typography.bodySmall);if(g.exigeConferencia)Text("Inclui itens a conferir",style=MaterialTheme.typography.labelSmall,color=corAlerta()) }

@@ -72,6 +72,10 @@ test('coordenação: cada seção abre e a prévia do relatório aparece', async
   }
   await pagina.locator('nav[aria-label="Seções"] button', { hasText: 'Relatórios' }).click();
   await pagina.getByRole('region', { name: 'Prévia do relatório' }).waitFor({ timeout: 12000 });
+  const doMes = pagina.getByRole('region', { name: 'Relatório do mês' });
+  assert.ok((await doMes.getByLabel('Mês do relatório').locator('option').count()) >= 1, 'sem meses para escolher');
+  await doMes.getByRole('button', { name: 'Gerar PDF do mês' }).click();
+  await pagina.getByText('Disponível só no app instalado.').waitFor({ timeout: 12000 });
   await pagina.getByRole('button', { name: /Mensagens de cobrança/ }).click().catch(() => {}); // só existe na visão geral
   semErros(pagina, 'coordenação');
   await pagina.close();

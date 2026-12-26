@@ -35,7 +35,7 @@ Cada pendência diz o que falta: *dias sem conteúdo*, *dias sem chamada*, *aula
 - **Visão geral:** o total da escola no bimestre, quem melhorou e quem piorou desde a semana passada, e quem está em dia (por ordem de quem zerou primeiro).
 - **Professores, Turmas e Componentes:** as mesmas pendências, agrupadas de cada jeito. Dá para escolher o bimestre ou o ano letivo.
 - **Mensagens de cobrança:** uma mensagem curta por professor, pronta para colar no WhatsApp. O app não envia nada.
-- **Relatórios:** PDF por professor, um PDF para cada professor, lista geral e planilha, com uma prévia na tela.
+- **Relatórios:** o relatório do mês (um PDF único com o quadro da escola e as pendências de cada professor), PDF por professor, um PDF para cada professor, lista geral e planilha, com uma prévia na tela.
 - **Antes de começar:** clique em **Ler a escola**. Planos e PEI só são lidos se você ligar a opção em *Configurações → Coordenação* (a primeira leitura pode levar alguns minutos).
 
 ## 4. Deixar do seu jeito

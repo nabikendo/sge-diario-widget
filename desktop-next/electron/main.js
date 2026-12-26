@@ -421,11 +421,28 @@ ipcMain.handle('config:salvar', async (_e, parcial) => {
 });
 ipcMain.handle('dados:abrirPasta', () => shell.openPath(app.getPath('userData')));
 ipcMain.handle('dados:apagar', async () => { await armazenamento.apagarDados(); ultimoPainel = null; ultimaCoord = null; enviar('coord:concluida', null); atualizarContador(0, 'sem dados'); });
+/** Coordenação: PDF único do mês escolhido, por professor (visaoMes.mjs + relatorioMensal.js). */
+async function salvarRelatorioDoMes(mes) {
+  const painel = ultimaCoord ?? await armazenamento.lerCoordenacao();
+  if (!painel) return { ok: false, mensagem: 'Leia a escola na Coordenação antes de gerar o relatório.' };
+  const { visaoMes, mesValido } = await import('./visaoMes.mjs');
+  if (!mesValido(mes)) return { ok: false, mensagem: 'Escolha o mês do relatório.' };
+  const { canceled, filePath } = await dialog.showSaveDialog(vitrine, {
+    title: 'Salvar relatório do mês',
+    defaultPath: path.join(app.getPath('documents'), `SGE Diario - pendencias da escola ${mes}.pdf`),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (canceled || !filePath) return { ok: false };
+  await fs.writeFile(filePath, await relatorio.pdfMensal(visaoMes(painel, mes)));
+  shell.showItemInFolder(filePath);
+  return { ok: true, caminho: filePath };
+}
 ipcMain.handle('relatorio:salvar', async (_e, formato, opcoes) => {
   const porProfessor = formato === 'coord-prof-pdf' || formato === 'coord-prof-pasta';
   const escola = formato === 'coord-csv' || formato === 'coord-pdf' || porProfessor;
   // Professor: o relatório sai do bimestre que está na tela (a interface manda o painel consultado); senão, o atual.
   const doBimestreNaTela = !escola && opcoes?.painel?.turmas && Array.isArray(opcoes.painel.turmas) ? opcoes.painel : null;
+  if (formato === 'coord-mes-pdf') return salvarRelatorioDoMes(opcoes?.mes);
   let painel = escola ? (ultimaCoord ?? await armazenamento.lerCoordenacao()) : (doBimestreNaTela ?? ultimoPainel ?? await motor.lerCache());
   if (escola && painel) { const { visaoPeriodo } = await import('./escolaVisao.mjs'); painel = visaoPeriodo(painel, /^(ano|bimestre|[1-4])$/.test(opcoes?.periodo) ? opcoes.periodo : 'bimestre'); } // o relatório sai igual à tela
   if (!painel) return { ok: false, mensagem: escola ? 'Leia a escola na Coordenação antes de gerar o relatório.' : 'Sincronize antes de gerar o relatório.' };

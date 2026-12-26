@@ -499,13 +499,18 @@ function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) 
     return letivosPromessa;
   }
 
+  /** Tela Notas do componente: estudantes ativos sem nota, por bimestre (null se a tela não veio como esperado). */
+  async function notasDoComponente(t) {
+    return C.notasSemLancamento(P.htmlDaResposta(await cliente.requisicao('/notasfaltas/porgradeescolar', { turmaId: t.id, gradeEscolarId: await grade(t), disciplinaNome: t.disciplina })));
+  }
+
   /** Resumo, situação dos conteúdos, notas não lançadas, periodicidade e pendências fora do calendário. */
   async function complementos(t, m, bimestreNumero) {
     const html = calendarios.get(`${t.id}/${t.disciplina}`);
     let resumo = null; let situacao = null; let notas = null;
     if (html) { try { resumo = C.resumoRegistros(html); } catch { /* */ } try { situacao = C.situacaoConteudos(html, t.disciplina); } catch { /* */ } }
     try {
-      notas = C.notasSemLancamento(P.htmlDaResposta(await cliente.requisicao('/notasfaltas/porgradeescolar', { turmaId: t.id, gradeEscolarId: await grade(t), disciplinaNome: t.disciplina })));
+      notas = await notasDoComponente(t);
     } catch (e) { if (e.name === 'SessaoExpirada') throw e; }
     const dias = await diasLetivosEscola();
     const pendentes = [...new Set([...(m.conteudo?.pendentes ?? []), ...(m.frequencia?.datas ?? [])])];
@@ -533,7 +538,7 @@ function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) 
     return String(r.html || '');
   }
 
-  return { alunosDaTurma, bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
+  return { alunosDaTurma, bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, notasDoComponente, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
 }
 
 module.exports = { criarLeitor };
