@@ -449,6 +449,8 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Confira antes de falar com a família.", substring = true).assertExists()
     }
 
+    // Achada pelo que ela é, e não pelo título: ao rolar, o título sai da tela e a lista não seria mais encontrada.
+    private val listaDaTela = hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     @Test fun lancarAulaCopiaConteudoEAvisaFaltas() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val a = resultado("13.01", "QUÍMICA", 2); val b = resultado("13.02", "QUÍMICA", 0)
@@ -461,9 +463,9 @@ class SgeUiSmokeTest {
             TurmaAutomacao.serieDe(a.turma.nome) ?: "1ª", "h1", null, null, null, "Aula prática"))
         content { TelaLancarAula {} }
         compose.onNodeWithText("4 dias seguidos sem vir").assertIsDisplayed()
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Copiar para outra turma"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Copiar para outra turma"))
         compose.onNodeWithText("Copiar para outra turma").performClick()
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Copiar para outra turma") or hasText("Fechar"))).performScrollToNode(hasText("Fechar"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Fechar"))
         compose.onNodeWithText("Para quais turmas, e em que dia?").assertExists()
         compose.onNode(hasText("13.02") and isToggleable()).performClick()
         foto("copiar-conteudo")
@@ -482,7 +484,7 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
         foto("lancar-aula")
         // A mesma lista vai para o Atlas e o EducLib, só depois de confirmar.
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Compartilhar lista"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Compartilhar lista"))
         compose.onNodeWithText("(2 estudantes de 1 turma)", substring = true).assertExists()
         compose.onNodeWithText("Compartilhar lista").performClick()
         compose.onNodeWithText("nome completo de 2 estudantes de 1 turma", substring = true).assertExists()

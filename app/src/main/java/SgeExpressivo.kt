@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -60,7 +61,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /**
@@ -80,7 +83,7 @@ fun Segmentado(opcoes: List<String>, selecionado: Int, modifier: Modifier = Modi
     val cores = ToggleButtonDefaults.colors(
         containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary)
-    val recuo = 6.dp
+    val recuo = 4.dp
     // overflowIndicator vazio: com peso em todos os itens, o grupo sempre cabe na largura e nunca abre um menu.
     ButtonGroup(overflowIndicator = {}, modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +91,7 @@ fun Segmentado(opcoes: List<String>, selecionado: Int, modifier: Modifier = Modi
             customItem(buttonGroupContent = {
                 val toque = remember { MutableInteractionSource() }
                 ToggleButton(checked = i == selecionado, onCheckedChange = { if (i != selecionado) aoSelecionar(i) },
-                    modifier = Modifier.weight(texto.length.coerceAtLeast(3) + 4f).animateWidth(toque, recuo)
+                    modifier = Modifier.weight(texto.length.coerceAtLeast(3) + 2f).animateWidth(toque, recuo)
                         .semantics { role = Role.RadioButton; selected = i == selecionado; if (descricoes[i] != texto) contentDescription = descricoes[i] },
                     shapes = when (i) {
                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -96,7 +99,9 @@ fun Segmentado(opcoes: List<String>, selecionado: Int, modifier: Modifier = Modi
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
                     colors = cores, contentPadding = PaddingValues(horizontal = recuo, vertical = 10.dp), interactionSource = toque) {
-                    Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    // Uma linha sempre: com letra grande ou tela estreita, a letra diminui um pouco em vez de quebrar a palavra.
+                    Text(texto, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = .5.sp),
+                        style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }, menuContent = {})
         }
@@ -106,6 +111,7 @@ fun Segmentado(opcoes: List<String>, selecionado: Int, modifier: Modifier = Modi
 /**
  * Progresso de uma consulta em andamento, em onda. Com [progresso] nulo, a onda percorre a barra (total desconhecido).
  * [ativo] falso deixa a linha reta: é uma proporção parada, e não algo acontecendo agora.
+ * Com as animações do Android desligadas, a onda aparece parada.
  */
 @Composable
 fun BarraOndulada(
@@ -124,9 +130,9 @@ fun BarraOndulada(
     val mexendo = ativo && SgeMotion.animacoesAtivas
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (alvo == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando" }, cor, trilho,
-            amplitude = if (mexendo) 1f else 0f)
+            amplitude = if (ativo) 1f else 0f)
         else LinearWavyProgressIndicator({ atual }, Modifier.fillMaxWidth(), cor, trilho,
-            amplitude = { p -> if (mexendo) WavyProgressIndicatorDefaults.indicatorAmplitude(p) else 0f },
+            amplitude = { p -> if (ativo) WavyProgressIndicatorDefaults.indicatorAmplitude(p) else 0f },
             waveSpeed = if (mexendo) WavyProgressIndicatorDefaults.LinearDeterminateWavelength else 0.dp)
         val percentual = alvo?.takeIf { mostrarPercentual }?.let { "${(it * 100).roundToInt()}%" }
         if (rotuloInicio != null || rotuloFim != null || percentual != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
