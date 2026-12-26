@@ -105,5 +105,13 @@
       "artifactName": "SGE-Diario-Desktop-${version}-mac-${arch}.${ext}"
     }
   },
-  "homepage": "https://github.com/nabikendo/sge-diario-widget"
+  "homepage": "https://github.com/nabikendo/sge-diario-widget",
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "cheerio": {
+      "parse5": "^8.1.1"
+    }
+  }
 }
