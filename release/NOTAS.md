@@ -1,15 +1,17 @@
-SGE Diário 2.23.0
+SGE Diário 2.24.0
 
 ### Desktop e Android
-- **Só na página do SGE:** o app agora confere o endereço completo antes de ler ou preencher uma página. Antes, uma página de outro site podia ser tratada como se fosse o SGE.
+- **Muitas faltas:** em **Lançar aula**, um aviso aparece ao lado de quem está há três dias seguidos sem vir ou perdeu 25% das aulas dos últimos 30 dias. No perfil Unidade escolar, **Frequência › Muitas faltas** traz a lista pronta para a busca ativa. Falta justificada e abono não contam. Confira no SGE antes de falar com a família.
+- **Copiar para outra turma:** leve um conteúdo guardado para outras turmas do mesmo componente e da mesma série, com o dia de cada uma. A chamada nunca é copiada.
+- **Área da coordenação:** escolha uma área, como Ciências da Natureza, para ver e ler só os componentes dela. Muda só o que o app mostra; no site do SGE nada muda.
+- **Lista de estudantes para o Atlas e o EducLib:** um arquivo com número, nome e turma de todas as suas turmas, para importar no Atlas 1.10.0 e no EducLib. No computador, em **Relatórios › Salvar lista**; no celular, no fim de **Lançar aula**. Não abra e salve o arquivo no Excel antes, porque ele pode trocar `13.01` por uma data.
+- **Política de privacidade atualizada** com o que as funções novas guardam no aparelho.
 
 ### Android
-- **Apagar dados locais apaga tudo:** agora também saem do celular as listas de estudantes, as chamadas e os lançamentos guardados. Antes, eles ficavam. Se houver lançamento que ainda não foi enviado ao SGE, o app avisa antes de apagar. As suas preferências continuam como estavam. Se você continuar conectado ao SGE, a próxima consulta guarda os dados de novo; para evitar isso, use também **Sair**.
-- **Política de privacidade corrigida:** diz o que fica guardado no aparelho e o que o botão de apagar remove.
-- **Widgets:** biblioteca atualizada para o Android 17.
+- **Ditar por voz:** na descrição da aula, abre o ditado do próprio celular. O app não pede acesso ao microfone.
 
 ### Desktop
-- **Mac: agora precisa do macOS 13 (Ventura) ou mais novo.** Em um Mac com macOS 12, continue na 2.22.0.
-- **Navegador interno atualizado** (Electron 35 para 45): a versão antiga não recebia mais correções de segurança.
-- **Bibliotecas atualizadas:** corrige falhas conhecidas no atualizador e na leitura das páginas.
-- **Ainda sem teste no uso diário:** depois de atualizar, confira a entrada no SGE, o backup no Google Drive e o relatório em PDF. Se algo falhar, use **Configurações › Sobre e ajuda › Avisar de um problema**.
+- **Habilidades por área:** mostra se os componentes da mesma área registraram as mesmas habilidades no bimestre.
+- **Busca de habilidade corrigida:** procurar pelo código, como EM13CNT101, ignorava os números.
+
+**Ainda sem teste no SGE de verdade:** as funções novas foram conferidas com dados de exemplo e testes automáticos. Compare a lista de faltas com o SGE nas primeiras vezes. Se algo falhar, use **Configurações › Sobre e ajuda › Avisar de um problema** no computador.
