@@ -62,7 +62,8 @@ jobs:
             --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y)."
 
   ui-previews:
-    if: startsWith(github.ref, 'refs/heads/feat/') || github.event_name == 'pull_request'
+    # Rodar à mão (workflow_dispatch) faz a verificação completa das telas em qualquer branch.
+    if: startsWith(github.ref, 'refs/heads/feat/') || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 25

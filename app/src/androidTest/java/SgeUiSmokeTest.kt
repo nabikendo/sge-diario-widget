@@ -104,6 +104,49 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("13.01").performClick()
         compose.onAllNodesWithText("PENDÊNCIAS POR MÓDULO")[0].assertExists()
         foto("02-detalhes")
+        // Barra flutuante da turma: sincronizar, abrir o SGE e compartilhar, inclusive em planilha.
+        compose.onNodeWithContentDescription("Sincronizar esta turma").assertIsDisplayed()
+        compose.onNodeWithText("Abrir SGE").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Compartilhar").performClick()
+        compose.onNodeWithText("Planilha (CSV)").assertIsDisplayed()
+    }
+    @Test fun diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes() {
+        val pedidos = mutableListOf<String>()
+        content {
+            TelaCartoes(FontePainel.PESSOAL, PainelSge(rs, "Consulta ilustrativa."), CoordPainel(), docentes, rs.map { it.turma.id to it.turma.nome },
+                Agrupamento.TURMA, {}, {}, { pedidos += "tudo" }, {}, {}, {}, {}, aoHorario = { pedidos += "horario" }, aoHistorico = {}, aoLembrete = {},
+                aoMatriz = { pedidos += "aula" }, aoSincronizarRapido = { pedidos += "rapida" })
+        }
+        // Período: uma escolha só, com o nome inteiro para o leitor de tela.
+        fun opcao(nome: String) = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasContentDescription(nome)
+        listOf("Bimestre atual", "1º bimestre", "4º bimestre", "Ano inteiro").forEach { compose.onNode(opcao(it)).assertIsDisplayed() }
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true) and hasContentDescription("bimestre", substring = true, ignoreCase = true)).assertCountEquals(1)
+        // Botão dividido: o toque consulta tudo; a seta oferece a verificação rápida.
+        compose.onNodeWithContentDescription("Atualizar diário").performClick()
+        compose.onNodeWithContentDescription("Outras formas de atualizar").performClick()
+        foto("09-botao-dividido", janela = true)
+        compose.onNodeWithText("Rápida: só conteúdo e chamada").performClick()
+        // Menu do botão +: abre, fecha ao tocar fora e leva à ação.
+        compose.onNodeWithText("Lançar aula").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mais ações").performClick()
+        listOf("Lembrete", "Histórico", "Meu horário", "Lançar aula").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        foto("10-menu-de-acoes")
+        compose.onNodeWithText("Lançar aula").performClick()
+        compose.onNodeWithText("Lançar aula").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("tudo", "rapida", "aula"), pedidos) }
+    }
+    @Test fun progressoEmOndaMostraAndamentoEEspera() {
+        content { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            BarraOndulada(.45f, mostrarPercentual = true, rotuloInicio = "Início", rotuloFim = "Escola inteira")
+            BarraOndulada(.45f, ativo = false)
+            BarraOndulada(null)
+            CarregandoFormas()
+            Segmentado(listOf("Meu diário", "Coordenação"), 1) {}
+            MensagemVazia("Seu diário começa aqui", "Entre com o perfil Servidor no SGE Web.", "Abrir SGE Web")
+        } }
+        compose.onNodeWithText("45%").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Carregando").assertExists()
+        foto("11-progresso")
     }
     @Test fun coordenacaoPermiteAgruparPorProfessor() {
         content {
@@ -335,7 +378,7 @@ class SgeUiSmokeTest {
     @Test fun mapaBloqueiaNovamenteAposPerderAutorizacao() {
         var liberada by mutableStateOf(true)
         content { appExemplo(bloqueio=true,liberada=liberada,papel=2) }
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Mapa da escola"))
+        compose.onNodeWithContentDescription("Mais ações").performClick()
         compose.onNodeWithText("Mapa da escola").performClick()
         compose.onNodeWithText("Organizar escola, série e turno").assertExists()
         compose.runOnIdle { liberada=false }
@@ -406,6 +449,8 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Confira antes de falar com a família.", substring = true).assertExists()
     }
 
+    // Achada pelo que ela é, e não pelo título: ao rolar, o título sai da tela e a lista não seria mais encontrada.
+    private val listaDaTela = hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     @Test fun lancarAulaCopiaConteudoEAvisaFaltas() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val a = resultado("13.01", "QUÍMICA", 2); val b = resultado("13.02", "QUÍMICA", 0)
@@ -418,9 +463,9 @@ class SgeUiSmokeTest {
             TurmaAutomacao.serieDe(a.turma.nome) ?: "1ª", "h1", null, null, null, "Aula prática"))
         content { TelaLancarAula {} }
         compose.onNodeWithText("4 dias seguidos sem vir").assertIsDisplayed()
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Copiar para outra turma"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Copiar para outra turma"))
         compose.onNodeWithText("Copiar para outra turma").performClick()
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Copiar para outra turma") or hasText("Fechar"))).performScrollToNode(hasText("Fechar"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Fechar"))
         compose.onNodeWithText("Para quais turmas, e em que dia?").assertExists()
         compose.onNode(hasText("13.02") and isToggleable()).performClick()
         foto("copiar-conteudo")
@@ -439,7 +484,7 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
         foto("lancar-aula")
         // A mesma lista vai para o Atlas e o EducLib, só depois de confirmar.
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Compartilhar lista"))
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Compartilhar lista"))
         compose.onNodeWithText("(2 estudantes de 1 turma)", substring = true).assertExists()
         compose.onNodeWithText("Compartilhar lista").performClick()
         compose.onNodeWithText("nome completo de 2 estudantes de 1 turma", substring = true).assertExists()

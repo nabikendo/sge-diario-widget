@@ -470,7 +470,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 GrupoAjustes("Aparência") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
                         Text("Tema", style = MaterialTheme.typography.titleSmall)
-                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoTema)
+                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoSelecionar = aoTema)
                         Text("Cores", style = MaterialTheme.typography.titleSmall)
                         // Ordem na tela: Verde, Lavanda, Do sistema (valores gravados: 0, 2, 1).
                         val ordemCores = listOf(EstiloCor.VERDE, EstiloCor.LAVANDA, EstiloCor.SISTEMA)
@@ -479,7 +479,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 }
                 GrupoAjustes("Como você usa o app") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(10.dp)) {
-                        Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoPapel)
+                        Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoSelecionar = aoPapel)
                         if (papel != 1) SecaoExtras(parte = PARTE_COORDENACAO)
                         Text(when (papel) { 1 -> "Mostra só o seu diário. A aba Coordenação fica oculta."
                             2 -> "Mostra só a coordenação. O seu diário pessoal fica oculto."

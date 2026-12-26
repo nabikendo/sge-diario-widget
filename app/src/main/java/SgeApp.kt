@@ -240,20 +240,8 @@ fun AppDiario(
                         }
                     }
                 }
-                if (emDetalhe) {
-                    var menuTopo by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menuTopo = true }, enabled = detalhe?.resultados?.isNotEmpty() == true) { Icon(SgeIcons.Export, "Compartilhar", Modifier.size(20.dp)) }
-                        DropdownMenu(expanded = menuTopo, onDismissRequest = { menuTopo = false }) {
-                            val filtroTopo = if (fonteDetalhe == FontePainel.COORDENACAO) filtroCoord else filtroPessoal
-                            val recorteTopo = if (filtroTopo.ativo) descreverFiltro(filtroTopo, docentes) else ""
-                            DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuTopo = false; detalhe?.let { aoCompartilhar(it, recorteTopo) } })
-                            DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuTopo = false; detalhe?.let { aoPdf(it, fonteDetalhe, recorteTopo) } })
-                            DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuTopo = false; detalhe?.let { aoPdfContato(it, fonteDetalhe, recorteTopo) } })
-                            DropdownMenuItem(text = { Text("Planilha (CSV)") }, onClick = { menuTopo = false; detalhe?.let { aoCsv(it) } })
-                        }
-                    }
-                } else {
+                // Mesmo tamanho do botão Voltar, para o título ficar no centro. Compartilhar está na barra flutuante.
+                if (emDetalhe) Spacer(Modifier.size(48.dp)) else {
                 IconButton(onClick = { focus.clearFocus(); if (pagina != "ajuda") abrirPagina("ajuda") }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
                 IconButton(onClick = { focus.clearFocus(); if (pagina != "ajustes") abrirPagina("ajustes") }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
                 }
@@ -342,7 +330,7 @@ fun AppDiario(
                                             g.resultados.map(::chaveResultado).ifEmpty { g.turmaIds.toList() })
                                         android.widget.Toast.makeText(ctxApp, "Sincronizando ${g.titulo}…", android.widget.Toast.LENGTH_SHORT).show()
                                     } else aoSincronizarPessoal() },
-                                    { detalhe = null; pagina = null; aba = 2 }, { vincular = it }, { aoCompartilhar(g, recorte) }, { aoPdf(g, rota.fonte, recorte) }, { aoPdfContato(g, rota.fonte, recorte) }, moduloDetalhe,
+                                    { detalhe = null; pagina = null; aba = 2 }, { vincular = it }, { aoCompartilhar(g, recorte) }, { aoPdf(g, rota.fonte, recorte) }, { aoPdfContato(g, rota.fonte, recorte) }, { aoCsv(g) }, moduloDetalhe,
                                     mudancas = if (rota.fonte == FontePainel.COORDENACAO) coord.mudancas else painel.mudancas,
                                     aoAtalhoSge = { r, modulo ->
                                         detalhe = null; pagina = null; aba = 2
