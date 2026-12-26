@@ -18,6 +18,10 @@ val codigoFinal: Int = (findProperty("codigo") as String?)?.toIntOrNull()
 
 val distribuicaoPlay = providers.gradleProperty("distribuicaoPlay").map(String::toBoolean).getOrElse(false)
 
+// Chave do canal de teste: no GitHub vem dos segredos TESTE_* (ver docs/publicacao.md).
+// Sem ela, o Android usa a chave de depuração local de cada máquina, que serve só para testar ali.
+val chaveTeste: String? = System.getenv("TESTE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "br.to.seduc.sgediariowidget"
     compileSdk = 37
@@ -38,11 +42,13 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (chaveTeste != null) {
+            create("teste") {
+                storeFile = file(chaveTeste)
+                storePassword = System.getenv("TESTE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TESTE_KEY_ALIAS")
+                keyPassword = System.getenv("TESTE_KEYSTORE_PASSWORD")
+            }
         }
         create("release") {
             val arquivo = System.getenv("KEYSTORE_FILE")
@@ -62,6 +68,7 @@ android {
             buildConfigField("boolean", "DISTRIBUICAO_PLAY", "false")
             applicationIdSuffix = ".teste"
             resValue("string", "app_name", "SGE Diário (teste)")
+            if (chaveTeste != null) signingConfig = signingConfigs.getByName("teste")
         }
         release {
             buildConfigField("boolean", "DISTRIBUICAO_PLAY", distribuicaoPlay.toString())

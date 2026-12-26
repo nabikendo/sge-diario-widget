@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      TESTE_KEY_ALIAS: sge-teste
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,13 +32,44 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
+      - name: Preparar a chave do canal de teste
+        shell: bash
+        env:
+          TESTE_KEYSTORE_BASE64: ${{ secrets.TESTE_KEYSTORE_BASE64 }}
+          TESTE_KEYSTORE_PASSWORD: ${{ secrets.TESTE_KEYSTORE_PASSWORD }}
+          PUBLICA: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' }}
+        run: |
+          faltam=()
+          [[ -n "$TESTE_KEYSTORE_BASE64" ]] || faltam+=(TESTE_KEYSTORE_BASE64)
+          [[ -n "$TESTE_KEYSTORE_PASSWORD" ]] || faltam+=(TESTE_KEYSTORE_PASSWORD)
+          if (( ${#faltam[@]} )); then
+            if [[ "$PUBLICA" == true ]]; then
+              echo "::error title=Falta a chave do canal de teste::Segredos ausentes: ${faltam[*]}. Cadastre em Settings > Secrets and variables > Actions (passo a passo em docs/publicacao.md). Nada foi publicado."
+              exit 1
+            fi
+            # Branches e PRs só compilam e testam: a chave temporária do runner basta.
+            echo "::warning title=APK com chave temporária::Segredos ausentes: ${faltam[*]}. Este APK não atualiza o app de teste já instalado."
+            exit 0
+          fi
+          arquivo="$RUNNER_TEMP/teste.p12"
+          if ! printf '%s' "$TESTE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$arquivo" || [[ ! -s "$arquivo" ]]; then
+            echo "::error title=Chave do canal de teste inválida::TESTE_KEYSTORE_BASE64 não é um base64 válido. Gere o texto de novo a partir do arquivo da chave."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$arquivo" -storepass:env TESTE_KEYSTORE_PASSWORD -alias "$TESTE_KEY_ALIAS" > /dev/null; then
+            echo "::error title=Chave do canal de teste inválida::A senha em TESTE_KEYSTORE_PASSWORD não abre a chave, ou ela não tem o alias $TESTE_KEY_ALIAS."
+            exit 1
+          fi
+          echo "TESTE_KEYSTORE_FILE=$arquivo" >> "$GITHUB_ENV"
       - name: Build debug APK
         shell: bash
+        env:
+          TESTE_KEYSTORE_PASSWORD: ${{ secrets.TESTE_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
           gradle testDebugUnitTest assembleDebug "-Pversao=$(cat release/versao.txt)-preview.$GITHUB_RUN_NUMBER" "-Pcodigo=$GITHUB_RUN_NUMBER" --no-daemon --stacktrace 2>&1 | tee build.log
       - name: Resumo dos erros
-        if: failure()
+        if: failure() && hashFiles('build.log') != ''
         run: |
           (grep -E '^e: |^e: file|error:' build.log | head -25; grep -A14 'What went wrong' build.log | head -30) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' > erros.txt
           echo "::error title=Erros do build::$(cat erros.txt)"
@@ -59,7 +92,7 @@ jobs:
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest SGE-Diario-teste.apk atualizacao-teste.json --prerelease --target "$GITHUB_SHA" \
             --title "Canal de testes (última versão)" \
-            --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y)."
+            --notes "APK de teste gerado automaticamente. Baixe SGE-Diario-teste.apk abaixo, em Assets. Para uso diário, prefira a versão estável (tag vX.Y). Se o app de teste recusar a atualização por causa da assinatura, envie os lançamentos offline, salve um backup em arquivo, desinstale o app de teste e instale este APK."
 
   ui-previews:
     if: startsWith(github.ref, 'refs/heads/feat/') || github.event_name == 'pull_request'
