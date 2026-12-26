@@ -13,6 +13,12 @@ for _ in $(seq 1 60); do
 done
 gradle connectedDebugAndroidTest "$@" --no-daemon --stacktrace
 sge_ui_status=$?
+if [[ $sge_ui_status -ne 0 ]]; then
+    # Diz no registro se quem caiu foi o app ou o próprio Android virtual.
+    echo "=== quedas registradas pelo Android ==="
+    adb logcat -d -b crash -t 80
+    adb logcat -d -b system,main | grep -iE "watchdog|FATAL EXCEPTION IN SYSTEM|lowmemorykiller.*system|system_server.*(died|exit|kill)" | tail -30
+fi
 adb pull /sdcard/Pictures/SGEPreview ./ui-previews || true
 adb pull /sdcard/Download/SGEPreview ./pdf-previews || true
 exit "$sge_ui_status"

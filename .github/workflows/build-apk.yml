@@ -79,6 +79,7 @@ jobs:
             api: 34
           - perfil: pixel_6
             api: '37.0'
+            nucleos: 4
             instavel: true
     steps:
       - uses: actions/checkout@v4
@@ -112,6 +113,8 @@ jobs:
           # ("Failure calling service package: Broken pipe").
           ram-size: 4096M
           heap-size: 576M
+          # Com 2 núcleos, o Android 37 virtual caía cerca de um minuto depois de ligar, ao instalar o APK.
+          cores: ${{ matrix.nucleos || 2 }}
           disable-animations: true
           script: bash scripts/verify-ui.sh -Pversao="$(cat release/versao.txt)-preview.$GITHUB_RUN_NUMBER" -Pcodigo="$GITHUB_RUN_NUMBER"
         env:
