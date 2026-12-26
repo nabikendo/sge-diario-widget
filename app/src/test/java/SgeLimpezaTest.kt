@@ -49,12 +49,12 @@ class SgeLimpezaTest {
     @Test fun mantemPreferencias() {
         painel.edit().putInt("tema", 2).putBoolean("ui_privacidade", true).putBoolean("extras_economia_dados", true)
             .putInt("economia_horas", 6).putBoolean("coord_biometria", true).putLong("sessao_geracao", 7L)
-            .putString("chave_nova_com_dados", "x").commit()
+            .putString(SgeEscopo.CHAVE_AREA, "Linguagens").putString("chave_nova_com_dados", "x").commit()
 
         SgeLimpeza.apagar(ctx)
 
         assertThat(painel.all.keys).containsExactly("tema", "ui_privacidade", "extras_economia_dados", "economia_horas",
-            "coord_biometria", "sessao_geracao")
+            "coord_biometria", "sessao_geracao", SgeEscopo.CHAVE_AREA)
     }
 
     @Test fun leituraEmAndamentoNaoGravaDeNovoDepoisDeApagar(): Unit = runBlocking {

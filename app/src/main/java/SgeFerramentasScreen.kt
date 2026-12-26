@@ -68,7 +68,8 @@ data class RecursosSge(
 
 @Composable fun BarraRecorte(f: FiltroAvancado, filtrar: ()->Unit, escopo: String = "Toda a escola") {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(if(f.ativo) "Recorte ativo" else escopo,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+        val area = SgeEscopo.area(androidx.compose.ui.platform.LocalContext.current)
+        Text(if(f.ativo) "Recorte ativo" else area?.let { "Só $it" } ?: escopo,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
         OutlinedButton(onClick=filtrar) { Text("Filtros avançados") }
     }
 }

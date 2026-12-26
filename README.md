@@ -44,11 +44,15 @@ No primeiro uso, veja os [Primeiros passos](docs/ajuda.md), com as telas do app 
 - Situação dos conteúdos: não enviados, reprovados e aguardando avaliação.
 - Seu quadro de horário da semana.
 - **Lançar aula**, mesmo sem internet: marque as faltas (a lista de estudantes fica no aparelho sozinha) e registre o conteúdo com a Matriz de Recomposição 2026 (todas as áreas, Fundamental e Médio). Depois, **Enviar ao SGE** lança tudo de uma vez.
+- Em **Lançar aula**: aviso ao lado de quem está faltando muito, conteúdo guardado copiado para outra turma do mesmo componente e série, e ditado por voz da descrição (o ditado é o do próprio celular ou computador).
 - Aviso quando uma pendência cai em dia não letivo no calendário da escola.
 
 **Coordenação (perfil Unidade escolar), só consulta**
 - Pendências da escola por turma, componente ou professor, com o nome do professor em cada item.
 - Frequência entre componentes: estudante com presença numa aula e falta em outra no mesmo dia, organizada por bimestre, mês e turma. Por padrão compara a semana; mês e bimestre ficam nas configurações.
+- **Muitas faltas** (na mesma tela): quem está há três dias ou mais sem vir e quem perdeu 25% das aulas, com a lista pronta para a busca ativa.
+- **Área da coordenação**: escolha uma área (por exemplo, Ciências da Natureza) para ver e ler só os componentes dela. Limita apenas o que o app mostra; no site do SGE nada muda.
+- **Habilidades por área** (no computador): se os componentes da área usaram as mesmas habilidades no bimestre.
 - Conferência semanal e relatórios em texto ou PDF.
 
 Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar de perfil no SGE. O Projeto Integrador fica fora da contagem; ative nas configurações para verificá-lo.
@@ -63,11 +67,6 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 - Widgets na tela inicial: turmas, resumo, componentes e professores (perfil Servidor) e coordenação (perfil Unidade escolar).
 - Botão em **Ajustes rápidos** do Android que abre o **Meu diário**.
 - Lembrete diário no horário escolhido (padrão 17:00), em Ajustes › Notificações.
-
-## Próximas ideias
-
-- **Habilidades alinhadas por área:** a Matriz de Recomposição pede a mesma habilidade para os componentes de uma área (por exemplo, Química, Física e Biologia em Ciências da Natureza). Conferir se os professores da área estão usando a mesma habilidade no plano e nos conteúdos.
-- **Coordenação por área:** travar o perfil de coordenação para mostrar só os professores e componentes da área do coordenador (por exemplo, Ciências da Natureza), com a área definida pela direção. O app só limitaria o que ele mesmo mostra: no SGE pelo navegador, o perfil Unidade escolar continua vendo a escola inteira.
 
 ## Como ler os números
 

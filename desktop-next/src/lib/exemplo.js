@@ -43,6 +43,15 @@ export const exemploCoordenacao = {
     { id: '', nome: 'Professor não identificado', dias: 1, total: 1, itens: [{ turmaId: 'b', turma: '23.02/EM.VESP', componente: 'Eletiva', datas: [iso(2)] }] },
   ],
   semPendencia: ['Beatriz Lima', 'Daniel Alves', 'Eduarda Nunes'],
+  alinhamento: [
+    { turmaId: 'a', turma: '13.01/EM.MAT', area: 'Ciências da Natureza', comuns: ['EM13CNT101'], componentes: [
+      { componente: 'Biologia', professor: 'Daniel Alves', codigos: ['EM13CNT202'], emComum: [] },
+      { componente: 'Física', professor: 'Eduarda Nunes', codigos: ['EM13CNT101'], emComum: ['EM13CNT101'] },
+      { componente: 'Química', professor: 'Beatriz Lima', codigos: ['EM13CNT101', 'EM13CNT104'], emComum: ['EM13CNT101'] }] },
+    { turmaId: 'b', turma: '23.02/EM.VESP', area: 'Ciências Humanas', comuns: ['EM13CHS201'], componentes: [
+      { componente: 'Geografia', professor: null, codigos: ['EM13CHS201'], emComum: ['EM13CHS201'] },
+      { componente: 'História', professor: 'Carlos Henrique Souza', codigos: ['EM13CHS201'], emComum: ['EM13CHS201'] }] },
+  ],
 };
 
 export const exemploHistoricoCoordenacao = [

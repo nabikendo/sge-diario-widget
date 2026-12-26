@@ -38,10 +38,12 @@ fun TelaConferenciaSemanal(
     val hoje = LocalDate.now()
     val inicio = SgeConferenciaSemanal.inicio(semana)
     val fim = inicio.plusDays(6)
-    val grupos = remember(coord, conhecidas, docentes, inicio, hoje, escopo) {
+    val area = SgeEscopo.area(ctx)
+    val grupos = remember(coord, conhecidas, docentes, inicio, hoje, escopo, area) {
         fun permitida(nome: String) = categoriaTurma(nome).let { it == "ESCOLARIZACAO" || it in escopo }
         SgeConferenciaSemanal.montar(coord.copy(turmas = coord.turmas.filter { permitida(it.nome) }),
-            conhecidas.filter { permitida(it.second) }, docentes, inicio, hoje)
+            conhecidas.filter { permitida(it.second) },
+            docentes.copy(vinculos = docentes.vinculos.filter { SgeAreas.daArea(area, it.componente) }), inicio, hoje)
     }
     var profId by rememberSaveable { mutableStateOf<String?>(null) }
     var estado by rememberSaveable { mutableStateOf<SituacaoSemanal?>(null) }

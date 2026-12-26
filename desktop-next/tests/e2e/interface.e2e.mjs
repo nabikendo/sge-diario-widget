@@ -205,3 +205,36 @@ test('ajuda: aviso depois de atualizar, perguntas, atalhos, novidades e copiar o
   assert.deepEqual(pagina.erros, []);
   await contexto.close();
 });
+
+test('lançar aula: copia o conteúdo guardado só para turma do mesmo componente e série', async () => {
+  const pagina = await abrir('#lancar');
+  await pagina.locator('nav[aria-label="Seções"] button', { hasText: 'Lançar aula' }).click();
+  await pagina.getByText('4 dias seguidos sem vir').waitFor(); // aviso de faltas ao lado do estudante, na chamada
+  await pagina.getByRole('button', { name: 'Copiar o conteúdo para outra turma' }).click();
+  const grupo = pagina.getByRole('group', { name: 'Copiar o conteúdo para outra turma' });
+  assert.deepEqual(await grupo.getByRole('checkbox').count(), 1); // a 23.01 é de outra série e outro componente
+  assert.equal(await grupo.getByRole('button', { name: 'Copiar' }).isDisabled(), true);
+  await grupo.getByRole('checkbox').check();
+  assert.equal(await grupo.getByLabel('Dia da aula na 13.02').inputValue(), '2026-12-03');
+  await grupo.getByRole('button', { name: 'Fechar' }).click();
+  await semRolagemLateral(pagina, 'copiar conteúdo');
+  semErros(pagina, 'copiar conteúdo');
+  await pagina.close();
+});
+
+test('coordenação: muitas faltas, habilidades por área e escolha da área', async () => {
+  const pagina = await abrir('?escola');
+  const secao = (nome) => pagina.locator('nav[aria-label="Seções"] button', { hasText: nome }).click();
+  await secao('Frequência');
+  await pagina.getByRole('heading', { name: 'Muitas faltas' }).waitFor();
+  assert.match(await pagina.getByRole('region', { name: 'Muitas faltas' }).textContent(), /Sem vir agora \(1\).*Para acompanhar \(2\)/s);
+  await secao('Componentes');
+  await pagina.getByRole('button', { name: /Habilidades por área/ }).click();
+  await pagina.getByText('EM13CNT202').waitFor();
+  await semRolagemLateral(pagina, 'habilidades por área');
+  await secao('Configurações');
+  await pagina.getByRole('button', { name: 'Coordenação' }).first().click();
+  await pagina.getByLabel('Área que você coordena').selectOption('Ciências da Natureza');
+  semErros(pagina, 'coordenação por área');
+  await pagina.close();
+});

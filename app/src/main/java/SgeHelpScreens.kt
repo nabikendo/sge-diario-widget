@@ -393,6 +393,25 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         }
                     }
                 }
+                GrupoAjustes("Área da coordenação") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        var area by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeEscopo.area(ctxUi)) }
+                        Text("Perfil Unidade escolar: mostra e consulta só os componentes da área. Eletivas, Projeto de Vida e outros sem área ficam de fora; " +
+                            "a frequência entre componentes continua com a turma inteira. No site do SGE nada muda.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (listOf<String?>(null) + br.to.seduc.sgediariowidget.data.SgeAreas.NOMES).forEach { a ->
+                                FilterChip(selected = area == a, onClick = {
+                                    if (area != a) {
+                                        area = a
+                                        br.to.seduc.sgediariowidget.data.SgeEscopo.salvarArea(ctxUi, a)
+                                        android.widget.Toast.makeText(ctxUi, "Atualize as turmas na coordenação para ler ${a ?: "a escola inteira"}.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }, label = { Text(a ?: "Escola inteira") })
+                            }
+                        }
+                    }
+                }
                 GrupoAjustes("Frequência entre componentes") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
                         var periodoConsistencia by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.PeriodoConsistencia.ler(ctxUi)) }

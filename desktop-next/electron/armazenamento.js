@@ -3,6 +3,7 @@
 const { app } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { NOMES_AREAS } = require('./sge/areas');
 
 const arquivo = (nome) => path.join(app.getPath('userData'), nome);
 
@@ -40,6 +41,7 @@ const CONFIG_PADRAO = Object.freeze({
   conferirHabilidades: true, // conteúdo com habilidade fora do plano de aula do período (aviso, fora do total)
   verificarAnoTodo: false,   // aulas sem descrição e habilidades fora do plano desde o 1º bimestre (não só o atual)
   parabens: true,            // cartão e confete quando o professor fica com tudo em dia
+  coordArea: '',             // Coordenação: só os componentes desta área ('' = a escola inteira)
   periodoConsistencia: 'semana', // Coordenação: frequência entre componentes ('semana' | 'mes' | 'bimestre')
 });
 
@@ -53,6 +55,7 @@ async function gravarConfig(parcial) {
     else if (k === 'tema') nova[k] = ['sistema', 'claro', 'escuro', 'oled'].includes(v) ? v : atual[k];
     else if (k === 'paleta') nova[k] = ['lavanda', 'oceano', 'floresta', 'porsol', 'grafite'].includes(v) ? v : atual[k];
     else if (k === 'periodoConsistencia') nova[k] = ['semana', 'mes', 'bimestre'].includes(v) ? v : atual[k];
+    else if (k === 'coordArea') nova[k] = v === '' || NOMES_AREAS.includes(v) ? v : atual[k];
     else if (k === 'horaAviso') nova[k] = /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : atual[k];
     else if (k === 'diasSemAula' || k === 'diasLetivos') nova[k] = String(v).slice(0, 4000);
     else nova[k] = v;
@@ -102,7 +105,7 @@ async function gravarTurmasEscola(lista) {
 const lerHistoricoCoordenacao = () => ler('historico-coordenacao.json', []);
 async function registrarHistoricoCoordenacao(painel) {
   const lista = await ler('historico-coordenacao.json', []);
-  lista.push({ em: painel.atualizadoEm, total: painel.professores.reduce((s, p) => s + (p.total ?? p.dias), 0),
+  lista.push({ em: painel.atualizadoEm, ...(painel.area ? { area: painel.area } : {}), total: painel.professores.reduce((s, p) => s + (p.total ?? p.dias), 0),
     porProfessor: Object.fromEntries(painel.professores.filter((p) => p.id).map((p) => [p.nome, p.total ?? p.dias])) });
   await gravar('historico-coordenacao.json', lista.slice(-120));
 }

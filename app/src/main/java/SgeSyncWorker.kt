@@ -276,11 +276,12 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             JSONArray(s).let { a -> (0 until a.length()).map { normalizarSge(a.getString(it)) }.toSet() }
         }
         val todas = withTimeout(60_000L) { withContext(Dispatchers.IO) { client.disciplinasDaTurma(alvo) } }
-            .filter { SgeEscopo.componentePermitido(ctx, it) }
+            .filter { SgeEscopo.componenteDaCoordenacao(ctx, it) }
         val nomes = if (escolhidos == null) todas else todas.filter { normalizarSge(it) in escolhidos }
         val mantidas = if (escolhidos == null) emptyList() else anterior.disciplinas.filter { normalizarSge(it.turma.disciplina) !in escolhidos }
         if (nomes.isEmpty()) {
-            registrarErroCoord(alvo, "Nenhuma disciplina do recorte foi identificada no SGE.")
+            registrarErroCoord(alvo, SgeEscopo.area(ctx)?.let { "Esta turma não tem componente de $it. A área é escolhida em Ajustes." }
+                ?: "Nenhuma disciplina do recorte foi identificada no SGE.")
             return Result.success()
         }
         val chaves = nomes.map { chaveVinculo(alvo, it) }.toSet()
@@ -428,7 +429,20 @@ class SgeSyncWorker(private val ctx: Context, params: WorkerParameters) : Corout
             }
             val alunos = lidos.filter { it.cursando }.map { AlunoChamada(it.id, it.numero, it.nome) }
             if (alunos.isNotEmpty()) SgeChamadasStore.salvarAlunos(ctx, turma.id, alunos)
+            avisarFaltas(client, turma)
         } catch (e: SessaoExpirada) { throw e } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    }
+
+    /**
+     * Uma vez por dia, lê as chamadas já lançadas dos últimos 30 dias nesta turma e componente, para avisar em
+     * Lançar aula quem está faltando muito. Quem já voltou às aulas não é avisado, só quem passou da porcentagem.
+     */
+    private suspend fun avisarFaltas(client: SgeReadClient, turma: TurmaMonitorada) {
+        if (System.currentTimeMillis() - SgeChamadasStore.faltososAtualizadosMs(ctx, turma.id) < 20 * 3_600_000L) return
+        val html = withContext(Dispatchers.IO) { client.diarioDosUltimosDias(turma, 30) }
+        val fora = SgeParsing.alunos(html).filterNot { it.cursando }.map { it.id }.toSet()
+        SgeChamadasStore.salvarFaltosos(ctx, turma.id, SgeBuscaAtiva.analisar(SgeConsistencia.marcas(html, turma.disciplina), fora)
+            .filter { SgeBuscaAtiva.aviso(it) != null })
     }
 
     private suspend fun sincronizarAlvosPessoal(client: SgeReadClient, alvos: Set<String>, antigo: PainelSge): Result {
