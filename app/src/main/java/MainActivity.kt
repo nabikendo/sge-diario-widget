@@ -234,6 +234,11 @@ class MainActivity : FragmentActivity() {
                     runOnUiThread { Toast.makeText(this@MainActivity, "O SGE Web foi reiniciado pelo sistema.", Toast.LENGTH_SHORT).show(); recreate() }
                     return true
                 }
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    // Atualiza o endereço que a ponte do lançamento confere já no início da navegação,
+                    // antes que o JavaScript da página nova rode.
+                    SgeAutomacaoHost.injetor?.aoMudarUrl(url)
+                }
                 override fun onPageCommitVisible(view: WebView?, url: String?) { SgeWebComputador.viewport(view, modoComputadorWeb.value, url); verificarSessao() }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     SgeWebComputador.viewport(view, modoComputadorWeb.value, url)

@@ -61,4 +61,16 @@ class SgeLancamentoTest {
         assertThat(a[0].numero).isEqualTo("1")
         assertThat(a[1].cursando).isFalse()
     }
+
+    @Test
+    fun soInjetaNaPaginaDoSge() {
+        assertThat(SgeInjetor.paginaDoSge("https://sge.seduc.to.pontoid.com.br/Diario/Index")).isTrue()
+        assertThat(SgeInjetor.paginaDoSge("https://SGE.seduc.to.pontoid.com.br/")).isTrue()
+        assertThat(SgeInjetor.paginaDoSge("https://sge.seduc.to.pontoid.com.br.outro-site.com/")).isFalse()
+        assertThat(SgeInjetor.paginaDoSge("https://sge.seduc.to.pontoid.com.br@outro-site.com/")).isFalse()
+        assertThat(SgeInjetor.paginaDoSge("https://outro-site.com/?sge.seduc.to.pontoid.com.br")).isFalse()
+        assertThat(SgeInjetor.paginaDoSge("http://sge.seduc.to.pontoid.com.br/")).isFalse()
+        assertThat(SgeInjetor.paginaDoSge("about:blank")).isFalse()
+        assertThat(SgeInjetor.paginaDoSge(null)).isFalse()
+    }
 }
