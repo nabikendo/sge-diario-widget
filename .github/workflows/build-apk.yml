@@ -67,7 +67,9 @@ jobs:
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 25
-    # O emulador do Android 37 no GitHub falha às vezes ao instalar o APK (problema do runner, não do app).
+    # O Android 37 virtual reinicia sozinho a cada ~35 s, antes mesmo de o app ser instalado: o surfaceflinger aborta em
+    # RegionSampling com "Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma" (emulador 37.3.10, imagem
+    # CE2A.260420.051.A3). É incompatibilidade da imagem com o emulador, não do app. Reavaliar quando um dos dois mudar.
     continue-on-error: ${{ matrix.instavel == true }}
     strategy:
       fail-fast: false
@@ -79,7 +81,6 @@ jobs:
             api: 34
           - perfil: pixel_6
             api: '37.0'
-            nucleos: 4
             instavel: true
     steps:
       - uses: actions/checkout@v4
@@ -95,8 +96,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Compilar com o emulador ligado disputa os mesmos processadores por minutos, e o Android virtual reiniciava
-      # ("System has crashed" no 10; usuário ainda bloqueado no 17). Com isto pronto, o emulador só roda os testes.
+      # Compilar com o emulador ligado disputa os mesmos processadores por minutos; o Android 10 virtual já caiu
+      # assim ("System has crashed"). Com isto pronto, o emulador só roda os testes.
       - name: Compilar o app e os testes antes de ligar o emulador
         run: gradle assembleDebug assembleDebugAndroidTest -Pversao="$(cat release/versao.txt)-preview.$GITHUB_RUN_NUMBER" -Pcodigo="$GITHUB_RUN_NUMBER" --no-daemon
       - name: Navegação e capturas em Android
@@ -113,8 +114,6 @@ jobs:
           # ("Failure calling service package: Broken pipe").
           ram-size: 4096M
           heap-size: 576M
-          # Com 2 núcleos, o Android 37 virtual caía cerca de um minuto depois de ligar, ao instalar o APK.
-          cores: ${{ matrix.nucleos || 2 }}
           disable-animations: true
           script: bash scripts/verify-ui.sh -Pversao="$(cat release/versao.txt)-preview.$GITHUB_RUN_NUMBER" -Pcodigo="$GITHUB_RUN_NUMBER"
         env:
