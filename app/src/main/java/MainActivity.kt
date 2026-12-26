@@ -489,7 +489,7 @@ class MainActivity : FragmentActivity() {
                 withContext(Dispatchers.IO) {
                     // Aguarda o cancelamento das filas antes da transação de restauração.
                     val wm = androidx.work.WorkManager.getInstance(this@MainActivity)
-                    listOf("sge_sync_now","sge_periodic_sync","sge_coord","sge_docentes_lista","sge_docentes_horarios","sge_coord_noturna","sge_retry_morning").forEach { wm.cancelUniqueWork(it).result.get() }
+                    SgeLimpeza.consultas.forEach { wm.cancelUniqueWork(it).result.get() }
                     SgeBackup.restaurar(this@MainActivity,b)
                 }
                 reagendar(); SgeWidgets.atualizar(this@MainActivity)
@@ -671,7 +671,7 @@ class MainActivity : FragmentActivity() {
     private fun cancelarConsultas() {
         SgeSessaoStore.invalidar(this)
         val wm = androidx.work.WorkManager.getInstance(this)
-        listOf("sge_sync_now", "sge_periodic_sync", "sge_coord", "sge_docentes_lista", "sge_docentes_horarios", "sge_coord_noturna", "sge_retry_morning").forEach { wm.cancelUniqueWork(it) }
+        SgeLimpeza.consultas.forEach { wm.cancelUniqueWork(it) }
     }
     private fun sairDoSge() {
         cancelarConsultas()
@@ -691,11 +691,13 @@ class MainActivity : FragmentActivity() {
     }
     private fun limparDadosLocais() {
         cancelarConsultas()
-        val prefs = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE)
-        val manter = SgeEconomia.chaves + setOf("tema", "estilo", "papel", "lembrete", "lembrete_minuto", "introducao_v2", "web_user_agent", "web_user_agent_celular", "web_computador", "coord_biometria", "coord_noturna", "coord_retry_pending", "sessao_geracao")
-        prefs.edit().also { e -> prefs.all.keys.filter { it !in manter }.forEach { e.remove(it) } }.apply()
-        lifecycleScope.launch { SgeWidgets.atualizar(this@MainActivity) }
-        Toast.makeText(this, "Dados locais apagados", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val apagou = withContext(Dispatchers.IO) { SgeLimpeza.apagar(this@MainActivity) }
+            web.clearCache(true)
+            SgeWidgets.atualizar(this@MainActivity)
+            Toast.makeText(this@MainActivity, if (apagou) "Dados locais apagados" else "Não foi possível apagar tudo. Tente de novo.",
+                if (apagou) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+        }
     }
     private fun abrirUrl(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 

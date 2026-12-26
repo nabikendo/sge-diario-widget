@@ -5,6 +5,7 @@ import android.net.Uri
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
+import br.to.seduc.sgediariowidget.data.SgeSessaoStore
 import br.to.seduc.sgediariowidget.worker.SgeSyncWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -267,8 +268,7 @@ object SgeTurmasAutomacao {
     }.getOrDefault(emptyList())
 
     /** Junta com o que já existia: uma turma pode mostrar só alguns componentes pendentes no mês. */
-    @Synchronized
-    fun registrar(ctx: Context, turmaId: String, descricao: String?, grades: Map<Componente, String>) {
+    fun registrar(ctx: Context, turmaId: String, descricao: String?, grades: Map<Componente, String>) = SgeSessaoStore.gravarSeAtual(ctx) {
         val o = runCatching { JSONObject(prefs(ctx).getString(CHAVE, "{}")) }.getOrDefault(JSONObject())
         val t = o.optJSONObject(turmaId) ?: JSONObject()
         val g = t.optJSONObject("grades") ?: JSONObject()

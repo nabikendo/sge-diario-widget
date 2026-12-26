@@ -330,7 +330,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         DivisorAjuste()
                         LinhaAjuste("Sair do SGE", "Encerra a sessão neste aparelho", SgeIcons.Globe) { confirmar = 1 }
                         DivisorAjuste()
-                        LinhaAjuste("Apagar dados locais", "Painéis, histórico, vínculos e diagnósticos guardados aqui", SgeIcons.Close) { confirmar = 2 }
+                        LinhaAjuste("Apagar dados locais", "Painéis, histórico, listas de estudantes e lançamentos guardados aqui", SgeIcons.Close) { confirmar = 2 }
                     }
                 }
             }
@@ -507,9 +507,18 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     if (confirmar != 0) AlertDialog(onDismissRequest = { confirmar = 0 },
         title = { Text(if (confirmar == 1) "Sair do SGE?" else "Apagar dados locais?") },
         text = { Text(if (confirmar == 1) "A sessão será encerrada neste aparelho. Você precisará entrar de novo no SGE Web."
-            else "Os painéis, histórico e vínculos guardados neste aparelho serão apagados. Suas preferências são mantidas. O SGE não é alterado.") },
+            else textoApagarDados(remember { SgeEnvioSge.pendentes(ctxUi) })) },
         confirmButton = { Button(onClick = { if (confirmar == 1) aoSair() else aoLimpar(); confirmar = 0 }) { Text(if (confirmar == 1) "Sair" else "Apagar") } },
         dismissButton = { TextButton(onClick = { confirmar = 0 }) { Text("Cancelar") } })
+}
+
+/** [naoEnviados]: chamadas e conteúdos do Lançar aula que ainda não foram para o SGE e se perdem ao apagar. */
+internal fun textoApagarDados(naoEnviados: Int) = buildString {
+    if (naoEnviados > 0) append(if (naoEnviados == 1) "Atenção: 1 lançamento ainda não foi enviado ao SGE e será perdido.\n\n"
+        else "Atenção: $naoEnviados lançamentos ainda não foram enviados ao SGE e serão perdidos.\n\n")
+    append("Os painéis, o histórico, os vínculos, as listas de estudantes, os lançamentos e os relatórios guardados neste aparelho serão apagados. ")
+    append("Suas preferências são mantidas. O SGE não é alterado.\n\n")
+    append("Se você continuar conectado, a próxima consulta guarda os dados de novo. Para evitar isso, use também Sair do SGE.")
 }
 
 @Composable private fun LinhaChave(titulo: String, texto: String, marcado: Boolean, aoMudar: (Boolean) -> Unit) {
