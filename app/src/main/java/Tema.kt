@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -141,7 +140,9 @@ fun SgeTema(tema: Int, estilo: Int = 0, content: @Composable () -> Unit) {
         error = if (escuro) Color(0xFFFFB4A9) else Color(0xFF8C1D18), tertiary = if (escuro) Color(0xFFB8F0D0) else Color(0xFF1B5E42)) else esquema
     val dens = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * (if (SgeUi.fonteGrande) 1.3f else 1f)), LocalPaleta provides paleta) {
-        MaterialTheme(colorScheme = finalEsquema, typography = TipografiaNeutra,
+        // Movimento de mola do Material 3 Expressive nos componentes; com "Remover animações", o padrão discreto.
+        MaterialExpressiveTheme(colorScheme = finalEsquema, typography = TipografiaNeutra,
+            motionScheme = if (SgeMotion.animacoesAtivas) MotionScheme.expressive() else MotionScheme.standard(),
             shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
                 medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(RaioCartao), extraLarge = RoundedCornerShape(RaioHero))) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)
@@ -151,26 +152,6 @@ fun SgeTema(tema: Int, estilo: Int = 0, content: @Composable () -> Unit) {
 @Composable fun corErro() = MaterialTheme.colorScheme.error
 @Composable fun corOk() = MaterialTheme.colorScheme.tertiary
 @Composable fun corAlerta() = if (MaterialTheme.colorScheme.background.luminance() > .5f) AlertaClaro else AlertaEscuro
-
-@Composable
-fun Segmentado(opcoes: List<String>, selecionado: Int, aoSelecionar: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-        .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)) {
-        opcoes.forEachIndexed { i, texto ->
-            val ativo = i == selecionado
-            val fundo by animateColorAsState(if (ativo) MaterialTheme.colorScheme.primary else Color.Transparent,
-                animationSpec = SgeMotion.padrao(SgeMotion.RAPIDA + 30), label = "fundoSegmento$i")
-            val corTexto by animateColorAsState(if (ativo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = SgeMotion.padrao(SgeMotion.RAPIDA + 30), label = "textoSegmento$i")
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                .background(fundo)
-                .selectable(selected = ativo, role = Role.Tab, onClick = { aoSelecionar(i) })
-                .padding(vertical = 11.dp, horizontal = 3.dp), contentAlignment = Alignment.Center) {
-                Text(texto, style = MaterialTheme.typography.labelLarge, color = corTexto)
-            }
-        }
-    }
-}
 
 /** Filtro rápido em pílula: ativo = verde-menta com texto escuro. */
 @Composable

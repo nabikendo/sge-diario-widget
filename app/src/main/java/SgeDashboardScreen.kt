@@ -226,8 +226,8 @@ fun CartaoGrupo(grupo: GrupoPendencias, por: Agrupamento, selecionado: Boolean =
 fun MensagemVazia(titulo: String, texto: String, acao: String? = null, aoAgir: () -> Unit = {}) {
     Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(RaioCartao)) {
         Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(18.dp)) {
-                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = FormaVazio) {
+                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
                     Icon(SgeIcons.Cards, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
@@ -318,7 +318,7 @@ fun TelaCartoes(
     Box(Modifier.fillMaxSize()) {
     if (escola) BrilhoTopo()
     Crossfade(targetState = mostrarEsqueleto, animationSpec = SgeMotion.padrao(SgeMotion.PADRAO), label = "esqueletoPainel") { esqueleto ->
-    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 26.dp),
+    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 100.dp), // o fim da lista passa por cima do botão +
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(if (escola) 14.dp else 12.dp)) {
         if (!escola) item(span = { GridItemSpan(maxLineSpan) }) { CabecalhoDiario(perfil, fonte, conhecidas.map { it.first }) }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -355,7 +355,7 @@ fun TelaCartoes(
                 AnimatedVisibility(visible = carregando, enter = SgeMotion.abrirBloco(),
                     exit = SgeMotion.fecharBloco()) {
                     val progresso = if (escola) filaCoord?.progresso else pausaDiario?.progresso
-                    BarraSegmentada(progresso, Modifier.fillMaxWidth().padding(top = 2.dp), segmentos = 32, altura = 10.dp)
+                    BarraOndulada(progresso, Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     AnimatedContent(targetState = if (mostrarResumo) {
@@ -405,7 +405,7 @@ fun TelaCartoes(
                         val giroChevron by animateFloatAsState(if (filaExpandida) 270f else 90f, SgeMotion.padrao(SgeMotion.PADRAO - 20), label = "chevronFila")
                         Icon(SgeIcons.Chevron, null, Modifier.size(18.dp).graphicsLayer { rotationZ = giroChevron })
                     }
-                    BarraSegmentada(fila.progresso, Modifier.fillMaxWidth(), altura = 16.dp, rotuloInicio = "Início", rotuloFim = "Escola inteira", mostrarPercentual = true)
+                    BarraOndulada(fila.progresso, Modifier.fillMaxWidth(), ativo = fila.ids.isNotEmpty() && !fila.pausada, rotuloInicio = "Início", rotuloFim = "Escola inteira", mostrarPercentual = true)
                     Text("Consultadas: ${fila.concluidas.size} · Ignoradas (recentes): ${fila.puladas} · Falhas: ${fila.falhas.size} · Restantes: ${fila.ids.size}",
                         style = MaterialTheme.typography.bodySmall)
                     AnimatedVisibility(visible = filaExpandida, enter = SgeMotion.abrirBloco(), exit = SgeMotion.fecharBloco()) {
@@ -429,20 +429,6 @@ fun TelaCartoes(
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
                 Text("O SGE parece ter mudado: várias telas não foram reconhecidas. Atualize o app (Ajustes → Atualizações do app) antes de confiar nesta consulta.",
                     Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (escola) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = aoMapa, modifier = Modifier.weight(1f)) { Text("Mapa da escola") }
-                    OutlinedButton(onClick = aoLote, modifier = Modifier.weight(1f)) { Text("Relatórios em lote") }
-                }
-                if (escola) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = aoSemana, modifier = Modifier.weight(1f)) { Text("Conferência semanal") }
-                    OutlinedButton(onClick = aoFrequencia, modifier = Modifier.weight(1f)) { Text("Frequência entre componentes") }
-                }
-                // Issue #23: atalhos para o histórico da semana e o lembrete do dia no "Meu diário".
-                if (!escola) AtalhosDiario(aoHistorico, aoLembrete, aoMatriz, aoHorario)
             }
         }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -516,7 +502,7 @@ fun TelaCartoes(
                         Text(docentes.mensagem, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = aoAtualizarDocentes, enabled = conhecidas.isNotEmpty() && !docentes.sincronizando) {
-                        if (docentes.sincronizando) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
+                        if (docentes.sincronizando) CarregandoFormas(Modifier.size(24.dp))
                         else Icon(SgeIcons.Refresh, "Atualizar vínculos docentes", Modifier.size(21.dp))
                     }
                 }
@@ -555,7 +541,7 @@ fun TelaCartoes(
             MensagemVazia("Nenhum cartão neste filtro", "Mude a busca ou o estado selecionado para visualizar outros resultados.")
         }
         items(visiveis, key = { it.chave }) { grupo ->
-            Box(Modifier.animateItemPlacement(SgeMotion.mola()).graphicsLayer { alpha = alphaCartoes.value }) {
+            Box(Modifier.animateItem(fadeInSpec = null, placementSpec = SgeMotion.mola(), fadeOutSpec = null).graphicsLayer { alpha = alphaCartoes.value }) {
                 if (escola) CartaoGrupo(grupo, por, selecionado = grupo.chave == selecionada, mudancas = mudancas, modulo = modulo) { aoAbrir(grupo) }
                 else CartaoCompacto(grupo, por, modulo, selecionado = grupo.chave == selecionada) { aoAbrir(grupo) }
             }
@@ -575,6 +561,14 @@ fun TelaCartoes(
             Text(if (escola) "Coordenação" else "Diário", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
         }
     }
+    // A ação mais usada fica por último: é a mais perto do botão + e do polegar.
+    MenuAcoes(if (escola) listOf(
+        AcaoSge("Frequência entre componentes", SgeIcons.People, aoFrequencia), AcaoSge("Conferência semanal", SgeIcons.Calendar, aoSemana),
+        AcaoSge("Relatórios em lote", SgeIcons.Document, aoLote), AcaoSge("Mapa da escola", SgeIcons.Cards, aoMapa),
+    ) else listOfNotNull(
+        aoLembrete?.let { AcaoSge("Lembrete", SgeIcons.Clock, it) }, aoHistorico?.let { AcaoSge("Histórico", SgeIcons.Calendar, it) },
+        aoHorario?.let { AcaoSge("Meu horário", SgeIcons.Cards, it) }, aoMatriz?.let { AcaoSge("Lançar aula", SgeIcons.Book, it) },
+    ))
     }
     if (mostrarMensagem) AlertDialog(onDismissRequest = { mostrarMensagem = false }, title = { Text("Última atualização") },
         text = { Text(if (escola) coord.mensagem else painel.mensagem) },
@@ -610,24 +604,20 @@ fun TelaCartoes(
 }
 
 /**
- * Seletor de bimestre na tela inicial (coordenação e diário). Ao trocar, grava a escolha e
- * sincroniza sozinho: a coordenação verifica as turmas conhecidas; o diário, a sincronização pessoal.
+ * Período do painel, igual na coordenação e no diário. Ao trocar, grava a escolha e sincroniza sozinho:
+ * a coordenação verifica as turmas conhecidas; o diário, a sincronização pessoal.
  */
 @Composable
 fun SeletorBimestre(fonte: FontePainel, turmasIds: List<String>) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var escolhido by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeBimestre.ler(ctx)) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        listOf(0 to "Atual", 1 to "1º", 2 to "2º", 3 to "3º", 4 to "4º", 5 to "Todos").forEach { (valor, rotulo) ->
-            FilterChip(selected = escolhido == valor, onClick = {
-                if (escolhido != valor) {
-                    escolhido = valor
-                    br.to.seduc.sgediariowidget.data.SgeBimestre.salvar(ctx, valor)
-                    if (fonte == FontePainel.COORDENACAO) br.to.seduc.sgediariowidget.worker.SgeSyncWorker.verificarTurmas(ctx, turmasIds)
-                    else br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctx)
-                }
-            }, label = { Text(rotulo, maxLines = 1, softWrap = false) })
-        }
+    var escolhido by remember { mutableStateOf(SgeBimestre.ler(ctx)) }
+    val valores = listOf(0, 1, 2, 3, 4, 5)
+    Segmentado(listOf("Atual", "1º", "2º", "3º", "4º", "Ano"), valores.indexOf(escolhido).coerceAtLeast(0), Modifier.widthIn(max = 520.dp),
+        descricoes = listOf("Bimestre atual", "1º bimestre", "2º bimestre", "3º bimestre", "4º bimestre", "Ano inteiro")) { i ->
+        escolhido = valores[i]
+        SgeBimestre.salvar(ctx, escolhido)
+        if (fonte == FontePainel.COORDENACAO) br.to.seduc.sgediariowidget.worker.SgeSyncWorker.verificarTurmas(ctx, turmasIds)
+        else br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctx)
     }
 }
 
@@ -650,7 +640,7 @@ private fun BrilhoTopo() {
 
 /* ---------- Diário do professor: visual limpo, em grade ---------- */
 
-/** Título grande (estilo iOS/HarmonyOS): data acima, "Diário" e o período numa pílula à direita. */
+/** Título grande: data acima, "Diário" e o período logo abaixo. */
 @Composable
 private fun CabecalhoDiario(perfil: PerfilSge?, fonte: FontePainel, turmasIds: List<String>) {
     val hoje = remember {
@@ -659,46 +649,11 @@ private fun CabecalhoDiario(perfil: PerfilSge?, fonte: FontePainel, turmasIds: L
     }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(hoje, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Diário", style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f).semantics { heading() })
-            BimestrePilula(fonte, turmasIds)
-        }
+        Text("Diário", style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
+            modifier = Modifier.semantics { heading() })
         perfil?.takeIf { it == PerfilSge.EXPIRADO || it == PerfilSge.COORDENACAO }?.let { SeloPerfil(it) }
-    }
-}
-
-/** Período do painel numa pílula com menu (substitui a fileira de seis botões). Trocar sincroniza sozinho. */
-@Composable
-private fun BimestrePilula(fonte: FontePainel, turmasIds: List<String>) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var escolhido by remember { mutableStateOf(SgeBimestre.ler(ctx)) }
-    var aberto by remember { mutableStateOf(false) }
-    val opcoes = listOf(0 to "Bimestre atual", 1 to "1º bimestre", 2 to "2º bimestre", 3 to "3º bimestre", 4 to "4º bimestre", 5 to "Ano inteiro")
-    val rotulo = opcoes.firstOrNull { it.first == escolhido }?.second ?: "Bimestre atual"
-    Box {
-        Surface(onClick = { aberto = true }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = "Período: $rotulo. Toque para trocar." }) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(when (escolhido) { in 1..4 -> "${escolhido}º bim."; 5 -> "Ano"; else -> "Atual" }, style = MaterialTheme.typography.labelLarge)
-                Icon(SgeIcons.Chevron, null, Modifier.size(13.dp).graphicsLayer { rotationZ = 90f })
-            }
-        }
-        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
-            opcoes.forEach { (valor, texto) ->
-                DropdownMenuItem(text = { Text(texto) },
-                    trailingIcon = if (valor == escolhido) ({ Icon(SgeIcons.Check, null, Modifier.size(17.dp)) }) else null,
-                    onClick = {
-                        aberto = false
-                        if (valor != escolhido) {
-                            escolhido = valor
-                            SgeBimestre.salvar(ctx, valor)
-                            if (fonte == FontePainel.COORDENACAO) br.to.seduc.sgediariowidget.worker.SgeSyncWorker.verificarTurmas(ctx, turmasIds)
-                            else br.to.seduc.sgediariowidget.worker.SgeSyncWorker.sincronizarAgora(ctx)
-                        }
-                    })
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        SeletorBimestre(fonte, turmasIds)
     }
 }
 
@@ -709,7 +664,6 @@ private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: I
     val fracaoAlvo = if (turmas > 0) emDia.toFloat() / turmas else 0f
     val fracao by animateFloatAsState(fracaoAlvo, SgeMotion.mola(), label = "progressoEmDia")
     val interacaoAtualizar = remember { MutableInteractionSource() }
-    val interacaoRapida = remember { MutableInteractionSource() }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().animateContentSize(SgeMotion.mola())) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -732,53 +686,14 @@ private fun ResumoDiario(total: Int, turmasPendentes: Int, emDia: Int, turmas: I
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (parcial && !semDados) Text("* Algumas consultas ficaram incompletas.", style = MaterialTheme.typography.labelSmall, color = corAlerta())
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalIconButton(onClick = aoAtualizar, enabled = !carregando, interactionSource = interacaoAtualizar,
-                        modifier = Modifier.escalaToque(interacaoAtualizar, 0.93f).size(52.dp).semantics { contentDescription = if (carregando) "Atualizando o diário" else "Atualizar diário" }) {
-                        if (carregando) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                        else Icon(SgeIcons.Refresh, null, Modifier.size(22.dp))
-                    }
-                    if (aoAtualizarRapido != null && !semDados) {
-                        Surface(onClick = aoAtualizarRapido, enabled = !carregando, interactionSource = interacaoRapida,
-                            shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = if (carregando) .06f else .12f),
-                            modifier = Modifier.escalaToque(interacaoRapida, 0.94f).semantics { contentDescription = "Verificação rápida: só conteúdo e chamada" }) {
-                            Text("Rápida", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (carregando) .45f else 1f),
-                                maxLines = 1, softWrap = false)
-                        }
-                    }
+                val descricao = if (carregando) "Atualizando o diário" else "Atualizar diário"
+                if (aoAtualizarRapido != null && !semDados) BotaoDividido(SgeIcons.Refresh, descricao, carregando, aoAtualizar, "Outras formas de atualizar",
+                    listOf(AcaoSge("Atualizar tudo", SgeIcons.Refresh, aoAtualizar), AcaoSge("Rápida: só conteúdo e chamada", SgeIcons.Clock, aoAtualizarRapido)))
+                else FilledTonalIconButton(onClick = aoAtualizar, enabled = !carregando, interactionSource = interacaoAtualizar,
+                    modifier = Modifier.escalaToque(interacaoAtualizar, 0.93f).size(52.dp).semantics { contentDescription = descricao }) {
+                    if (carregando) CarregandoFormas() else Icon(SgeIcons.Refresh, null, Modifier.size(22.dp))
                 }
             }
-        }
-    }
-}
-
-/** Atalhos em grade (ícone + rótulo), no lugar dos botões contornados. */
-@Composable
-private fun AtalhosDiario(aoHistorico: (() -> Unit)?, aoLembrete: (() -> Unit)?, aoMatriz: (() -> Unit)?, aoHorario: (() -> Unit)? = null) {
-    val itens = listOfNotNull(
-        aoMatriz?.let { Triple(SgeIcons.Book, "Lançar aula", it) },
-        aoHorario?.let { Triple(SgeIcons.Cards, "Horário", it) },
-        aoHistorico?.let { Triple(SgeIcons.Calendar, "Histórico", it) },
-        aoLembrete?.let { Triple(SgeIcons.Clock, "Lembrete", it) },
-    )
-    if (itens.isEmpty()) return
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        itens.forEach { (icone, rotulo, acao) -> AtalhoQuadrado(icone, rotulo, acao, Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-private fun AtalhoQuadrado(icone: ImageVector, rotulo: String, aoClicar: () -> Unit, modifier: Modifier = Modifier) {
-    val interacao = remember { MutableInteractionSource() }
-    Surface(onClick = aoClicar, interactionSource = interacao, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = modifier.escalaToque(interacao, 0.96f).heightIn(min = 88.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)) {
-                Icon(icone, null, Modifier.padding(8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-            Text(rotulo, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

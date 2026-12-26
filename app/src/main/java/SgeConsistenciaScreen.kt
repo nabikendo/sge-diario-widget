@@ -71,8 +71,7 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
                 }
                 if (painel.sincronizando) {
                     val feitas = painel.turmas.size
-                    if (painel.total > 0) LinearProgressIndicator(progress = { feitas.toFloat() / painel.total }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    BarraOndulada(if (painel.total > 0) feitas.toFloat() / painel.total else null, Modifier.fillMaxWidth())
                 }
                 Text(painel.mensagem, style = MaterialTheme.typography.bodyMedium)
                 if (painel.inicio != null && painel.fim != null)
