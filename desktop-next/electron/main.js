@@ -400,7 +400,7 @@ ipcMain.handle('ajuda:diagnostico', async () => {
     perfil: estado.perfil ?? null, config, painel: ultimoPainel ?? await motor.lerCache(), coordenacao: ultimaCoord ?? await armazenamento.lerCoordenacao(),
   });
 });
-ipcMain.handle('coord:historico', () => armazenamento.lerHistoricoCoordenacao());
+ipcMain.handle('coord:historico', async () => motor.doHistoricoDaArea(await armazenamento.lerHistoricoCoordenacao(), (await armazenamento.lerCoordenacao())?.area));
 ipcMain.handle('sge:sair', async () => {
   // Apaga só a sessão do SGE (cookies e armazenamento da partição); a próxima sincronização pede login.
   await session.fromPartition(PARTICAO).clearStorageData();

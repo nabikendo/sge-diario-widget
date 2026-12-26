@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.to.seduc.sgediariowidget.data.*
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -386,6 +387,45 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Aluno A").assertIsDisplayed().performClick()
         compose.onNodeWithText("05/11", substring = true).assertIsDisplayed()
         foto("frequencia-componentes-aberta")
+    }
+
+    @Test fun muitasFaltasSeparaQuemEstaSemVirAgora() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val sumido = Faltoso("a5", "Aluno E", 6, LocalDate.of(2026, 11, 26), LocalDate.of(2026, 12, 3), true, false, 150, 48, 32, true)
+        val voltou = Faltoso("a1", "Aluno A", 3, LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5), false, false, 150, 17, 11, false)
+        SgeConsistenciaStore.salvar(ctx, PainelConsistencia(PeriodoConsistencia.BIMESTRE, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 3),
+            listOf(ConsistenciaTurma("t1", "13.01/EM", componentes = 8, faltosos = listOf(sumido, voltou))), mensagem = "Dados ilustrativos."))
+        assertEquals(listOf(sumido, voltou), SgeConsistenciaStore.ler(ctx).turmas.single().faltosos)
+        content { TelaConsistenciaFrequencia(PainelDocentes()) }
+        compose.onNodeWithText("Muitas faltas").assertIsDisplayed()
+        compose.onNodeWithText("Sem vir agora (1)").assertIsDisplayed()
+        compose.onNodeWithText("6 dias seguidos sem vir, desde 26/11", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Para acompanhar (1)").assertExists()
+        foto("muitas-faltas")
+        compose.onNodeWithText("Compartilhar lista").performClick()
+        compose.onNodeWithText("Confira antes de falar com a família.", substring = true).assertExists()
+    }
+
+    @Test fun lancarAulaCopiaConteudoEAvisaFaltas() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val a = resultado("13.01", "QUÍMICA", 2); val b = resultado("13.02", "QUÍMICA", 0)
+        SgePainelStore.salvar(ctx, PainelSge(listOf(a, b)))
+        SgeTurmasAutomacao.registrar(ctx, b.turma.id, b.turma.nome, mapOf(Componente.QUIMICA to "9"))
+        SgeChamadasStore.salvarAlunos(ctx, a.turma.id, listOf(AlunoChamada("901", "1", "Aluno A")))
+        SgeChamadasStore.salvarFaltosos(ctx, a.turma.id, listOf(Faltoso("901", "Aluno A", 4, null, null, true, false, 8, 4, 50, false)))
+        SgeLancamentosStore.ler(ctx).forEach { SgeLancamentosStore.remover(ctx, it.id) }
+        SgeLancamentosStore.adicionar(ctx, LancamentoMatriz("c1", a.turma.id, a.turma.nome, "8", Componente.QUIMICA, "2026-12-01",
+            TurmaAutomacao.serieDe(a.turma.nome) ?: "1ª", "h1", null, null, null, "Aula prática"))
+        content { TelaLancarAula {} }
+        compose.onNodeWithText("4 dias seguidos sem vir").assertIsDisplayed()
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Copiar para outra turma"))
+        compose.onNodeWithText("Copiar para outra turma").performClick()
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Copiar para outra turma") or hasText("Fechar"))).performScrollToNode(hasText("Fechar"))
+        compose.onNodeWithText("Para quais turmas, e em que dia?").assertExists()
+        compose.onNode(hasText("13.02") and isToggleable()).performClick()
+        foto("copiar-conteudo")
+        compose.onNodeWithText("Copiar").performScrollTo().performClick()
+        assertEquals(setOf(a.turma.id, b.turma.id), SgeLancamentosStore.ler(ctx).map { it.turmaId }.toSet())
     }
 
     @Test fun lancarAulaMostraListaGuardadaEMarcaFalta() {

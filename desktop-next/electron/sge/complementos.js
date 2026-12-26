@@ -188,6 +188,55 @@ function analisarConsistencia(turmaId, turma, marcas) {
   return r.sort((a, b) => ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo) || a.data.localeCompare(b.data) || a.aluno.localeCompare(b.aluno));
 }
 
+/** Limites do aviso de muitas faltas. A LDB (art. 24, VI) exige 75% de presença: 25% de faltas é o máximo do ano. */
+const LIMITE_SEGUIDOS = 3;
+const LIMITE_PERCENTUAL = 25;
+const MINIMO_DE_DIAS = 10; // com poucos dias lidos, a porcentagem engana: só vale a sequência
+
+/**
+ * Busca ativa: estudantes que estão sumindo das aulas, pelas mesmas marcas da comparação de frequência.
+ * Um dia conta como falta quando nenhuma aula tem presença e pelo menos uma tem F. Dia só com J ou A é neutro:
+ * não soma nem interrompe a sequência. `ate` é o último dia da sequência; `emAndamento` diz se ela chega ao último
+ * dia com chamada da turma; `desdeOInicio`, se já vinha de antes do período lido (então são "pelo menos" tantos dias).
+ * `fora` = ids de quem não está mais cursando a turma (transferido, remanejado): não entra no aviso.
+ */
+function analisarFaltosos(turmaId, turma, todas, fora = new Set()) {
+  const marcas = todas.filter((m) => !fora.has(m.alunoId));
+  const diasDaTurma = [...new Set(marcas.map((m) => m.data))].sort();
+  const ultimoDia = diasDaTurma[diasDaTurma.length - 1];
+  const porAluno = new Map();
+  for (const m of marcas) {
+    if (!porAluno.has(m.alunoId)) porAluno.set(m.alunoId, { aluno: m.aluno, dias: new Map() });
+    const { dias } = porAluno.get(m.alunoId);
+    if (!dias.has(m.data)) dias.set(m.data, []);
+    dias.get(m.data).push(m.marca);
+  }
+  const r = [];
+  for (const [alunoId, { aluno, dias }] of porAluno) {
+    let aulas = 0; let faltas = 0; let atual = []; let maior = []; let soFaltou = true; let maiorDesdeOInicio = false;
+    for (const data of [...dias.keys()].sort()) {
+      const ms = dias.get(data);
+      aulas += ms.length; faltas += ms.filter((x) => x === 'F').length;
+      if (ms.includes('*')) { atual = []; soFaltou = false; }
+      else if (ms.includes('F')) {
+        atual.push(data);
+        if (atual.length >= maior.length) { maior = [...atual]; maiorDesdeOInicio = soFaltou; } // empate: vale a mais recente
+      }
+    }
+    // "Em andamento": não houve presença depois da sequência, e o estudante ainda aparece no último dia da turma.
+    const emAndamento = atual.length > 0 && atual[atual.length - 1] === maior[maior.length - 1] && dias.has(ultimoDia);
+    const percentual = aulas ? Math.round((faltas / aulas) * 100) : 0;
+    const motivos = [];
+    if (maior.length >= LIMITE_SEGUIDOS) motivos.push('SEGUIDAS');
+    if (dias.size >= MINIMO_DE_DIAS && faltas * 100 >= aulas * LIMITE_PERCENTUAL) motivos.push('PERCENTUAL');
+    if (!motivos.length) continue;
+    r.push({ turmaId, turma, alunoId, aluno, motivos, seguidos: maior.length, de: maior[0] ?? null, ate: maior[maior.length - 1] ?? null,
+      emAndamento, desdeOInicio: maiorDesdeOInicio, aulas, faltas, percentual });
+  }
+  const sumido = (x) => (x.emAndamento && x.motivos.includes('SEGUIDAS') ? 1 : 0);
+  return r.sort((a, b) => sumido(b) - sumido(a) || b.seguidos - a.seguidos || b.percentual - a.percentual || a.aluno.localeCompare(b.aluno));
+}
+
 /** Janela do período: semana (últimos 7 dias), mês atual ou bimestre (cai para o mês sem as datas). */
 function janelaConsistencia(periodo, hoje, bimestre) {
   const d = new Date(`${hoje}T12:00:00`);
@@ -200,5 +249,5 @@ function janelaConsistencia(periodo, hoje, bimestre) {
 
 module.exports = {
   resumoRegistros, resumoDoComponente, situacaoConteudos, notasSemLancamento, notasAtrasadas, numeroBimestreTexto, diasLetivos, calendarioDaEscola,
-  periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, janelaConsistencia, TIPOS,
+  periodicidade, quadroSemana, marcasFrequencia, analisarConsistencia, analisarFaltosos, janelaConsistencia, TIPOS,
 };

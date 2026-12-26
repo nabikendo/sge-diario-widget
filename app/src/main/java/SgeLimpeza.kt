@@ -17,7 +17,7 @@ object SgeLimpeza {
 
     private val preferencias = SgeEconomia.chaves + setOf("tema", "estilo", "papel", "lembrete", "lembrete_minuto", "introducao_v2",
         "web_user_agent", "web_user_agent_celular", "web_computador", "coord_biometria", "coord_noturna", "coord_retry_pending",
-        "sessao_geracao", "consistencia_periodo", "notificacao_consulta_oferecida")
+        "sessao_geracao", "consistencia_periodo", "notificacao_consulta_oferecida", SgeEscopo.CHAVE_AREA)
     /** Aparência e privacidade da tela ("ui_") e alertas ("extras_"). */
     private val prefixos = listOf("ui_", "extras_")
 

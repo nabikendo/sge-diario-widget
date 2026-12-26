@@ -305,7 +305,7 @@ class MainActivity : FragmentActivity() {
                     noturna = prefs.getBoolean("coord_noturna", false); statusNoturno = prefs.getString("coord_noturna_status", "").orEmpty()
                     // Leitura pesada fora da thread principal: a sincronização grava a cada módulo.
                     if (chave == null || chave == "painel_v2") lifecycleScope.launch(Dispatchers.IO) { val p = SgePainelStore.ler(this@MainActivity); withContext(Dispatchers.Main) { painel = p } }
-                    if (chave == null || chave == "painel_coord_v2") lifecycleScope.launch(Dispatchers.IO) { val c = SgeCoordStore.ler(this@MainActivity); withContext(Dispatchers.Main) { coord = c } }
+                    if (chave == null || chave == "painel_coord_v2" || chave == SgeEscopo.CHAVE_AREA) lifecycleScope.launch(Dispatchers.IO) { val c = SgeCoordStore.ler(this@MainActivity); withContext(Dispatchers.Main) { coord = c } }
                     filaCoord = SgeFila.ler(this@MainActivity)
                     if (::web.isInitialized) web.settings.blockNetworkImage = SgeExtras.ler(this@MainActivity).economiaDados
                     pausaDiario = SgePausaPessoal.ler(this@MainActivity)

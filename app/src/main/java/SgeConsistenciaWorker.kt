@@ -83,12 +83,16 @@ class SgeConsistenciaWorker(private val ctx: Context, params: WorkerParameters) 
         val nome = inputData.getString("turma_nome").orEmpty()
         val inicio = LocalDate.parse(inputData.getString("inicio"))
         val fim = LocalDate.parse(inputData.getString("fim"))
-        val falhas = mutableListOf<String>()
+        val falhas = mutableListOf<String>(); val fora = mutableSetOf<String>()
         val (componentes, marcas) = withContext(Dispatchers.IO) {
             withTimeout(8 * 60_000L) {
                 val comps = client.componentesDoDiario(turmaId)
                 comps to comps.flatMap { (grade, componente) ->
-                    try { SgeConsistencia.marcas(client.diarioDoPeriodo(turmaId, grade, inicio, fim), componente) }
+                    try {
+                        val html = client.diarioDoPeriodo(turmaId, grade, inicio, fim)
+                        SgeParsing.alunos(html).filterNot { it.cursando }.mapTo(fora) { it.id }
+                        SgeConsistencia.marcas(html, componente)
+                    }
                     catch (e: SessaoExpirada) { throw e }
                     catch (_: Exception) { falhas += componente; emptyList() }
                 }
@@ -96,7 +100,7 @@ class SgeConsistenciaWorker(private val ctx: Context, params: WorkerParameters) 
         }
         val resultado = ConsistenciaTurma(turmaId, nome, SgeConsistencia.analisar(turmaId, nome, marcas),
             componentes.size, falhas, if (componentes.isEmpty()) "O SGE não listou componentes no Diário de Classe." else null,
-            System.currentTimeMillis())
+            System.currentTimeMillis(), SgeBuscaAtiva.analisar(marcas, fora))
         atualizar(resultado, ultimo)
     }
 
@@ -120,7 +124,9 @@ class SgeConsistenciaWorker(private val ctx: Context, params: WorkerParameters) 
     private fun mensagemFinal(turmas: List<ConsistenciaTurma>): String {
         val n = turmas.sumOf { it.itens.size }
         val problemas = turmas.count { it.erro != null || it.falhas.isNotEmpty() }
+        val semVir = turmas.sumOf { t -> t.faltosos.orEmpty().count { it.semVirAgora } }
         return "Verificação concluída: ${contarSge(n, "item", "itens")} a conferir em ${contarSge(turmas.size, "turma", "turmas")}." +
+            (if (semVir > 0) " ${contarSge(semVir, "estudante está", "estudantes estão")} sem vir há três dias ou mais." else "") +
             if (problemas > 0) " ${contarSge(problemas, "turma teve", "turmas tiveram")} leitura incompleta." else ""
     }
 

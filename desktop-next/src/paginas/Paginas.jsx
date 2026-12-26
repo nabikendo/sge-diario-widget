@@ -375,6 +375,12 @@ export function Configuracoes({ logado, aoSair, atualizacao, aoVerTutorial }) {
     ),
     coordenacao: (
       <Grupo titulo="Coordenação (perfil Unidade escolar)">
+        <Linha titulo="Área que você coordena" texto="Mostra só os professores e componentes da área. Vale a partir da próxima sincronização. Eletivas, Projeto de Vida e outros componentes sem área ficam de fora; a tela Frequência continua com a turma inteira. No site do SGE nada muda: ele continua mostrando a escola toda.">
+          <select aria-label="Área que você coordena" value={c.coordArea ?? ''} onChange={(e) => mudar({ coordArea: e.target.value })} className={CAMPO}>
+            <option value="">A escola inteira</option>
+            {['Linguagens', 'Matemática', 'Ciências da Natureza', 'Ciências Humanas'].map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </Linha>
         <Linha titulo="Ler também a Chamada" texto="Inclui as chamadas não concluídas de cada professor (bimestre atual). Faz mais consultas ao SGE; a leitura da escola fica mais lenta.">
           <Chave ligada={c.coordChamada} aoMudar={(v) => mudar({ coordChamada: v })} />
         </Linha>

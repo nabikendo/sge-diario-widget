@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.to.seduc.sgediariowidget.data.Faltoso
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.SgePrivacidade
 import br.to.seduc.sgediariowidget.data.SgeSessaoStore
@@ -77,10 +78,28 @@ object SgeChamadasStore {
     /** A sincronização também chama: se os dados foram apagados durante a leitura, a lista antiga não volta. */
     fun salvarAlunos(ctx: Context, turmaId: String, alunos: List<AlunoChamada>) = SgeSessaoStore.gravarSeAtual(ctx) {
         val o = runCatching { JSONObject(prefs(ctx).getString(ALUNOS, "{}")) }.getOrDefault(JSONObject())
-        o.put(turmaId, JSONObject().put("ms", System.currentTimeMillis()).put("alunos", JSONArray().also { a ->
+        o.put(turmaId, (o.optJSONObject(turmaId) ?: JSONObject()).put("ms", System.currentTimeMillis()).put("alunos", JSONArray().also { a ->
             alunos.forEach { a.put(JSONObject().put("id", it.id).put("numero", it.numero).put("nome", it.nome)) }
         }))
         prefs(ctx).edit().putString(ALUNOS, o.toString()).apply()
+    }
+
+    /** Quem está faltando muito nesta turma, por estudante. Fica junto da lista: é apagado com ela. */
+    fun faltosos(ctx: Context, turmaId: String): Map<String, Faltoso> = runCatching {
+        Faltoso.lerLista(JSONObject(prefs(ctx).getString(ALUNOS, "{}")).optJSONObject(turmaId)?.optJSONArray("faltosos")).orEmpty().associateBy { it.alunoId }
+    }.getOrDefault(emptyMap())
+
+    fun faltososAtualizadosMs(ctx: Context, turmaId: String): Long = runCatching {
+        JSONObject(prefs(ctx).getString(ALUNOS, "{}")).optJSONObject(turmaId)?.optLong("faltososMs") ?: 0L
+    }.getOrDefault(0L)
+
+    /** Só guarda se a turma já tem a lista de estudantes no aparelho. */
+    fun salvarFaltosos(ctx: Context, turmaId: String, faltosos: List<Faltoso>) = SgeSessaoStore.gravarSeAtual(ctx) {
+        val o = runCatching { JSONObject(prefs(ctx).getString(ALUNOS, "{}")) }.getOrDefault(JSONObject())
+        o.optJSONObject(turmaId)?.let { t ->
+            t.put("faltosos", Faltoso.lista(faltosos)).put("faltososMs", System.currentTimeMillis())
+            prefs(ctx).edit().putString(ALUNOS, o.toString()).apply()
+        }
     }
 }
 

@@ -411,13 +411,13 @@ class SgeReadClient(cookies: String, private val userAgent: String, private val 
 
     fun alunosDaTurma(t: TurmaMonitorada): List<AlunoDaTurma> {
         frequenciaHtml[t.id]?.let { SgeParsing.alunos(it) }?.takeIf { it.isNotEmpty() }?.let { return it }
-        val format = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-        val fim = LocalDate.now()
-        val r = JSONObject(request("/NotasFaltas/ListarFrequencia", mapOf(
-            "turmaId" to t.id, "gradeEscolarId" to grade(t), "bimestre" to "", "mes" to "",
-            "dataInicial" to fim.minusDays(30).format(format), "dataFinal" to fim.format(format), "frequenciaNaoConcluida" to "false"), true))
-        return SgeParsing.alunos(r.optString("html"))
+        return SgeParsing.alunos(diarioDosUltimosDias(t, 30))
     }
+
+    /** Diário de Classe do componente da turma nos últimos dias, com as chamadas já lançadas. */
+    fun diarioDosUltimosDias(t: TurmaMonitorada, dias: Long): String =
+        LocalDate.now().let { hoje -> diarioDoPeriodo(t.id, grade(t), hoje.minusDays(dias), hoje) }
+
     /**
      * [referencia] só vem da coordenação, para quem nunca cadastrou o tipo: a periodicidade de um colega da mesma área
      * (ou a bimestral) substitui a que o SGE ainda não tem, e o detalhe começa com "Estimado · base: …".
@@ -933,6 +933,14 @@ object SgeEscopo {
     /** Componente entra nas consultas e no painel? */
     fun componentePermitido(context: android.content.Context, disciplina: String) =
         !ehProjetoIntegrador(disciplina) || incluiProjetoIntegrador(context)
+
+    /** Coordenação: área escolhida em Ajustes (null = a escola inteira). Só limita o que o app mostra e lê. */
+    const val CHAVE_AREA = "coord_area"
+    fun area(context: android.content.Context): String? = prefs(context).getString(CHAVE_AREA, null)?.takeIf { it in SgeAreas.NOMES }
+    fun salvarArea(context: android.content.Context, area: String?) = prefs(context).edit().putString(CHAVE_AREA, area).apply()
+    /** Coordenação: componente entra nas consultas e no painel da escola? */
+    fun componenteDaCoordenacao(context: android.content.Context, disciplina: String) =
+        componentePermitido(context, disciplina) && SgeAreas.daArea(area(context), disciplina)
 
     fun salvar(context: android.content.Context, categoria: String, valor: Boolean) {
         val chave = if (categoria == "AEE") CHAVE_AEE else CHAVE_DIVERSIFICADA

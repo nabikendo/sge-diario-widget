@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.to.seduc.sgediariowidget.data.SgeBuscaAtiva
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.SgePrivacidade
 import br.to.seduc.sgediariowidget.data.TurmaMonitorada
@@ -65,6 +66,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
 
     // Chamada
     val alunos = remember(aula, versao) { aula?.let { SgeChamadasStore.alunos(ctx, it.turma.id) }.orEmpty() }
+    val faltosos = remember(aula, versao) { aula?.let { SgeChamadasStore.faltosos(ctx, it.turma.id) }.orEmpty() }
     val baixadaEm = remember(aula, versao) { aula?.let { SgeChamadasStore.alunosAtualizadosMs(ctx, it.turma.id) } ?: 0L }
     var faltas by remember(aula, data) { mutableStateOf(setOf<String>()) }
     var fazerChamada by remember(aula) { mutableStateOf(true) }
@@ -177,8 +179,13 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(a.numero, Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(nome(a.nome), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(nome(a.nome), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            faltosos[a.id]?.let { SgeBuscaAtiva.aviso(it) }?.let {
+                                                Text(it, style = MaterialTheme.typography.bodySmall,
+                                                    color = if (falta) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.error)
+                                            }
+                                        }
                                         Text(if (falta) "Faltou" else "Presente", style = MaterialTheme.typography.labelLarge,
                                             color = if (falta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary)
                                     }
@@ -249,6 +256,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                         }
                         OutlinedTextField(value = atividades, onValueChange = { atividades = it },
                             label = { Text("O que foi feito na aula") }, minLines = 3, shape = FormaAula, modifier = Modifier.fillMaxWidth())
+                        BotaoDitar({ falado -> atividades = SgeDitado.juntar(atividades, falado) }) { aviso = it }
                         if (aula != null && grade == null) {
                             Text("Para enviar o conteúdo desta turma, sincronize o diário uma vez no perfil Servidor.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -304,7 +312,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
             }
         }
         items(itens, key = { it.dataIso + it.turmaId + it.componente + (it.chamada?.id ?: "") + (it.conteudo?.id ?: "") }) { i ->
-            CartaoAulaGuardada(i) {
+            CartaoAulaGuardada(i, aulas.map { it.turma }, aoCopiar = { versao++ }) {
                 i.chamada?.let { SgeChamadasStore.remover(ctx, it.id) }
                 i.conteudo?.let { SgeLancamentosStore.remover(ctx, it.id) }
                 versao++
@@ -350,8 +358,10 @@ private fun Passo(numero: Int, titulo: String, conteudo: @Composable ColumnScope
 }
 
 @Composable
-private fun CartaoAulaGuardada(i: ItemEnvio, excluir: () -> Unit) {
+private fun CartaoAulaGuardada(i: ItemEnvio, turmas: List<TurmaMonitorada>, aoCopiar: () -> Unit, excluir: () -> Unit) {
     val ctx = LocalContext.current
+    var copiando by remember { mutableStateOf(false) }
+    var copiado by remember { mutableStateOf<String?>(null) }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val dia = runCatching { LocalDate.parse(i.dataIso).format(FormatoAula) }.getOrDefault(i.dataIso)
@@ -362,7 +372,59 @@ private fun CartaoAulaGuardada(i: ItemEnvio, excluir: () -> Unit) {
                 val cod = remember(l.habilidadeId) { SgeMatriz.porId(ctx, l.habilidadeId)?.codigo ?: "" }
                 LinhaStatus("Conteúdo · $cod", l.status, l.erro)
             }
-            TextButton(onClick = excluir, contentPadding = PaddingValues(0.dp)) { Text("Excluir") }
+            copiado?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            if (copiando && i.conteudo != null) CopiarConteudo(i.conteudo, turmas, { copiando = false }) { nomes ->
+                copiando = false; copiado = "Conteúdo copiado para ${nomes.joinToString()}."; aoCopiar()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (i.conteudo != null && !copiando) TextButton(onClick = { copiando = true; copiado = null }, contentPadding = PaddingValues(0.dp)) { Text("Copiar para outra turma") }
+                TextButton(onClick = excluir, contentPadding = PaddingValues(0.dp)) { Text("Excluir") }
+            }
+        }
+    }
+}
+
+/** Escolha das turmas e do dia de cada uma. Só o conteúdo é copiado: a chamada é sempre da turma. */
+@Composable
+private fun CopiarConteudo(conteudo: LancamentoMatriz, turmas: List<TurmaMonitorada>, fechar: () -> Unit, copiado: (List<String>) -> Unit) {
+    val ctx = LocalContext.current
+    val destinos = remember(conteudo, turmas) { SgeCopiarConteudo.destinos(conteudo, turmas, SgeTurmasAutomacao.ler(ctx)) }
+    val dias = remember { mutableStateMapOf<String, LocalDate>() } // turma escolhida -> dia da aula
+    var aviso by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider()
+        if (destinos.isEmpty()) Text("Você não tem outra turma com este componente e esta série.", style = MaterialTheme.typography.bodyMedium)
+        else Text("Para quais turmas, e em que dia?", style = MaterialTheme.typography.labelLarge)
+        destinos.forEach { d ->
+            val marcada = d.turmaId in dias
+            val curto = d.nome.substringBefore('/').trim()
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = marcada, enabled = d.grade != null, role = Role.Checkbox) {
+                aviso = null
+                if (marcada) dias.remove(d.turmaId) else dias[d.turmaId] = runCatching { LocalDate.parse(conteudo.dataIso) }.getOrDefault(LocalDate.now())
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = marcada, onCheckedChange = null, enabled = d.grade != null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(curto, style = MaterialTheme.typography.bodyMedium)
+                    val nota = if (d.grade == null) "Sincronize o diário uma vez para poder copiar para esta turma." else if (d.serie == null) "Confira se é a mesma série." else null
+                    nota?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            dias[d.turmaId]?.let { dia -> CampoData("Dia da aula na $curto", dia, Modifier.fillMaxWidth()) { aviso = null; dias[d.turmaId] = it } }
+        }
+        aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (destinos.isNotEmpty()) Button(enabled = dias.isNotEmpty(), onClick = {
+                val escolhidas = destinos.filter { it.turmaId in dias }
+                val guardados = SgeLancamentosStore.ler(ctx)
+                val repetidas = escolhidas.filter { SgeCopiarConteudo.repetido(conteudo, it, dias.getValue(it.turmaId), guardados) }
+                if (repetidas.isNotEmpty()) aviso = repetidas.joinToString { it.nome.substringBefore('/').trim() } +
+                    " já tem conteúdo guardado nesse dia. Escolha outro dia ou exclua o que está guardado."
+                else {
+                    escolhidas.forEach { SgeLancamentosStore.adicionar(ctx, SgeCopiarConteudo.copia(conteudo, it, dias.getValue(it.turmaId))) }
+                    copiado(escolhidas.map { it.nome.substringBefore('/').trim() })
+                }
+            }) { Text(if (dias.size > 1) "Copiar para ${dias.size} turmas" else "Copiar") }
+            TextButton(onClick = fechar) { Text("Fechar") }
         }
     }
 }

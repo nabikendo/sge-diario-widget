@@ -24,6 +24,9 @@ O app reconhece sozinho se o seu perfil é **Servidor** (professor) ou **Unidade
 
 - **Turmas:** todas as turmas, com filtros (pendentes, em dia, não lidas) e por tipo de pendência. O botão direito num cartão abre um menu com *Abrir no SGE* e *Lançar aula*.
 - **Lançar aula:** marque as faltas e registre o conteúdo, mesmo sem internet. Depois, **Enviar ao SGE** lança tudo, e só depois da sua confirmação.
+  - **Muitas faltas:** quem está há três dias seguidos ou mais sem vir, ou já perdeu 25% das aulas dos últimos 30 dias, aparece com um aviso ao lado do nome. Conta só o que já está lançado no SGE, no seu componente.
+  - **Copiar para outra turma:** num conteúdo guardado, escolha as turmas e o dia de cada uma. Só vai para turma do mesmo componente e da mesma série; a chamada nunca é copiada.
+  - **Ditar:** no celular, use o botão **Ditar por voz**. No Windows, clique no campo e aperte **Windows + H**; no Mac, use **Editar → Iniciar Ditado**. Quem ouve é o sistema, não o app. Confira o texto antes de guardar.
 - **Relatórios:** a prévia do que sai e a exportação em PDF ou planilha, do bimestre que estiver escolhido.
 
 Cada pendência diz o que falta: *dias sem conteúdo*, *dias sem chamada*, *aulas sem descrição* (o campo Atividades/Observações está vazio), *planos de aula*, *planos de curso* e *PEI*.
@@ -34,6 +37,9 @@ Cada pendência diz o que falta: *dias sem conteúdo*, *dias sem chamada*, *aula
 
 - **Visão geral:** o total da escola no bimestre, quem melhorou e quem piorou desde a semana passada, e quem está em dia (por ordem de quem zerou primeiro).
 - **Professores, Turmas e Componentes:** as mesmas pendências, agrupadas de cada jeito. Dá para escolher o bimestre ou o ano letivo.
+- **Frequência → Muitas faltas:** *Sem vir agora* (três dias seguidos ou mais, até a última chamada da turma) e *Para acompanhar* (já voltou, ou perdeu 25% das aulas em pelo menos dez dias com chamada). Falta justificada e abono não contam. A LDB pede 75% de presença no ano (art. 24, VI); a lista ajuda a agir antes, mas confira no SGE antes de falar com a família.
+- **Área que você coordena:** em *Configurações → Coordenação* (no celular, em *Ajustes*), escolha a área para ver e ler só os componentes dela. É só o que o app mostra: não é uma trava, e no site do SGE nada muda.
+- **Componentes → Habilidades por área** (no computador): compara as habilidades registradas pelos componentes da mesma área no bimestre atual.
 - **Mensagens de cobrança:** uma mensagem curta por professor, pronta para colar no WhatsApp. O app não envia nada.
 - **Relatórios:** PDF por professor, um PDF para cada professor, lista geral e planilha, com uma prévia na tela.
 - **Antes de começar:** clique em **Ler a escola**. Planos e PEI só são lidos se você ligar a opção em *Configurações → Coordenação* (a primeira leitura pode levar alguns minutos).

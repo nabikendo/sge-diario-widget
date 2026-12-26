@@ -80,6 +80,9 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (painel.turmas.any { it.faltosos != null }) item(key = "muitas-faltas") {
+            CartaoMuitasFaltas(painel, ::nome) { previa = SgeBuscaAtiva.texto(painel, ::nome) }
+        }
         if (painel.itens.isNotEmpty()) item {
             // Resumo numa linha e um único filtro (tipo). A turma virou agrupamento, não filtro.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,7 +131,7 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
             }
         }
         if (!painel.sincronizando && painel.turmas.isNotEmpty() && painel.itens.isEmpty()) item {
-            Text("Nenhuma diferença encontrada no período.", style = MaterialTheme.typography.bodyMedium)
+            Text("Nenhum estudante com presença numa aula e falta em outra no mesmo dia.", style = MaterialTheme.typography.bodyMedium)
         }
         item {
             Text("Justificadas (J) e abonos (A) não entram na comparação. Atraso, saída antecipada e atividade externa explicam parte dos itens. " +
@@ -144,6 +147,42 @@ fun TelaConsistenciaFrequencia(docentes: PainelDocentes) {
                 previa = null
             }) { Text("Enviar texto") } },
             dismissButton = { TextButton(onClick = { previa = null }) { Text("Fechar") } })
+    }
+}
+
+/** Busca ativa: quem está sem vir agora e quem já perdeu aula demais, com as mesmas chamadas da comparação. */
+@Composable
+private fun CartaoMuitasFaltas(painel: PainelConsistencia, nome: (String) -> String, compartilhar: () -> Unit) {
+    val todos = remember(painel.turmas) {
+        painel.turmas.flatMap { t -> t.faltosos.orEmpty().map { t.nome.substringBefore('/') to it } }.sortedWith { a, b -> SgeBuscaAtiva.ordem.compare(a.second, b.second) }
+    }
+    val (agora, acompanhar) = todos.partition { it.second.semVirAgora }
+    var tudo by rememberSaveable { mutableStateOf(false) }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Muitas faltas", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (todos.isNotEmpty()) TextButton(onClick = compartilhar) { Text("Compartilhar lista") }
+            }
+            if (todos.isEmpty()) Text("Ninguém com três dias seguidos sem vir, nem com um quarto das aulas perdidas, no período.", style = MaterialTheme.typography.bodyMedium)
+            @Composable fun lista(titulo: String, cor: androidx.compose.ui.graphics.Color, itens: List<Pair<String, Faltoso>>, total: Int) {
+                Text("$titulo ($total)", style = MaterialTheme.typography.titleSmall, color = cor)
+                itens.forEach { (turma, f) ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text("${nome(f.aluno)} · $turma", style = MaterialTheme.typography.bodyMedium)
+                        Text(SgeBuscaAtiva.descrever(f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (agora.isNotEmpty()) lista("Sem vir agora", MaterialTheme.colorScheme.error, agora, agora.size)
+            if (acompanhar.isNotEmpty()) {
+                lista("Para acompanhar", MaterialTheme.colorScheme.onSurface, if (tudo) acompanhar else acompanhar.take(5), acompanhar.size)
+                if (acompanhar.size > 5) TextButton(onClick = { tudo = !tudo }) { Text(if (tudo) "Mostrar menos" else "Mostrar os outros ${acompanhar.size - 5}") }
+            }
+            Text("Aparece quem ficou três dias seguidos ou mais sem vir, ou perdeu 25% das aulas em pelo menos dez dias com chamada. Faltas justificadas e abonos não contam." +
+                if (painel.periodo == PeriodoConsistencia.SEMANA) " Para ver a porcentagem, verifique o mês ou o bimestre." else "",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

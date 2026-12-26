@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Copy, Check, ChevronDown, CalendarClock } from 'lucide-react';
 import EstadoVazio from '../components/EstadoVazio';
 import { agruparConsistencia } from '../lib/consistencia.mjs';
+import { descreverFaltas, separarFaltosos, textoBuscaAtiva } from '../lib/buscaAtiva.mjs';
 import { sge, tempoRelativo } from '../lib/sge';
 
 const brData = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
@@ -81,6 +82,41 @@ export function MeuHorario({ painel, aoSincronizar, sincronizando }) {
   );
 }
 
+/** Coordenação: quem está faltando muito (busca ativa), com as mesmas chamadas da comparação abaixo. */
+function MuitasFaltas({ dados }) {
+  const [copiado, setCopiado] = useState(false);
+  const [tudo, setTudo] = useState(false);
+  const { semVir, acompanhar } = useMemo(() => separarFaltosos(dados?.turmas), [dados]);
+  if (!dados?.turmas?.some((t) => t.faltosos)) return null; // verificação feita por uma versão anterior do app
+  const copiar = async () => { try { await navigator.clipboard.writeText(textoBuscaAtiva(dados)); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sem área de transferência */ } };
+  const lista = (itens) => (
+    <ul className="divide-y divide-tinta/5">
+      {itens.map((f) => (
+        <li key={`${f.turmaId}|${f.alunoId}`} className="py-2 text-sm">
+          <b className="font-medium">{f.aluno}</b> <span className="text-tinta-suave">· {f.turma.split('/')[0]}</span>
+          <span className="block text-xs text-tinta-suave first-letter:uppercase">{descreverFaltas(f)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  const total = semVir.length + acompanhar.length;
+  return (
+    <section aria-labelledby="muitas-faltas" className="vidro space-y-3 rounded-3xl p-5">
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 id="muitas-faltas" className="flex-1 text-xl font-semibold">Muitas faltas</h2>
+        {total > 0 && <button type="button" onClick={copiar} className="flex items-center gap-2 rounded-full bg-white/70 px-4 py-2 text-sm font-semibold ring-1 ring-white">{copiado ? <Check size={16} /> : <Copy size={16} />} {copiado ? 'Copiado' : 'Copiar lista'}</button>}
+      </header>
+      {!total && <p className="text-sm text-tinta-suave">Ninguém com três dias seguidos sem vir, nem com um quarto das aulas perdidas, no período.</p>}
+      {semVir.length > 0 && <div><h3 className="text-sm font-semibold text-pendente-forte">Sem vir agora ({semVir.length})</h3>{lista(semVir)}</div>}
+      {acompanhar.length > 0 && (
+        <div><h3 className="text-sm font-semibold">Para acompanhar ({acompanhar.length})</h3>{lista(tudo ? acompanhar : acompanhar.slice(0, 8))}
+          {acompanhar.length > 8 && <button type="button" onClick={() => setTudo((v) => !v)} className="mt-1 text-sm underline">{tudo ? 'Mostrar menos' : `Mostrar os outros ${acompanhar.length - 8}`}</button>}</div>
+      )}
+      <p className="text-xs text-tinta-suave">Aparece quem ficou três dias seguidos ou mais sem vir, ou perdeu 25% das aulas em pelo menos dez dias com chamada. Faltas justificadas e abonos não contam.{dados.periodo === 'semana' ? ' Para ver a porcentagem, verifique o mês ou o bimestre.' : ''}</p>
+    </section>
+  );
+}
+
 /** Coordenação: estudantes com presença numa aula e falta em outra no mesmo dia, por bimestre > mês > turma. */
 export function FrequenciaEntreComponentes({ sincronizando }) {
   const [dados, setDados] = useState(null);
@@ -129,6 +165,8 @@ export function FrequenciaEntreComponentes({ sincronizando }) {
         </div>
         {dados && <p className="mt-3 text-xs text-tinta-suave">Consultado {tempoRelativo(dados.geradoEm)}: {brData(dados.inicio)} a {brData(dados.fim)}. Mês e bimestre demoram mais.</p>}
       </section>
+
+      <MuitasFaltas dados={dados} />
 
       {itens.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -187,7 +225,7 @@ export function FrequenciaEntreComponentes({ sincronizando }) {
           ))}
         </section>
       ))}
-      {dados && !itens.length && !ocupado && <p className="vidro rounded-3xl p-6 text-tinta-suave">Nenhuma diferença encontrada no período.</p>}
+      {dados && !itens.length && !ocupado && <p className="vidro rounded-3xl p-6 text-tinta-suave">Nenhum estudante com presença numa aula e falta em outra no mesmo dia.</p>}
       {incompletas.length > 0 && (
         <section className="vidro rounded-3xl p-5 text-sm">
           <h3 className="font-semibold">Leitura incompleta</h3>
