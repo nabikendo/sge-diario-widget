@@ -103,18 +103,22 @@ class MainActivity : FragmentActivity() {
         val token = runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data).accessToken }.getOrNull()
         if (token != null && acao != null) acao(token) else aviso("Autorização do Google Drive não concedida. Nada foi enviado nem alterado.")
     }
-    /** Pede o escopo drive.appdata (pasta oculta do app); o Google mostra a escolha da conta e o consentimento se preciso. */
-    private fun comDrive(acao: (String) -> Unit) {
+    /**
+     * Pede o escopo drive.appdata (pasta oculta do app); o Google mostra a escolha da conta e o consentimento se preciso.
+     * [silencioso] (sincronização automática): só segue se a autorização já existe; não abre tela nem mostra aviso.
+     */
+    private fun comDrive(silencioso: Boolean = false, acao: (String) -> Unit) {
         val pedido = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SgeDriveBackup.ESCOPO))).build()
         Identity.getAuthorizationClient(this).authorize(pedido)
             .addOnSuccessListener { res ->
                 val intencao = res.pendingIntent
-                if (res.hasResolution() && intencao != null) {
+                if (silencioso) { if (!res.hasResolution()) res.accessToken?.let(acao) }
+                else if (res.hasResolution() && intencao != null) {
                     acaoNuvemPendente = acao
                     autorizarDrive.launch(IntentSenderRequest.Builder(intencao.intentSender).build())
                 } else res.accessToken?.let(acao) ?: aviso("Não foi possível obter acesso ao Google Drive.")
             }
-            .addOnFailureListener { aviso(mensagemNuvem(it)) }
+            .addOnFailureListener { if (!silencioso) aviso(mensagemNuvem(it)) }
     }
     private fun mensagemNuvem(e: Throwable): String = when {
         e is SgeDriveBackup.SemBackup -> e.message.orEmpty()
@@ -153,6 +157,52 @@ class MainActivity : FragmentActivity() {
             catch (e: Exception) { aviso(mensagemNuvem(e)) }
             finally { operando = false }
         } }
+    }
+    private var sincronizandoDrive = false
+    private var ultimaSincronia = 0L
+    /** Traz o que o computador leu do SGE depois deste aparelho e envia a cópia daqui para ele buscar. */
+    private fun sincronizarComputador(silencioso: Boolean = false) {
+        if (operando || sincronizandoDrive) return
+        if (SgePainelStore.ler(this).sincronizando || SgeCoordStore.ler(this).sincronizando) {
+            if (!silencioso) aviso("Espere a consulta ao SGE terminar e sincronize de novo.")
+            return
+        }
+        comDrive(silencioso) { token -> lifecycleScope.launch {
+            if (sincronizandoDrive) return@launch
+            sincronizandoDrive = true; if (!silencioso) operando = true
+            try {
+                val versao = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+                // O contexto da consulta descarta a gravação se a pessoa sair ou limpar os dados durante o download.
+                val situacao = withContext(Dispatchers.IO + SgeSessaoStore.contextoConsulta(this@MainActivity)) {
+                    val r = SgeDriveBackup.baixarDoComputador(token)?.let { SgeSincronia.aplicar(this@MainActivity, it) }
+                    if (r != SgeSincronia.Situacao.CANCELADO && r != SgeSincronia.Situacao.OCUPADO) {
+                        val texto = SgeBackup.criar(getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE).all, versao)
+                        SgeBackup.validar(texto)
+                        SgeDriveBackup.enviar(token, texto)
+                    }
+                    r
+                }
+                if (situacao == SgeSincronia.Situacao.ATUALIZADO) SgeWidgets.atualizar(this@MainActivity)
+                if (!silencioso) aviso(when (situacao) {
+                    null -> "Cópia enviada. O computador ainda não mandou nada: no SGE Diário Desktop, entre com esta mesma conta do Google em Configurações."
+                    SgeSincronia.Situacao.ATUALIZADO -> "Pronto: as leituras mais novas do computador estão aqui."
+                    SgeSincronia.Situacao.SEM_NOVIDADE -> "Pronto: este aparelho já tinha as leituras mais novas."
+                    SgeSincronia.Situacao.OUTRO_PROFESSOR -> "O computador tem turmas de outra pessoa: nada foi misturado. Use a mesma conta do SGE nos dois."
+                    SgeSincronia.Situacao.OCUPADO -> "Espere a consulta ao SGE terminar e sincronize de novo."
+                    SgeSincronia.Situacao.CANCELADO -> "Sincronização cancelada: os dados deste aparelho mudaram durante o processo."
+                })
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (!silencioso) aviso(mensagemNuvem(e)) }
+            finally { sincronizandoDrive = false; if (!silencioso) operando = false }
+        } }
+    }
+    /** Ao abrir o app (no máximo a cada 15 min) e depois de cada consulta ao SGE, se a pessoa ligou em Backup. */
+    private fun sincroniaAutomatica(leituraNova: Boolean = false) {
+        if (!getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE).getBoolean(SgeSincronia.AUTOMATICA, false)) return
+        val agora = android.os.SystemClock.elapsedRealtime()
+        if (!leituraNova && ultimaSincronia > 0L && agora - ultimaSincronia < 15 * 60_000L) return
+        ultimaSincronia = agora
+        sincronizarComputador(silencioso = true)
     }
     private lateinit var web: WebView
     private lateinit var protecao: CoordProtecao
@@ -319,6 +369,13 @@ class MainActivity : FragmentActivity() {
                 onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             LaunchedEffect(Unit) { SgeWidgets.atualizar(this@MainActivity) }
+            var sincroniaAuto by remember { mutableStateOf(prefs.getBoolean(SgeSincronia.AUTOMATICA, false)) }
+            var consultou by remember { mutableStateOf(false) }
+            val consultando = painel.sincronizando || coord.sincronizando
+            LaunchedEffect(consultando) {
+                if (!consultando) sincroniaAutomatica(leituraNova = consultou)
+                consultou = consultando
+            }
             LaunchedEffect(webVisivel) { if (!BuildConfig.DISTRIBUICAO_PLAY && !webVisivel && prefs.getBoolean("introducao_v2",false)) atualizador.verificar(false) }
             LaunchedEffect(webVisivel) {
                 while (webVisivel) { extrairEscola(); instalarHook(); lerPerfilDaPagina(); delay(4000) }
@@ -376,7 +433,12 @@ class MainActivity : FragmentActivity() {
                         { SgeSyncWorker.tentarFalhas(this@MainActivity) },
                         pausaDiario = pausaDiario, aoPausarDiario = { SgeSyncWorker.pausarPessoal(this@MainActivity) },
                         aoRetomarDiario = { extrairTurmas { SgeSyncWorker.retomarPessoal(this@MainActivity) } },
-                        aoBackupNuvem = { comProtecao { backupNuvem() } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } }),
+                        aoBackupNuvem = { comProtecao { backupNuvem() } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } },
+                        aoSincronizarPc = { comProtecao { sincronizarComputador() } }, sincroniaAuto = sincroniaAuto,
+                        aoSincroniaAuto = { ligar -> comProtecao {
+                            prefs.edit().putBoolean(SgeSincronia.AUTOMATICA, ligar).apply(); sincroniaAuto = ligar
+                            if (ligar) sincronizarComputador() // já pede a autorização do Google
+                        } }),
                     horarioLembrete = String.format(java.util.Locale.ROOT, "%02d:%02d", lembreteMinuto / 60, lembreteMinuto % 60),
                     aoEscolherHorarioLembrete = {
                         val atual = prefs.getInt("lembrete_minuto", 17 * 60).coerceIn(0, 1439)
@@ -650,6 +712,7 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+    override fun onStart() { super.onStart(); sincroniaAutomatica() }
     override fun onStop() { coordDesbloqueada.value = false; super.onStop() }
     private fun definirPapel(valor: Int) { getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE).edit().putInt("papel", valor).apply() }
     private fun definirLembrete(ligado: Boolean) {

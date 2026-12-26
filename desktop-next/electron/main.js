@@ -224,7 +224,18 @@ async function conferirFimDoDia() {
 const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------- Sincronização ----------
-/** Com o Google conectado e a opção ligada, manda o backup depois de cada leitura. Falha em silêncio: o botão da tela mostra o erro. */
+/** Mostra na tela e no contador o que a sincronização com o celular trouxe (sem mexer no estado do login do SGE). */
+async function mostrarDadosDaNuvem() {
+  ultimoPainel = await motor.lerCache(); ultimaCoord = await armazenamento.lerCoordenacao();
+  if (ultimoPainel) enviar('sync:parcial', ultimoPainel);
+  enviar('coord:concluida', ultimaCoord);
+  if ((await armazenamento.lerEstado()).perfil === 'escola') { if (ultimaCoord) contadorDaEscola(ultimaCoord); } else if (ultimoPainel) contadorDoProfessor(ultimoPainel);
+}
+
+/**
+ * Com o Google conectado e a opção ligada, depois de cada leitura (e também com a sessão do SGE vencida) traz do Drive o
+ * que o celular leu e envia a cópia daqui. Falha em silêncio: o botão da tela mostra o erro.
+ */
 let ultimoEnvioNuvem = 0;
 async function backupAutomatico() {
   try {
@@ -232,7 +243,7 @@ async function backupAutomatico() {
     if (Date.now() - ultimoEnvioNuvem < 5 * 60_000) return; // no máximo a cada 5 minutos
     if (!(await nuvem.status()).conectado) return;
     ultimoEnvioNuvem = Date.now();
-    await nuvem.enviar();
+    if ((await nuvem.sincronizar()).mudou) await mostrarDadosDaNuvem();
   } catch { /* tenta de novo na próxima leitura */ }
 }
 
@@ -264,6 +275,7 @@ async function sincronizarEAvisar({ manual = false, rapido = false } = {}) {
   } catch (e) {
     if (e instanceof motor.SessaoExpirada) {
       enviar('sge:sessao', { logado: false });
+      backupAutomatico(); // sem sessão aqui, os dados ainda podem vir do celular
       return null;
     }
     if (e instanceof motor.PerfilEscola) {
@@ -292,6 +304,7 @@ async function sincronizarEscolaEAvisar({ manual = true } = {}) {
     enviar('coord:concluida', ultimaCoord);
     contadorDaEscola(ultimaCoord);
     enviar('sync:fim', {});
+    backupAutomatico();
     return ultimaCoord;
   } catch (e) {
     if (e instanceof motor.SessaoExpirada) { enviar('sge:sessao', { logado: false }); return null; }
@@ -329,6 +342,14 @@ ipcMain.handle('nuvem:restaurar', async () => {
     ultimoPainel = await motor.lerCache(); ultimaCoord = await armazenamento.lerCoordenacao();
     if (ultimoPainel) { enviar('sync:concluida', ultimoPainel); contadorDoProfessor(ultimoPainel); }
     enviar('coord:concluida', ultimaCoord);
+    return { ok: true, ...r };
+  } catch (e) { return { ok: false, mensagem: e.message }; }
+});
+ipcMain.handle('nuvem:sincronizar', async () => {
+  try {
+    const r = await nuvem.sincronizar();
+    ultimoEnvioNuvem = Date.now();
+    if (r.mudou) await mostrarDadosDaNuvem();
     return { ok: true, ...r };
   } catch (e) { return { ok: false, mensagem: e.message }; }
 });

@@ -35,6 +35,7 @@ export const sge = ponte ?? {
   nuvemSair: async () => ({ configurado: true, conectado: false }),
   nuvemEnviar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
   nuvemRestaurar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
+  nuvemSincronizar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
   lerPeriodo: async (n) => ({ ...exemploPainel, periodo: n, bimestre: { ...exemploPainel.bimestre, numero: n } }),
   entrar: async () => {},
   abrirSge: async () => {},

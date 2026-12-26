@@ -10,12 +10,15 @@ import java.net.URLEncoder
 
 /**
  * Backup na pasta oculta do aplicativo no Google Drive (appDataFolder).
- * O app só enxerga o que ele mesmo gravou; nada aparece no Drive do usuário.
+ * A pasta é do projeto do Google Cloud: só o SGE Diário a enxerga (este app e o desktop, com clientes OAuth do mesmo
+ * projeto), e nada aparece no Drive do usuário.
  * O conteúdo é o mesmo JSON de [SgeBackup]: sem senha, cookies ou sessão do SGE.
  */
 object SgeDriveBackup {
     const val ESCOPO = "https://www.googleapis.com/auth/drive.appdata"
     const val ARQUIVO = "sge-diario-backup.json"
+    /** Cópia do SGE Diário Desktop (`nuvemNucleo.js`), lida na sincronização. O celular nunca grava nela. */
+    const val ARQUIVO_COMPUTADOR = "sge-diario-backup-desktop.json"
     private const val API = "https://www.googleapis.com/drive/v3/files"
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
 
@@ -36,8 +39,8 @@ object SgeDriveBackup {
         if (c.responseCode !in 200..299) throw Falha(c.responseCode)
     }
 
-    private fun procurarId(token: String): String? {
-        val q = URLEncoder.encode("name='$ARQUIVO'", "UTF-8")
+    private fun procurarId(token: String, nome: String = ARQUIVO): String? {
+        val q = URLEncoder.encode("name='$nome'", "UTF-8")
         val c = conexao("$API?spaces=appDataFolder&q=$q&fields=files(id)&pageSize=1", token)
         try {
             checar(c)
@@ -83,8 +86,12 @@ object SgeDriveBackup {
     }
 
     /** Devolve o texto do backup; a validação e a confirmação ficam com [SgeBackup]. */
-    fun baixar(token: String): String {
-        val id = procurarId(token) ?: throw SemBackup()
+    fun baixar(token: String): String = conteudo(token, procurarId(token) ?: throw SemBackup())
+
+    /** Cópia mais recente do computador, ou null se ele ainda não enviou nada para esta conta. */
+    fun baixarDoComputador(token: String): String? = procurarId(token, ARQUIVO_COMPUTADOR)?.let { conteudo(token, it) }
+
+    private fun conteudo(token: String, id: String): String {
         val c = conexao("$API/$id?alt=media", token)
         try {
             checar(c)

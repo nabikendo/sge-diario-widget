@@ -508,7 +508,13 @@ function Botao({ icone: Icone, children, perigo, ...props }) {
 }
 
 
-/* ---------- Backup no Google Drive ---------- */
+/* ---------- Google Drive: celular e backup ---------- */
+/** O que a sincronização com o celular fez, em uma frase. */
+function textoSincronia(r) {
+  if (r.outroProfessor) return 'O celular tem turmas de outra pessoa: nada foi misturado. Use a mesma conta do SGE nos dois aparelhos.';
+  if (!r.celular) return 'Cópia enviada. O celular ainda não mandou nada: no app Android, abra Ajustes → Backup e toque em Sincronizar com o computador, com esta mesma conta do Google.';
+  return r.mudou ? 'Pronto: as leituras mais novas do celular estão aqui.' : 'Pronto: este computador já tinha as leituras mais novas.';
+}
 function BackupNuvem({ c, mudar }) {
   const [n, setN] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -525,23 +531,24 @@ function BackupNuvem({ c, mudar }) {
   if (!n) return null;
   const quando = n.ultimoBackup ? new Date(n.ultimoBackup).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'ainda não enviado';
   return (
-    <Grupo titulo="Backup no Google Drive">
+    <Grupo titulo="Celular e backup no Google Drive">
       {!n.configurado ? (
         <Linha titulo="Indisponível nesta versão" texto="Esta instalação não traz a configuração do Google. Atualize o app." />
       ) : !n.conectado ? (
-        <Linha titulo="Guarde uma cópia dos seus dados no seu Google Drive" texto="Painéis e históricos ficam numa pasta privada do app, que só ele enxerga. Sua senha do SGE nunca vai para lá. O login é feito no navegador.">
+        <Linha titulo="Use os mesmos dados no celular e no computador" texto="Entre com a mesma conta do Google nos dois. Painéis e históricos ficam numa pasta privada do app, que só ele enxerga. Sua senha do SGE nunca vai para lá. O login é feito no navegador.">
           <Botao icone={Cloud} disabled={ocupado} onClick={() => rodar(() => sge.nuvemEntrar(), () => 'Conectado ao Google Drive.')}>{ocupado ? 'Aguardando o navegador…' : 'Entrar com o Google'}</Botao>
         </Linha>
       ) : (
         <>
-          <Linha titulo={`Conectado${n.email ? `: ${n.email}` : ''}`} texto={`Último backup: ${quando}.`}>
+          <Linha titulo={`Conectado${n.email ? `: ${n.email}` : ''}`} texto={`Último envio: ${quando}.`}>
             <div className="flex flex-wrap justify-end gap-2">
+              <Botao icone={RefreshCw} disabled={ocupado} onClick={() => rodar(() => sge.nuvemSincronizar(), textoSincronia)}>Sincronizar com o celular</Botao>
               <Botao icone={CloudUpload} disabled={ocupado} onClick={() => rodar(() => sge.nuvemEnviar(), () => 'Backup enviado.')}>Enviar agora</Botao>
               <Botao icone={CloudDownload} disabled={ocupado} onClick={() => rodar(() => sge.nuvemRestaurar(), () => 'Dados restaurados e unidos aos deste computador.')}>Restaurar</Botao>
               <Botao icone={LogOut} perigo disabled={ocupado} onClick={() => rodar(() => sge.nuvemSair(), () => 'Desconectado do Google Drive.')}>Sair</Botao>
             </div>
           </Linha>
-          <Linha titulo="Enviar automaticamente" texto="Depois de cada leitura do SGE (no máximo a cada 5 minutos).">
+          <Linha titulo="Sincronizar automaticamente" texto="Depois de cada leitura do SGE, envia a cópia e traz o que o celular leu (no máximo a cada 5 minutos).">
             <Chave ligada={c.nuvemAuto} aoMudar={(v) => mudar({ nuvemAuto: v })} />
           </Linha>
         </>

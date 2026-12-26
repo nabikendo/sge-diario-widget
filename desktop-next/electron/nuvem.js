@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const N = require('./nuvemNucleo');
+const S = require('./sincroniaNucleo');
 const armazenamento = require('./armazenamento');
 
 const arquivoToken = () => path.join(app.getPath('userData'), 'nuvem.json');
@@ -166,4 +167,38 @@ async function restaurar() {
   return { ...(await status()), enviadoEm: remoto.enviadoEm ?? null, origem: remoto.origem ?? null };
 }
 
-module.exports = { status, entrar, sair, enviar, restaurar };
+/* ---------- Sincronização com o app do celular ---------- */
+/** Backup que o app Android gravou na mesma pasta privada, ou null se ele ainda não enviou nada. */
+async function baixarDoCelular(token) {
+  const arq = await acharArquivo(token, N.ARQUIVO_CELULAR);
+  if (!arq) return null;
+  const j = await (await api(token, `https://www.googleapis.com/drive/v3/files/${arq.id}?alt=media`)).json().catch(() => null);
+  return S.ehFormatoCelular(j) ? j : null; // versões antigas do desktop usavam o mesmo nome de arquivo
+}
+
+/**
+ * Traz do Drive o que o celular leu depois deste computador e envia o resultado, para o celular buscar.
+ * Devolve o status com { mudou, celular, outroProfessor }; `celular` = data do envio do celular (null = nada lá).
+ */
+async function sincronizarUmaVez() {
+  const doCelular = await baixarDoCelular(await tokenDeAcesso());
+  let mudou = false, outroProfessor = false;
+  if (doCelular) {
+    const config = await armazenamento.lerConfig();
+    const tipos = (await armazenamento.lerEstado()).tiposDeTurma ?? null;
+    // Lê o painel daqui só depois da rede: uma leitura do SGE pode ter terminado durante o download.
+    const p = S.fundirPainel(await armazenamento.lerPainel(), doCelular, { config, tipos });
+    if (p.mudou) await armazenamento.gravarPainel(p.painel);
+    outroProfessor = p.outroProfessor;
+    if (!outroProfessor) {
+      const c = S.fundirCoordenacao(await armazenamento.lerCoordenacao(), doCelular, { config });
+      if (c.mudou) await armazenamento.gravarCoordenacao(c.coordenacao);
+      mudou = p.mudou || c.mudou;
+    }
+  }
+  return { ...(await enviar()), mudou, celular: doCelular?.criado ?? null, outroProfessor };
+}
+let emSincronia = null; // o botão e a sincronização automática nunca gravam ao mesmo tempo
+const sincronizar = () => (emSincronia ??= sincronizarUmaVez().finally(() => { emSincronia = null; }));
+
+module.exports = { status, entrar, sair, enviar, restaurar, sincronizar };

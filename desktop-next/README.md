@@ -6,7 +6,7 @@ Funciona com os dois perfis do SGE e troca de tela sozinho conforme o perfil ati
 - **Servidor (professor):** Home, Semana, Turmas, Horário, Lançar aula (offline com Matriz de Recomposição 2026), Histórico e Relatórios. Conteúdo Aplicado, Chamada, Plano de aula, Plano de curso e PEI por turma; escolha do 1º ao 4º bimestre (consulta); **verificação rápida** (só Conteúdo e Chamada em segundos); botão que abre o SGE direto na turma e no dia pendente.
 - **Unidade escolar (coordenação, só consulta):** Visão geral, Professores, Turmas, Componentes, Histórico, Direção e Relatórios, por bimestre ou ano letivo; comparação com a semana passada; mensagens de cobrança prontas para o WhatsApp; PDF e planilha.
 
-Também tem: notificação do sistema para pendência nova, resumo no fim da tarde ("você deu 4 aulas hoje e falta registrar o conteúdo de 2"), ícone na bandeja com o número de pendências, tema claro/escuro, busca global (Ctrl+K), calendário escolar (feriados e dias sem aula), tutorial de boas-vindas, atualização automática e backup no Google Drive.
+Também tem: notificação do sistema para pendência nova, resumo no fim da tarde ("você deu 4 aulas hoje e falta registrar o conteúdo de 2"), ícone na bandeja com o número de pendências, tema claro/escuro, busca global (Ctrl+K), calendário escolar (feriados e dias sem aula), tutorial de boas-vindas, atualização automática, backup no Google Drive e sincronização com o app do celular.
 
 ## Instalar
 
@@ -37,8 +37,8 @@ O SGE usa o **ano letivo ativo** na barra superior (ex.: "ANO LETIVO: 2026"). O 
 - **Consulta segura e lançamento confirmado.** A sincronização nunca altera nada no SGE. No perfil Servidor, o lançamento offline de conteúdo e chamada só salva após a sua confirmação explícita, e registros já lançados no SGE nunca são modificados. A Coordenação continua estritamente só leitura.
 - **A senha nunca passa pelo app.** O login é feito na página do SGE; o app guarda só a sessão, na partição `persist:sge-oficial`.
 - Tudo fica no computador (`%APPDATA%` no Windows, `~/.config` no Linux). Em Configurações → Conta e dados dá para abrir a pasta ou apagar tudo.
-- **Backup no Google Drive (opcional):** Configurações → Backup no Google Drive → *Entrar com o Google*. O app guarda painéis e históricos numa pasta privada do próprio app no seu Drive (escopo `drive.appdata`), nunca a sessão do SGE nem a senha. Há envio automático (no máximo a cada 5 minutos), **Enviar agora** e **Restaurar** (une com os dados do computador). O login do Google fica criptografado pelo Windows.
-- O formato de backup do desktop é diferente do Android e os dois não são intercambiáveis. Isso é intencional.
+- **Celular e backup no Google Drive (opcional):** Configurações → Celular e backup no Google Drive → *Entrar com o Google*. O app guarda painéis e históricos numa pasta privada do próprio app no seu Drive (escopo `drive.appdata`), nunca a sessão do SGE nem a senha. Há envio automático (no máximo a cada 5 minutos), **Enviar agora** e **Restaurar** (une com os dados do computador). O login do Google fica criptografado pelo Windows.
+- **Mesmos dados no celular e no computador:** entre com a mesma conta do Google nos dois. Cada app grava só o próprio arquivo (`sge-diario-backup-desktop.json` aqui, `sge-diario-backup.json` no Android) e lê o do outro; para cada turma e módulo vale a leitura mais recente do SGE. O computador sincroniza depois de cada leitura e no botão **Sincronizar com o celular**. Históricos, rascunhos de lançamento e configurações continuam separados.
 - **Calendário:** feriados nacionais e de Tocantins, Carnaval, Sexta-feira Santa e Corpus Christi não entram nas pendências. Recessos e sábados letivos são informados em Configurações → Calendário escolar.
 
 ## Estrutura
@@ -55,6 +55,8 @@ desktop-next/
 │  ├─ relatorio.js           ← PDF e CSV (professor e coordenação)
 │  ├─ atualizador.js         ← atualização automática (electron-updater, releases do GitHub)
 │  ├─ nuvem.js · nuvemNucleo.js   ← backup no Google Drive (OAuth + PKCE; núcleo puro e testável)
+│  ├─ sincroniaNucleo.js     ← fusão com o backup do celular (o inverso está em app/src/main/java/SgeSincronia.kt)
+│  ├─ contagens.js           ← totais por turma e por professor (leitura do SGE e sincronização)
 │  └─ sge/                   ← tudo que fala com o SGE (cliente, leitor, parsing, janelas)
 ├─ src/                      ← interface: React 19 + Tailwind 4 (sem Node, sem acesso ao SGE)
 │  ├─ App.jsx · paginas/ (Escola, Semana, Boasvindas, Paginas) · components/ · lib/
@@ -89,7 +91,17 @@ O fluxo `release-estavel.yml` roda ao enviar para `main` com `release/versao.txt
 | `GOOGLE_CLIENT_SECRET` | Chave do cliente OAuth do Google (app para computador) usada no backup do Drive. Entra só no build, em `electron/google.segredo.json` (ignorado pelo git). Sem ela, o backup aparece como indisponível. |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Assinatura digital do instalador (opcional, abaixo). |
 
-O ID do cliente OAuth não é secreto e está em `electron/nuvemNucleo.js`. No Google Cloud, o projeto precisa da **Google Drive API** ativada e, enquanto o app estiver em modo "Testando", dos e-mails permitidos em Público-alvo → Usuários de teste. Para outras pessoas usarem, mude o app para "Em produção".
+**O cliente OAuth do Android precisa estar no mesmo projeto do Google Cloud que o do desktop.** A pasta privada do Drive (`appDataFolder`) é do projeto: com projetos diferentes, um app não enxerga o arquivo do outro, e uma pasta visível com o escopo `drive.file` teria o mesmo limite. No projeto do desktop (número `1084707556524`), crie em Clientes um cliente do tipo **Android** para cada pacote e assinatura em uso:
+
+| Pacote | SHA-1 | Onde é usado |
+|---|---|---|
+| `br.to.seduc.sgediariowidget` | da chave de release (`KEYSTORE_BASE64`) | APK das releases do GitHub |
+| `br.to.seduc.sgediariowidget` | da chave de assinatura do app no Play Console | instalação pela Play Store |
+| `br.to.seduc.sgediariowidget.teste` | da chave do canal de teste | APK de teste |
+
+Para o APK de teste, use uma chave privada: a `app/debug.keystore` (SHA-1 `F1:7B:79:DA:8E:E3:48:AE:C6:93:EE:38:F0:DD:0B:4A:66:F9:21:7F`) está neste repositório público, e um cliente com ela deixaria outra pessoa publicar um app que se apresenta ao Google como o SGE Diário. Se cadastrar essa chave para um teste rápido, apague o cliente depois.
+
+O ID do cliente OAuth do desktop não é secreto e está em `electron/nuvemNucleo.js`. No Google Cloud, o projeto precisa da **Google Drive API** ativada e, enquanto o app estiver em modo "Testando", dos e-mails permitidos em Público-alvo → Usuários de teste. Para outras pessoas usarem, mude o app para "Em produção".
 
 ## Assinatura digital do instalador (tira o aviso azul do Windows)
 
