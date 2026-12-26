@@ -94,6 +94,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Compilar com o emulador ligado disputa os mesmos processadores por minutos, e o Android virtual reiniciava
+      # ("System has crashed" no 10; usuário ainda bloqueado no 17). Com isto pronto, o emulador só roda os testes.
+      - name: Compilar o app e os testes antes de ligar o emulador
+        run: gradle assembleDebug assembleDebugAndroidTest -Pversao="$(cat release/versao.txt)-preview.$GITHUB_RUN_NUMBER" -Pcodigo="$GITHUB_RUN_NUMBER" --no-daemon
       - name: Navegação e capturas em Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
