@@ -90,3 +90,19 @@ test('frequência entre componentes: bimestre > mês > turma > estudante', async
   assert.equal(g[0].meses[0].turmas[1].alunos[0].dias.length, 2);
   assert.equal(g[0].ocorrencias, 4);
 });
+
+test('justificativas: faltas pendentes, justificadas e parciais por estudante e dia', () => {
+  const m = (id, comp, marca, aula = 0, data = '2026-12-02') => ({ alunoId: id, aluno: 'Aluno ' + id, data, componente: comp, aula, marca });
+  const r = C.analisarJustificativas('t', '13.01', [
+    m('1', 'QUÍMICA', 'F', 1), m('1', 'ARTES', '*', 2),                       // falta sem justificativa
+    m('2', 'QUÍMICA', 'J', 1), m('2', 'ARTES', 'A', 2),                       // justificada e abonada
+    m('3', 'QUÍMICA', 'F', 1), m('3', 'ARTES', 'J', 2), m('3', 'FÍSICA', 'F', 3), // parcial
+    m('4', 'QUÍMICA', '*', 1), m('4', 'ARTES', '*', 2),                       // só presenças: fora
+    m('5', 'QUÍMICA', 'F', 1, '2026-12-01'),                                  // pendente, data anterior
+  ]);
+  assert.deepEqual(r.map((j) => [j.alunoId, j.situacao]), [['5', 'PENDENTE'], ['1', 'PENDENTE'], ['3', 'PARCIAL'], ['2', 'JUSTIFICADA']]);
+  const parcial = r.find((j) => j.alunoId === '3');
+  assert.deepEqual(parcial.pendentes.map((a) => a.componente), ['FÍSICA', 'QUÍMICA']);
+  assert.deepEqual(parcial.justificadas, [{ componente: 'ARTES', aula: 2 }]);
+  assert.equal(r.find((j) => j.alunoId === '2').justificadas.length, 2);
+});
