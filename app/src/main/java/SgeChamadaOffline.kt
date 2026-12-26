@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.SgePrivacidade
+import br.to.seduc.sgediariowidget.data.SgeSessaoStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -73,8 +74,8 @@ object SgeChamadasStore {
         JSONObject(prefs(ctx).getString(ALUNOS, "{}")).optJSONObject(turmaId)?.optLong("ms") ?: 0L
     }.getOrDefault(0L)
 
-    @Synchronized
-    fun salvarAlunos(ctx: Context, turmaId: String, alunos: List<AlunoChamada>) {
+    /** A sincronização também chama: se os dados foram apagados durante a leitura, a lista antiga não volta. */
+    fun salvarAlunos(ctx: Context, turmaId: String, alunos: List<AlunoChamada>) = SgeSessaoStore.gravarSeAtual(ctx) {
         val o = runCatching { JSONObject(prefs(ctx).getString(ALUNOS, "{}")) }.getOrDefault(JSONObject())
         o.put(turmaId, JSONObject().put("ms", System.currentTimeMillis()).put("alunos", JSONArray().also { a ->
             alunos.forEach { a.put(JSONObject().put("id", it.id).put("numero", it.numero).put("nome", it.nome)) }

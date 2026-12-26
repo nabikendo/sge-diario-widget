@@ -84,6 +84,7 @@ Turmas da Parte Diversificada (3 dígitos, ex.: `115.09`) e de AEE (4 dígitos) 
 ## Privacidade
 
 - O app guarda a sessão do SGE no aparelho, nunca a senha.
+- Para a chamada sem internet, a lista de estudantes das suas turmas também fica no aparelho. **Apagar dados locais** (Android) e **Apagar histórico e painel salvo** (computador) apagam essa lista.
 - Os dados ficam no aparelho. O backup no Google Drive só acontece se você ligar.
 - Relatórios e backups podem ter dados de estudantes: guarde em local restrito.
 
