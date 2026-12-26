@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
+import br.to.seduc.sgediariowidget.ChaveSge
 import br.to.seduc.sgediariowidget.CoordProtecao
 import br.to.seduc.sgediariowidget.TelaCoordenacaoProtegida
 import androidx.activity.compose.setContent
@@ -139,14 +140,14 @@ private fun TelaConfig(tipo: TipoWidget, inicial: ConfigWidget, salvando: Boolea
                 Row(Modifier.fillMaxWidth().linhaInterruptor(atencao) { atencao = it }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Somente atenção", style = MaterialTheme.typography.titleSmall)
                         Text("Mostra pendências e dados a conferir.", style = MaterialTheme.typography.bodySmall) }
-                    Switch(atencao, null)
+                    ChaveSge(atencao)
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth().linhaInterruptor(ocultar) { ocultar = it }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Ocultar nomes", style = MaterialTheme.typography.titleSmall)
                         Text("Útil para usar um resumo na tela bloqueada.", style = MaterialTheme.typography.bodySmall) }
-                    Switch(ocultar, null)
+                    ChaveSge(ocultar)
                 }
             }
             item { Text("Esta configuração vale apenas para este widget. Toque no cartão para abrir os detalhes no app. As cores acompanham o tema escolhido no aplicativo.",

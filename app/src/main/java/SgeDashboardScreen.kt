@@ -315,7 +315,7 @@ fun TelaCartoes(
     val estadoGrade = rememberLazyGridState()
     // Diário do professor em estilo limpo: a linha de status só aparece quando há algo a dizer (consulta, falha, pausa ou mudança).
     val linhaStatus = escola || carregando || falhaRecente || pausaDiario?.pausada == true || (mostrarResumo && mudancas.any { it.delta != 0 })
-    Box(Modifier.fillMaxSize()) {
+    PuxarParaAtualizar(ativo = !escola || conhecidas.isNotEmpty(), carregando = carregando, aoAtualizar = aoSincronizar) {
     if (escola) BrilhoTopo()
     Crossfade(targetState = mostrarEsqueleto, animationSpec = SgeMotion.padrao(SgeMotion.PADRAO), label = "esqueletoPainel") { esqueleto ->
     if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 100.dp), // o fim da lista passa por cima do botão +
