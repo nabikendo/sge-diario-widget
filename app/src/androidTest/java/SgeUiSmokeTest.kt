@@ -438,5 +438,11 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Faltou").assertIsDisplayed()
         compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
         foto("lancar-aula")
+        // A mesma lista vai para o Atlas e o EducLib, só depois de confirmar.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lançar aula"))).performScrollToNode(hasText("Compartilhar lista"))
+        compose.onNodeWithText("(2 estudantes de 1 turma)", substring = true).assertExists()
+        compose.onNodeWithText("Compartilhar lista").performClick()
+        compose.onNodeWithText("nome completo de 2 estudantes de 1 turma", substring = true).assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
     }
 }

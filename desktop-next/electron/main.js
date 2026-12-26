@@ -20,6 +20,7 @@ const lancamento = require('./lancamento');
 const armazenamento = require('./armazenamento');
 const relatorio = require('./relatorio');
 const relatorioProfessor = require('./relatorioProfessor');
+const { listaDeEstudantes } = require('./listaTurmas');
 const janelaSge = require('./sge/janelaSge');
 const atualizador = require('./atualizador');
 const avisos = require('./avisos');
@@ -453,6 +454,22 @@ ipcMain.handle('relatorio:salvar', async (_e, formato, opcoes) => {
   await fs.writeFile(filePath, conteudo);
   shell.showItemInFolder(filePath);
   return { ok: true, caminho: filePath };
+});
+
+/** Número, nome e turma dos estudantes guardados para a chamada, para importar no Atlas e no EducLib. */
+ipcMain.handle('estudantes:salvar', async () => {
+  const [painel, lancamentos] = await Promise.all([armazenamento.lerPainel(), armazenamento.lerLancamentos()]);
+  const lista = listaDeEstudantes(painel?.turmas, lancamentos.alunos);
+  if (!lista.csv) return { ok: false, mensagem: 'As listas de estudantes ainda não estão neste computador. Sincronize no perfil Servidor e tente de novo.' };
+  const { canceled, filePath } = await dialog.showSaveDialog(vitrine, {
+    title: 'Salvar a lista de estudantes',
+    defaultPath: path.join(app.getPath('documents'), `SGE Diario - lista de estudantes ${new Date().toISOString().slice(0, 10)}.csv`),
+    filters: [{ name: 'Planilha (CSV)', extensions: ['csv'] }],
+  });
+  if (canceled || !filePath) return { ok: false };
+  await fs.writeFile(filePath, lista.csv);
+  shell.showItemInFolder(filePath);
+  return { ok: true, caminho: filePath, turmas: lista.turmas, estudantes: lista.estudantes };
 });
 
 /** (Re)agenda a sincronização automática conforme a configuração (0 = só manual). */

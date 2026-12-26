@@ -28,6 +28,7 @@ O app reconhece sozinho se o seu perfil é **Servidor** (professor) ou **Unidade
   - **Copiar para outra turma:** num conteúdo guardado, escolha as turmas e o dia de cada uma. Só vai para turma do mesmo componente e da mesma série; a chamada nunca é copiada.
   - **Ditar:** no celular, use o botão **Ditar por voz**. No Windows, clique no campo e aperte **Windows + H**; no Mac, use **Editar → Iniciar Ditado**. Quem ouve é o sistema, não o app. Confira o texto antes de guardar.
 - **Relatórios:** a prévia do que sai e a exportação em PDF ou planilha, do bimestre que estiver escolhido.
+- **Levar as turmas para o Atlas e o EducLib:** um arquivo com número, nome e turma dos seus estudantes. No computador, fica em *Relatórios → Salvar lista*; no celular, no fim de *Lançar aula*. No Atlas, importe em *Turma*; no EducLib, em *Importar alunos*. Use o arquivo como ele saiu, sem abrir e salvar no Excel, que pode trocar `13.01` por uma data.
 
 Cada pendência diz o que falta: *dias sem conteúdo*, *dias sem chamada*, *aulas sem descrição* (o campo Atividades/Observações está vazio), *planos de aula*, *planos de curso* e *PEI*.
 

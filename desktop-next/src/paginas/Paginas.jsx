@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload, RefreshCcw, Bell, Palette, CalendarDays, School, HardDrive, UserRound } from 'lucide-react';
+import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload, RefreshCcw, Bell, Palette, CalendarDays, School, HardDrive, UserRound, Users } from 'lucide-react';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import CartaoTurma from '../components/CartaoTurma';
 import { GradeResumo } from '../components/CardsTopo';
@@ -217,6 +217,12 @@ export function Relatorios({ painel }) {
     if (r?.ok) setAviso({ ok: true, texto: `Relatório salvo em ${r.caminho}` });
     else if (r?.mensagem) setAviso({ ok: false, texto: r.mensagem });
   };
+  const salvarEstudantes = async () => {
+    setAviso(null);
+    const r = await sge.salvarEstudantes();
+    if (r?.ok) setAviso({ ok: true, texto: `${r.estudantes} ${r.estudantes === 1 ? 'estudante' : 'estudantes'} de ${r.turmas} ${r.turmas === 1 ? 'turma' : 'turmas'} em ${r.caminho}` });
+    else if (r?.mensagem) setAviso({ ok: false, texto: r.mensagem });
+  };
   const Opcao = ({ icone: Icone, titulo, texto, formato }) => (
     <button type="button" onClick={() => salvar(formato)} disabled={!painel}
       className="surgir vidro group flex items-start gap-4 rounded-3xl p-6 text-left transition hover:-translate-y-0.5 hover:bg-white/75 disabled:opacity-50">
@@ -233,6 +239,12 @@ export function Relatorios({ painel }) {
         <Opcao icone={FileText} titulo="Salvar em PDF" texto="Pronto para imprimir ou enviar à coordenação." formato="pdf" />
         <Opcao icone={FileSpreadsheet} titulo="Exportar planilha" texto="Arquivo CSV que abre no Excel ou no Google Planilhas." formato="csv" />
       </div>
+      <section aria-label="Lista de estudantes" className="vidro mt-4 flex flex-wrap items-center gap-4 rounded-3xl p-6">
+        <span className="rounded-2xl bg-lavanda-clara p-3 text-lavanda-texto"><Users size={26} /></span>
+        <span className="min-w-60 flex-1"><b className="block text-lg">Levar as turmas para o Atlas e o EducLib</b>
+          <span className="text-sm text-tinta-suave">Um arquivo com número, nome e turma dos seus estudantes, para importar nos dois apps sem digitar. Guarde em local restrito e apague depois de usar.</span></span>
+        <button type="button" onClick={salvarEstudantes} className="rounded-full bg-tinta/5 px-5 py-2.5 text-sm font-semibold ring-1 ring-tinta/10 transition hover:bg-tinta/10">Salvar lista</button>
+      </section>
       {aviso && <p role="status" className={`mt-4 rounded-2xl px-4 py-3 text-sm ${aviso.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'}`}>{aviso.texto}</p>}
       {turmas.length > 0 && (
         <section aria-label="Prévia do relatório" className="vidro mt-6 overflow-hidden rounded-3xl">

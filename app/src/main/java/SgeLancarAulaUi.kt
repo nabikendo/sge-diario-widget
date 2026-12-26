@@ -89,6 +89,7 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
     }
     val itens = remember(versao) { itensParaEnviar(ctx) }
     val pendentes = remember(versao) { SgeEnvioSge.pendentes(ctx) }
+    val listaTurmas = remember(versao) { SgeListaTurmas.ler(ctx) }
     fun nome(n: String) = if (SgeUi.privacidade) SgePrivacidade.iniciais(n) else n
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -318,6 +319,9 @@ fun TelaLancarAula(aoAbrirSge: () -> Unit) {
                 versao++
             }
         }
+
+        // ── As mesmas listas, para os outros apps ──
+        if (listaTurmas.estudantes > 0) item { CartaoListaTurmas(listaTurmas) }
     }
 
     if (confirmarTudo) ConfirmarEnvio(SgeEnvioSge.pendentes(ctx), { confirmarTudo = false }) {
