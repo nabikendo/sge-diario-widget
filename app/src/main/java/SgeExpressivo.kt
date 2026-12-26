@@ -35,13 +35,19 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.WavyProgressIndicatorDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * Peças do Material 3 Expressive usadas no app. Cada uma entra no lugar de um controle que já existia, sem botão a mais.
@@ -147,6 +154,28 @@ fun BarraOndulada(
 /** Espera curta dentro de um botão: uma forma que se transforma, no lugar do círculo que gira. */
 @Composable
 internal fun CarregandoFormas(modifier: Modifier = Modifier, cor: Color = MaterialTheme.colorScheme.primary) = LoadingIndicator(modifier.size(28.dp), cor)
+
+/**
+ * Puxar a tela para baixo faz o mesmo que o botão Atualizar, que continua no lugar para quem usa leitor de tela.
+ * A forma no alto só confirma o gesto: assim que a consulta começa, a barra ondulada e o texto da tela mostram o andamento.
+ */
+@Composable
+internal fun PuxarParaAtualizar(ativo: Boolean, carregando: Boolean, aoAtualizar: () -> Unit, conteudo: @Composable BoxScope.() -> Unit) {
+    val estado = rememberPullToRefreshState()
+    var puxado by remember { mutableStateOf(false) }
+    LaunchedEffect(puxado, carregando) { if (puxado) { delay(if (carregando) 700 else 4_000); puxado = false } }
+    PullToRefreshBox(
+        isRefreshing = puxado, onRefresh = { puxado = true; aoAtualizar() }, modifier = Modifier.fillMaxSize(), state = estado,
+        enabled = ativo && !carregando && !puxado,
+        indicator = { PullToRefreshDefaults.LoadingIndicator(state = estado, isRefreshing = puxado, modifier = Modifier.align(Alignment.TopCenter)) },
+        content = conteudo)
+}
+
+/** Chave de ligar. Ligada, mostra um ✓ no botão: o estado não depende só da cor. Sem [aoMudar], a linha inteira responde ao toque. */
+@Composable
+internal fun ChaveSge(ligada: Boolean, aoMudar: ((Boolean) -> Unit)? = null, habilitada: Boolean = true) = Switch(
+    checked = ligada, onCheckedChange = aoMudar, enabled = habilitada,
+    thumbContent = if (ligada) ({ Icon(SgeIcons.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null)
 
 /** Forma do ícone nas telas vazias. É o único lugar com forma decorativa, para não cansar no dia a dia. */
 internal val FormaVazio: Shape @Composable get() = MaterialShapes.Cookie9Sided.toShape()

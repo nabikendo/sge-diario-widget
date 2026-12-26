@@ -135,6 +135,30 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Lançar aula").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("tudo", "rapida", "aula"), pedidos) }
     }
+    @Test fun puxarParaBaixoConsultaUmaVezENaoRepeteDuranteAConsulta() {
+        var pedidos = 0
+        var consultando by mutableStateOf(false)
+        content {
+            TelaCartoes(FontePainel.PESSOAL, PainelSge(rs, "Consulta ilustrativa.", sincronizando = consultando), CoordPainel(), docentes, rs.map { it.turma.id to it.turma.nome },
+                Agrupamento.TURMA, {}, {}, { pedidos++; consultando = true }, {}, {}, {}, {})
+        }
+        val lista = compose.onNode(hasScrollToIndexAction())
+        // Rolar para cima ou puxar só um pouco não consulta nada.
+        lista.performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, viewConfiguration.touchSlop * 2), 200) }
+        compose.runOnIdle { assertEquals(0, pedidos) }
+        // Segura no fim para a foto pegar a forma de espera, e solta.
+        lista.performTouchInput { down(topCenter + androidx.compose.ui.geometry.Offset(0f, 40f)); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, height * .06f)) } }
+        foto("12-puxar-para-atualizar")
+        lista.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(1, pedidos) }
+        // Com a consulta em andamento, puxar de novo não faz outro pedido.
+        lista.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(1, pedidos) }
+        compose.mainClock.advanceTimeBy(1_000) // a forma no alto some logo depois que a consulta começa
+        compose.runOnIdle { consultando = false }
+        lista.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(2, pedidos) }
+    }
     @Test fun progressoEmOndaMostraAndamentoEEspera() {
         content { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             BarraOndulada(.45f, mostrarPercentual = true, rotuloInicio = "Início", rotuloFim = "Escola inteira")

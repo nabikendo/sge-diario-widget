@@ -25,7 +25,7 @@ Pré-versões para teste ficam nos [pré-lançamentos](https://github.com/nabike
 
 ## Começar
 
-**Android:** abra o app, entre no SGE pela aba **SGE Web** e toque em atualizar em **Meu diário** ou **Coordenação**.
+**Android:** abra o app, entre no SGE pela aba **SGE Web** e toque em atualizar em **Meu diário** ou **Coordenação**. Se preferir, puxe a tela para baixo.
 
 **Computador:** instale, abra e clique em **Entrar no SGE**. O app reconhece sozinho o perfil (Servidor ou Unidade escolar).
 

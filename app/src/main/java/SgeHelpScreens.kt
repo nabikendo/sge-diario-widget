@@ -362,7 +362,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                             }
                             Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(ativa, aoMudar = mudarEscopo), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(titulo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Switch(checked = ativa, onCheckedChange = null)
+                                ChaveSge(ativa)
                             }
                         }
                         run {
@@ -378,7 +378,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                     Text("Oculto por padrão. Ative para verificar chamada, conteúdo e planos dele também.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Switch(checked = pi, onCheckedChange = null)
+                                ChaveSge(pi)
                             }
                         }
                         HorizontalDivider()
@@ -455,7 +455,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                     Text("Horário: $horarioLembrete")
                                 }
                             }
-                            Switch(checked = lembrete, onCheckedChange = aoLembrete)
+                            ChaveSge(lembrete, aoLembrete)
                         }
                     }
                 }
@@ -546,7 +546,7 @@ internal fun textoApagarDados(naoEnviados: Int) = buildString {
             Text(titulo, style = MaterialTheme.typography.titleSmall)
             Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = marcado, onCheckedChange = null)
+        ChaveSge(marcado)
     }
 }
 
