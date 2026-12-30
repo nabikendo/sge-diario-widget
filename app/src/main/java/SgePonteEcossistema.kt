@@ -17,7 +17,6 @@ data class ResumoPonte(
 object SgePonte {
     /** Autoridade do ContentProvider (o applicationId entra na frente no manifesto). */
     const val CAMINHO_RESUMO = "resumo"
-    const val PERMISSAO = "br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA"
 
     fun resumo(turmas: List<ResultadoTurma>, chamadasPendentes: Int, sessaoAtiva: Boolean, sincronizando: Boolean): ResumoPonte {
         val grupos = SgeDashboard.agrupar(turmas, Agrupamento.TURMA)

@@ -13,8 +13,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Ponte do ecossistema (Synand): só apps assinados com a mesma chave leem o resumo
-         título+contagens. Ver docs/ponte-ecossistema.md. -->
-    <permission android:name="br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA"
+         título+contagens. O nome acompanha o applicationId: se o app de teste declarasse a
+         permissão do oficial com outra chave, o Android recusaria instalar os dois juntos.
+         Ver docs/ponte-ecossistema.md. -->
+    <permission android:name="${applicationId}.permission.PONTE_ECOSSISTEMA"
         android:protectionLevel="signature" />
     <application
         android:allowBackup="false"
@@ -34,7 +36,7 @@
 
         <provider android:name=".SgePonteProvider" android:authorities="${applicationId}.ponte"
             android:exported="true" android:grantUriPermissions="false"
-            android:readPermission="br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA" />
+            android:readPermission="${applicationId}.permission.PONTE_ECOSSISTEMA" />
 
         <activity
             android:name=".MainActivity"
