@@ -175,7 +175,7 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Backup e restauração",style=MaterialTheme.typography.headlineLarge)
         Text("Guarde os painéis, histórico, vínculos de professores, organização das turmas e preferências em um arquivo. Você escolhe a pasta e pode usar o Google Drive se ele estiver disponível no seletor do Android.")
-        Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
+        Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Você pode protegê-lo com uma senha, que o app não guarda: sem ela, a cópia não abre. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
         Button(onClick=criar,modifier=Modifier.fillMaxWidth()) { Text("Criar backup") }
         OutlinedButton(onClick=restaurar,modifier=Modifier.fillMaxWidth()) { Text("Restaurar de um arquivo") }
         HorizontalDivider()

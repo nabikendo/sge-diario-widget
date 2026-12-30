@@ -22,10 +22,6 @@ object SgeBackup {
     data class Validado(val dados: JSONObject, val criado: String, val versao: String, val resultados: Int)
     fun criar(valores: Map<String, *>, versao: String): String = JSONObject().put("formato", "sge-diario-backup").put("schema", 1).put("origem", "android").put("criado", Instant.now().toString()).put("versao", versao)
         .put("dados", JSONObject().also { j -> chaves.forEach { chave -> valores[chave]?.let { j.put(chave, it) } } }).toString(2)
-    fun ler(entrada: InputStream): Validado {
-        val bytes = entrada.readBytesLimitados(LIMITE)
-        return validar(bytes.toString(Charsets.UTF_8))
-    }
     fun validar(texto: String): Validado {
         require(texto.toByteArray(Charsets.UTF_8).size <= LIMITE) { "Backup maior que 10 MB." }
         val raiz = JSONObject(texto)

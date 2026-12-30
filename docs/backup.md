@@ -37,6 +37,26 @@ Compatibilidade mantida, com testes dos dois lados:
   (`ehFormatoDesktop` só exige `origem: "desktop"` ou `formato: 1`), inclusive
   no nome legado `sge-diario-backup.json`, sem tocar em backup do Android.
 
+## Backup com senha (Android)
+
+Opcional, para o arquivo e para o Drive. O conteúdo é o mesmo JSON da tabela,
+fechado com a cifra de `docs/arquivo-turmas-cifrado.md`: primeira linha com o
+cabeçalho JSON (PBKDF2-HMAC-SHA256, 600.000 iterações, salt e IV), `\n` e o
+texto cifrado AES-256-GCM, com o cabeçalho como dado autenticado. Mudam só
+`formato` (`"sge-diario-backup-cifrado"`) e `conteudo` (`"backup-json"`).
+
+- A senha não é guardada nem recuperável. Uma chave no Android Keystore não
+  serviria: a cópia tem de abrir em outro aparelho.
+- O arquivo local usa a extensão `.sge-backup`. No Drive o nome não muda, para
+  haver um backup só.
+- No Drive, a cópia com senha é um arquivo novo, e os anteriores do Android são
+  excluídos depois. Substituir o conteúdo deixaria a versão sem senha guardada
+  no histórico do Drive por cerca de 30 dias. Uma cópia do desktop com o nome
+  legado não é tocada.
+- Versões do app anteriores a esta não abrem a cópia com senha: respondem que o
+  backup é inválido e não alteram nada. As cópias sem senha continuam iguais.
+- O desktop ainda não oferece senha.
+
 ## Por que não unificar o conteúdo agora
 
 O conteúdo difere em estrutura, não só em nome de campo:

@@ -3,7 +3,7 @@
 set +e
 if [[ "${SGE_UI_SMOKE:-false}" == true ]]; then
     classe=br.to.seduc.sgediariowidget.SgeUiSmokeTest
-    casos="$classe#handoffRespeitaProtecaoDaCoordenacao,$classe#widgetsCompactosRenderizamDadosConhecidos,$classe#widgetDaCoordenacaoOcultaDadosQuandoProtegido,$classe#cartaoAbreDetalheDoModulo,$classe#diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes,$classe#progressoEmOndaMostraAndamentoEEspera,$classe#puxarParaBaixoConsultaUmaVezENaoRepeteDuranteAConsulta,$classe#coordenacaoPermiteAgruparPorProfessor,$classe#mapaBloqueiaNovamenteAposPerderAutorizacao,br.to.seduc.sgediariowidget.SgeWidgetAtalhosTest"
+    casos="$classe#handoffRespeitaProtecaoDaCoordenacao,$classe#widgetsCompactosRenderizamDadosConhecidos,$classe#widgetDaCoordenacaoOcultaDadosQuandoProtegido,$classe#cartaoAbreDetalheDoModulo,$classe#diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes,$classe#progressoEmOndaMostraAndamentoEEspera,$classe#puxarParaBaixoConsultaUmaVezENaoRepeteDuranteAConsulta,$classe#coordenacaoPermiteAgruparPorProfessor,$classe#mapaBloqueiaNovamenteAposPerderAutorizacao,br.to.seduc.sgediariowidget.SgeWidgetAtalhosTest,br.to.seduc.sgediariowidget.SgeSegurancaNoAparelhoTest"
     set -- "$@" "-Pandroid.testInstrumentationRunnerArguments.class=$casos"
 fi
 # "Boot completed" chega antes de o Android liberar o usuário; até lá, nenhuma tela do app abre.

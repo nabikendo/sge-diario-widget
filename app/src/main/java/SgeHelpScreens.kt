@@ -560,7 +560,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     if (saude) SaudeDialog { saude = false }
     if (confirmar != 0) AlertDialog(onDismissRequest = { confirmar = 0 },
         title = { Text(if (confirmar == 1) "Sair do SGE?" else "Apagar dados locais?") },
-        text = { Text(if (confirmar == 1) "A sessão será encerrada neste aparelho. Você precisará entrar de novo no SGE Web."
+        text = { Text(if (confirmar == 1) "A sessão será encerrada neste aparelho e, se o SGE responder, também no servidor dele. Você precisará entrar de novo no SGE Web."
             else textoApagarDados(remember { SgeEnvioSge.pendentes(ctxUi) })) },
         confirmButton = { Button(onClick = { if (confirmar == 1) aoSair() else aoLimpar(); confirmar = 0 }) { Text(if (confirmar == 1) "Sair" else "Apagar") } },
         dismissButton = { TextButton(onClick = { confirmar = 0 }) { Text("Cancelar") } })

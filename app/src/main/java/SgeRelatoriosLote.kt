@@ -6,12 +6,14 @@ import java.time.LocalDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-data class ArquivosLote(val zip: File, val impressao: File, val recibos: File, val professores: Int, val planilha: File? = null)
+data class ArquivosLote(val zip: File, val impressao: File, val recibos: File, val professores: Int, val planilha: File? = null) {
+    fun apagar() { zip.parentFile?.deleteRecursively() }
+}
 object SgeRelatoriosLote {
     fun criar(pasta: File, grupos: List<GrupoPendencias>, escola: String, responsavel: String, recorte: String): ArquivosLote {
         require(grupos.isNotEmpty())
         pasta.mkdirs()
-        pasta.listFiles()?.filter { it.isDirectory && it.name.startsWith("lote-") && it.lastModified() < System.currentTimeMillis()-86_400_000L }?.forEach { it.deleteRecursively() }
+        SgeArquivosTemporarios.limpar(pasta)
         val dir = File(pasta,"lote-${System.currentTimeMillis()}").apply { mkdirs() }
         val agora = LocalDateTime.now()
         try {

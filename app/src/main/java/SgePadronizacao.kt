@@ -296,8 +296,8 @@ fun TelaPrivacidadeSimples(abrir: (String) -> Unit) {
         CartaoPadrao("O essencial") {
             Text("• A senha fica na página de login do SGE; o app não a lê nem a guarda, e a sessão nunca sai deste aparelho.", style = MaterialTheme.typography.bodyMedium)
             Text("• Painéis, listas de estudantes e lançamentos ficam só neste aparelho. Sem anúncios e sem estatísticas de uso.", style = MaterialTheme.typography.bodyMedium)
-            Text("• O backup (arquivo ou Drive) só sai se você pedir, e não leva senha, sessão nem diagnóstico.", style = MaterialTheme.typography.bodyMedium)
-            Text("• Diagnóstico e feedback não contêm nome de estudante. Relatórios só saem quando você toca em compartilhar.", style = MaterialTheme.typography.bodyMedium)
+            Text("• O backup (arquivo ou Drive) só sai se você pedir, pode ser protegido com uma senha sua e não leva senha do SGE, sessão nem diagnóstico.", style = MaterialTheme.typography.bodyMedium)
+            Text("• Diagnóstico e feedback não contêm nome de estudante. Relatórios só saem quando você toca em compartilhar, e a cópia deles neste aparelho é apagada depois de uns 30 minutos.", style = MaterialTheme.typography.bodyMedium)
             Text("• Apagar tudo: Ajustes → Conta e dados → Apagar dados locais. Desinstalar também apaga.", style = MaterialTheme.typography.bodyMedium)
         }
         CartaoPadrao("Texto completo") {
