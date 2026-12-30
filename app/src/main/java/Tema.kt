@@ -127,12 +127,19 @@ private val TipografiaNeutra = Typography(
 /** Tema e cor são preferências independentes; os valores antigos continuam compatíveis. */
 @Composable
 fun SgeTema(tema: Int, estilo: Int = 0, content: @Composable () -> Unit) {
-    val escuro = when (tema) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+    // tema: 0 sistema, 1 claro, 2 escuro, 3 AMOLED (escuro com preto puro, mesmo com cores do sistema).
+    val escuro = when (tema) { 1 -> false; 2, 3 -> true; else -> isSystemInDarkTheme() }
     val ctx = LocalContext.current
-    val esquema = if (estilo == EstiloCor.SISTEMA && Build.VERSION.SDK_INT >= 31) {
+    val base = if (estilo == EstiloCor.SISTEMA && Build.VERSION.SDK_INT >= 31) {
         if (escuro) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     } else if (estilo == EstiloCor.LAVANDA) { if (escuro) LavandaEscuro else LavandaClaro }
     else if (escuro) NeutroEscuro else NeutroClaro
+    val esquema = if (tema == 3) base.copy(
+        background = Color.Black, surface = Color.Black,
+        surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF050505),
+        surfaceContainer = Color(0xFF0A0A0A), surfaceContainerHigh = Color(0xFF111111),
+        surfaceContainerHighest = Color(0xFF171717), surfaceVariant = Color(0xFF0D0D0D),
+        outlineVariant = Color(0xFF262626)) else base
     val paleta = if (estilo == EstiloCor.LAVANDA) PaletaLavanda else PaletaMenta
     // Alto contraste: textos secundários e contornos mais fortes; a situação nunca depende só da cor (há texto e ícone).
     val finalEsquema = if (SgeUi.altoContraste) esquema.copy(onSurfaceVariant = esquema.onSurface,

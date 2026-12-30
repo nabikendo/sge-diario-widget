@@ -394,6 +394,15 @@ class MainActivity : FragmentActivity() {
                     aoCsv = { exportarCsv(it) },
                     aoTrocarPerfil = { trocarPerfil() },
                     aoSincronizarRapido = { sincronizarPessoal(rapido = true) })
+                var mostrarNovidades by remember { mutableStateOf(
+                    SgeNovidades.deveMostrar(prefs.getString(SgeNovidades.CHAVE, null), versao, prefs.getBoolean("introducao_v2", false))) }
+                LaunchedEffect(Unit) {
+                    if (!mostrarNovidades) prefs.edit().putString(SgeNovidades.CHAVE, versao).apply()
+                }
+                if (mostrarNovidades) NovidadesDialog(versao) {
+                    mostrarNovidades = false
+                    prefs.edit().putString(SgeNovidades.CHAVE, versao).apply()
+                }
                 if (!BuildConfig.DISTRIBUICAO_PLAY) AtualizacoesDialog(atualizador) { lifecycleScope.launch {
                     try { val arquivo = atualizador.prepararInstalacao(); lifecycle.withResumed { if(atualizador.aberto) atualizador.instalar(arquivo) } }
                     catch (e: CancellationException) { throw e }
@@ -957,6 +966,7 @@ class MainActivity : FragmentActivity() {
             else if (web.url?.contains("/Acesso", ignoreCase = true) == true) acabouDeEntrar = true
         }
     }
+    override fun onResume() { super.onResume(); SgeUi.carregar(this); SgeUi.aplicarJanela(this) }
     override fun onPause() { CookieManager.getInstance().flush(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("semana_selecionada", semanaSelecionada.toString())

@@ -10,8 +10,14 @@ import java.time.Instant
 object SgeBackup {
     const val LIMITE = 10 * 1024 * 1024
     val textos = SgeFiltrosStore.chaves + setOf("painel_v2", "painel_coord_v2", "vinculos_docentes_v1", "historico_semanal_v1", "turmas_escola", "turmas_contexto", SgeOrganizacao.CHAVE)
-    val booleanos = setOf("lembrete", "coord_noturna", "economia_wifi", "economia_carregando", "economia_bateria")
-    val inteiros = setOf("tema", "estilo", "papel", "economia_horas", "economia_hora_noturna")
+    // Configurações do usuário entram no backup (aparência, acessibilidade, alertas, idioma);
+    // sessão, senha e proteção biométrica continuam fora.
+    val booleanos = setOf("lembrete", "coord_noturna", "economia_wifi", "economia_carregando", "economia_bateria",
+        "ui_privacidade", "ui_fonte_grande", "ui_alto_contraste", "ui_reduzir_animacoes", "ui_sons", "ui_vibracao",
+        "extras_alerta_antiga", "extras_aviso_zerou", "extras_resumo_semanal", "extras_lembrete_bimestre",
+        "extras_so_meu", "extras_economia_dados", "web_computador")
+    val inteiros = setOf("tema", "estilo", "papel", "economia_horas", "economia_hora_noturna",
+        "lembrete_minuto", "extras_dias_antiga", "ui_taxa_atualizacao", "ui_idioma")
     val chaves = textos + booleanos + inteiros
     data class Validado(val dados: JSONObject, val criado: String, val versao: String, val resultados: Int)
     fun criar(valores: Map<String, *>, versao: String): String = JSONObject().put("formato", "sge-diario-backup").put("schema", 1).put("criado", Instant.now().toString()).put("versao", versao)
@@ -40,7 +46,9 @@ object SgeBackup {
                 in inteiros -> {
                     require(v is Int)
                     val n = dados.getInt(chave)
-                    require(when (chave) { "economia_horas" -> n in listOf(2,6,12,24); "economia_hora_noturna" -> n in 0..23; "estilo" -> n in 0..2; else -> n in 0..2 })
+                    require(when (chave) { "economia_horas" -> n in listOf(2,6,12,24); "economia_hora_noturna" -> n in 0..23;
+                        "lembrete_minuto" -> n in 0..1439; "extras_dias_antiga" -> n in listOf(3,7,15,30);
+                        "tema" -> n in 0..3; "ui_taxa_atualizacao" -> n in 0..3; else -> n in 0..2 })
                 }
                 in textos -> {
                     require(v is String)

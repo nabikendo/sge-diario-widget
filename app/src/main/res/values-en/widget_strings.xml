@@ -1,0 +1,15 @@
+<resources>
+    <string name="widget_turmas">SGE · My classes</string>
+    <string name="widget_turmas_desc">Classes and their modules, with scrolling and filters.</string>
+    <string name="widget_resumo">SGE · Diary summary</string>
+    <string name="widget_resumo_desc">Compact summary of pending classes and classes to check.</string>
+    <string name="widget_componentes">SGE · By subject</string>
+    <string name="widget_componentes_desc">Counts by curricular component.</string>
+    <string name="widget_coordenacao">SGE · Coordination</string>
+    <string name="widget_coordenacao_desc">Slices of the school panel.</string>
+    <string name="widget_professores">SGE · By teacher</string>
+    <string name="widget_professores_desc">Results by teaching assignment from the timetable.</string>
+    <string name="widget_foco">SGE · Focus card</string>
+    <string name="widget_foco_desc">One slice at a time, with previous and next.</string>
+    <string name="widget_erro">Open SGE Diário to update the widget.</string>
+</resources>

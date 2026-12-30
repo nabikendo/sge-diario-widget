@@ -56,9 +56,9 @@ class LembreteWorker(private val ctx: Context, params: WorkerParameters) : Corou
                 else "Coordenação — ${escola.joinToString("; ")}")
         }
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("lembrete", "Lembrete diário", NotificationManager.IMPORTANCE_DEFAULT))
+        val canal = br.to.seduc.sgediariowidget.canalNotificacao(ctx, "lembrete", "Lembrete diário")
         val abrir = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, "lembrete").setSmallIcon(R.drawable.ic_widget_refresh)
+        val n = NotificationCompat.Builder(ctx, canal).setSmallIcon(R.drawable.ic_widget_refresh)
             .setContentTitle("Pendências para conferir").setContentText(partes.joinToString("; "))
             .setStyle(NotificationCompat.BigTextStyle().bigText(partes.joinToString("\n") + "\nDados da última consulta; o lembrete não consulta o SGE."))
             .setContentIntent(abrir).setAutoCancel(true).build()
