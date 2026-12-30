@@ -1,5 +1,6 @@
 package br.to.seduc.sgediariowidget
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -53,16 +54,21 @@ import androidx.compose.ui.unit.dp
 /**
  * "Vidro líquido" (linguagem do iOS 26/27) em Compose: superfície translúcida em degradê, filete de luz no topo,
  * sombra suave e cantos contínuos. Não depende de desfoque de fundo, então funciona em qualquer Android.
+ * [opaco] tira a transparência, para o texto que passa por baixo não atrapalhar a leitura.
  */
-internal fun Modifier.vidro(forma: Shape, escuro: Boolean, elevacao: Dp = 16.dp): Modifier = this
+internal fun Modifier.vidro(forma: Shape, escuro: Boolean, elevacao: Dp = 16.dp, opaco: Boolean = false): Modifier = this
     .shadow(elevacao, forma, clip = false, ambientColor = Color.Black.copy(alpha = if (escuro) .55f else .14f),
         spotColor = Color.Black.copy(alpha = if (escuro) .65f else .22f))
     .clip(forma)
     .background(Brush.verticalGradient(
-        if (escuro) listOf(Color(0xFF303034).copy(alpha = .88f), Color(0xFF151517).copy(alpha = .94f))
-        else listOf(Color.White.copy(alpha = .94f), Color(0xFFEFF1F4).copy(alpha = .88f))))
+        if (escuro) listOf(Color(0xFF303034).copy(alpha = if (opaco) 1f else .88f), Color(0xFF151517).copy(alpha = if (opaco) 1f else .94f))
+        else listOf(Color.White.copy(alpha = if (opaco) 1f else .94f), Color(0xFFEFF1F4).copy(alpha = if (opaco) 1f else .88f))))
     .border(1.dp, Brush.verticalGradient(
         listOf(Color.White.copy(alpha = if (escuro) .30f else .95f), Color.White.copy(alpha = if (escuro) .05f else .28f))), forma)
+
+/** Altura da dock com as margens. As listas deixam esse espaço no fim, porque a dock flutua por cima delas. */
+@Composable
+internal fun alturaDock(): Dp = if (LocalConfiguration.current.screenHeightDp < 480) 64.dp else 92.dp
 
 private val RotulosDock = listOf("Diário", "Coordenação", "SGE Web")
 private val DescricoesDock = listOf("Meu diário", "Coordenação", "SGE Web")
@@ -70,15 +76,19 @@ private val DescricoesDock = listOf("Meu diário", "Coordenação", "SGE Web")
 /**
  * Dock flutuante em cápsula de vidro: o item ativo ganha uma cápsula translúcida e mostra o rótulo ao lado do ícone
  * (a largura anima com mola); os demais mostram só o ícone. Pressionar encolhe levemente o item, com vibração curta.
+ * Com [fundo], o vidro desfoca e entorta a tela que passa por baixo; sem ele, fica o degradê, opaco.
  */
 @Composable
-internal fun DockVidro(aba: Int, visiveis: Set<Int>, escolher: (Int) -> Unit) {
+internal fun DockVidro(aba: Int, visiveis: Set<Int>, modifier: Modifier = Modifier, fundo: FundoVidro? = null, escolher: (Int) -> Unit) {
     val escuro = MaterialTheme.colorScheme.background.luminance() < .5f
     val baixa = LocalConfiguration.current.screenHeightDp < 480
     val haptico = LocalHapticFeedback.current
     val ctxDock = androidx.compose.ui.platform.LocalContext.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (baixa) 6.dp else 14.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.vidro(CircleShape, escuro).padding(if (baixa) 4.dp else 6.dp).animateContentSize(SgeMotion.mola()),
+    val tinta = if (escuro) Color(0xFF1C1C1F).copy(alpha = .66f) else Color.White.copy(alpha = .68f)
+    val vidro = if (fundo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.vidroReal(fundo, { 60.dp }, { tinta })
+        else Modifier.vidro(CircleShape, escuro, opaco = true)
+    Box(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (baixa) 6.dp else 14.dp), contentAlignment = Alignment.Center) {
+        Row(vidro.padding(if (baixa) 4.dp else 6.dp).animateContentSize(SgeMotion.mola()),
             verticalAlignment = Alignment.CenterVertically) {
             for (i in 0..2) {
                 if (i !in visiveis) continue

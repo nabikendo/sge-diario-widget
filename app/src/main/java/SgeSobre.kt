@@ -52,7 +52,7 @@ fun TelaSobre(versao: String, abrir: (String) -> Unit, aoCompartilhar: () -> Uni
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("CÓDIGO ABERTO E LICENÇA", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("O SGE Diário é software livre sob a licença ${Creditos.LICENCA}. Bibliotecas usadas: " +
-                    "AndroidX, Jetpack Compose, Glance, WorkManager e Biometric (Apache 2.0); Jsoup (MIT); " +
+                    "AndroidX, Jetpack Compose, Glance, WorkManager e Biometric (Apache 2.0); Material Glass, no vidro da barra e dos botões (Apache 2.0); Jsoup (MIT); " +
                     "Google Play services — autenticação para o backup no Drive (termos do Google Play services). " +
                     "Fonte Plus Jakarta Sans (SIL Open Font License 1.1).",
                     style = MaterialTheme.typography.bodyMedium)

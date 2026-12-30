@@ -134,12 +134,14 @@ fun TelaCartoes(
     // Esqueleto só na primeira consulta (sem nenhum dado para mostrar); nas atualizações os cartões permanecem.
     val mostrarEsqueleto = carregando && resultados.isEmpty() && (!escola || conhecidas.isEmpty())
     val estadoGrade = rememberLazyGridState()
+    val vidro = vidroLigado()
+    val fundo = rememberFundoVidro()
     // Diário do professor em estilo limpo: a linha de status só aparece quando há algo a dizer (consulta, falha, pausa ou mudança).
     val linhaStatus = escola || carregando || falhaRecente || pausaDiario?.pausada == true || (mostrarResumo && mudancas.any { it.delta != 0 })
     PuxarParaAtualizar(ativo = !escola || conhecidas.isNotEmpty(), carregando = carregando, aoAtualizar = aoSincronizar) {
     if (escola) BrilhoTopo()
-    Crossfade(targetState = mostrarEsqueleto, animationSpec = SgeMotion.padrao(SgeMotion.PADRAO), label = "esqueletoPainel") { esqueleto ->
-    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 100.dp), // o fim da lista passa por cima do botão +
+    Crossfade(targetState = mostrarEsqueleto, modifier = Modifier.fundoVidro(fundo, vidro), animationSpec = SgeMotion.padrao(SgeMotion.PADRAO), label = "esqueletoPainel") { esqueleto ->
+    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 100.dp + LocalEspacoDock.current), // o fim da lista passa por cima do botão +
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(if (escola) 14.dp else 12.dp)) {
         if (!escola) item(span = { GridItemSpan(maxLineSpan) }) { CabecalhoDiario(perfil, fonte, conhecidas.map { it.first }) }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -389,7 +391,7 @@ fun TelaCartoes(
     ) else listOfNotNull(
         aoLembrete?.let { AcaoSge("Lembrete", SgeIcons.Clock, it) }, aoHistorico?.let { AcaoSge("Histórico", SgeIcons.Calendar, it) },
         aoHorario?.let { AcaoSge("Meu horário", SgeIcons.Cards, it) }, aoMatriz?.let { AcaoSge("Lançar aula", SgeIcons.Book, it) },
-    ))
+    ), fundo.takeIf { vidro })
     }
     if (mostrarMensagem) AlertDialog(onDismissRequest = { mostrarMensagem = false }, title = { Text("Última atualização") },
         text = { Text(if (escola) coord.mensagem else painel.mensagem) },

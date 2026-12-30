@@ -268,13 +268,18 @@ fun AppDiario(
             if (aba == 1 && pagina == null && detalhe == null && painel.turmas.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
                 PilulaFiltro(soMeu, { soMeu = !soMeu; SgeExtras.salvar(ctxExtras, SgeExtras.ler(ctxExtras).copy(soMeu = soMeu)) }) { Text("Só o que é meu") }
             }
-            Box(Modifier.weight(1f)) {
+            // A dock flutua por cima das listas, que passam por baixo do vidro. O SGE Web não passa: termina onde ela começa.
+            val vidro = vidroLigado()
+            val fundo = rememberFundoVidro()
+            val espacoDock = if (!largo && !tecladoAberto) alturaDock() else 0.dp
+            val dockVisivel = !largo && !tecladoAberto && pagina == null && detalhe == null
+            CompositionLocalProvider(LocalEspacoDock provides espacoDock) { Box(Modifier.weight(1f)) {
                 // O documento do SGE permanece anexado para preservar sessão, rolagem e navegação.
-                AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = {
+                AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().padding(bottom = if (dockVisivel) espacoDock else 0.dp), update = {
                     it.visibility = if (webVisivel) View.VISIBLE else View.INVISIBLE
                     it.importantForAccessibility = if (webVisivel) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 })
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (detalhe != null && !largo) 820.dp else 1440.dp).fillMaxSize()) {
+                Box(Modifier.fillMaxSize().fundoVidro(fundo, vidro && dockVisivel && aba != 2), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (detalhe != null && !largo) 820.dp else 1440.dp).fillMaxSize()) {
                 if (protegida) TelaCoordenacaoProtegida(aoDesbloquear) else AnimatedContent(targetState = RotaSge(aba, null, detalhe, fonteDetalhe),
                     contentKey = { it.pagina ?: if (largo && it.aba != 2) "aba:${it.aba}" else it.grupo?.let { g -> "detalhe:${g.chave}" } ?: "aba:${it.aba}" },
                     transitionSpec = {
@@ -408,8 +413,8 @@ fun AppDiario(
                         }
                     }
                 }
-            }
-            if (!largo && !tecladoAberto && pagina == null && detalhe == null) DockVidro(aba, visiveis) { focus.clearFocus(); aba = it }
+                if (dockVisivel) DockVidro(aba, visiveis, Modifier.align(Alignment.BottomCenter), fundo.takeIf { vidro && aba != 2 }) { focus.clearFocus(); aba = it }
+            } }
         }
         }
         if (intro) TelaIntroducao { abrirSge ->
