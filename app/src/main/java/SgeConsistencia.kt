@@ -181,13 +181,17 @@ object SgeConsistenciaStore {
                             .put("f", aulas(i.faltas)).put("p", aulas(i.presencas)))
                     } }))
             } })
+        // Nome do estudante nas inconsistências: cifrado em repouso (ver SgeCifraLocal).
+        // Se o valor atual estiver ilegível, gravar recusa sobrescrever em vez de apagar.
         SgeSessaoStore.gravarSeAtual(ctx) {
-            check(ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY, j.toString()).commit())
+            SgeCifraLocal.gravar(ctx, SgePainelStore.PREFS_NAME, KEY, j.toString(), commit = true)
         }
     }
 
     fun ler(ctx: Context): PainelConsistencia = runCatching {
-        val raw = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getString(KEY, null) ?: return@runCatching PainelConsistencia()
+        if (SgeCifraLocal.ilegivel(ctx, SgePainelStore.PREFS_NAME, KEY))
+            return@runCatching PainelConsistencia(mensagem = "Os dados cifrados da conferência não puderam ser lidos neste aparelho. Nada foi apagado; se persistir, apague os dados locais em Ajustes e verifique de novo.")
+        val raw = SgeCifraLocal.ler(ctx, SgePainelStore.PREFS_NAME, KEY, null) ?: return@runCatching PainelConsistencia()
         val j = JSONObject(raw)
         val ts = j.getJSONArray("turmas")
         val p = PainelConsistencia(

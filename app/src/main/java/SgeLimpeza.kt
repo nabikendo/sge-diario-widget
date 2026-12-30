@@ -33,6 +33,9 @@ object SgeLimpeza {
         // Arquivo do Lançar aula: nomes dos estudantes, faltas marcadas e conteúdos, inclusive os não enviados.
         val lancamentosOk = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         val relatoriosOk = File(ctx.cacheDir, "relatorios").deleteRecursively()
+        // Os valores cifrados saíram acima; apagar a chave é a recuperação para chave
+        // perdida/corrompida e garante que uma cópia antiga não volte a abrir.
+        if (painelOk && lancamentosOk) SgeCifraLocal.apagarChave()
         return painelOk && lancamentosOk && relatoriosOk
     }
 }

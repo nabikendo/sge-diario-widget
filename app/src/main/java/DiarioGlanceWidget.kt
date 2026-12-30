@@ -170,6 +170,7 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                 awaitDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener); configs.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             val config = remember(revisao) { SgeWidgetStore.ler(context, widgetId, tipo) }
+            val privacidade = remember(revisao) { SgeWidgetPrivacidade.privacidadeGlobal(context) }
             val escolar = config.fonte == FontePainel.COORDENACAO
             val protegida = escolar && SgeSessaoStore.protegida(context)
             val c = remember(revisao) { cores(context) }
@@ -242,8 +243,8 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                         val indice = focoIndice
                         val grupo = grupos[indice]
                         Column(GlanceModifier.defaultWeight().padding(top = 10.dp)) {
-                            CartaoWidget(grupo, if (config.ocultarNomes) "Recorte ${indice + 1}" else grupo.titulo,
-                                config, c, context, compacto = size.height < 215.dp)
+                            CartaoWidget(grupo, SgeWidgetPrivacidade.titulo(grupo, indice, config.ocultarNomes, privacidade),
+                                config, c, context, compacto = size.height < 215.dp, privacidade = privacidade)
                         }
                     }
                     else -> {
@@ -251,8 +252,8 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                             grupos.forEachIndexed { index, grupo ->
                                 item(itemId = index.toLong()) {
                                     Column(GlanceModifier.padding(bottom = 8.dp)) {
-                                        CartaoWidget(grupo, if (config.ocultarNomes) "Recorte ${index + 1}" else grupo.titulo,
-                                            config, c, context, compacto = size.height < 200.dp)
+                                        CartaoWidget(grupo, SgeWidgetPrivacidade.titulo(grupo, index, config.ocultarNomes, privacidade),
+                                            config, c, context, compacto = size.height < 200.dp, privacidade = privacidade)
                                     }
                                 }
                             }
@@ -269,13 +270,14 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
         colorFilter = ColorFilter.tint(ColorProvider(cor)))
 }
 
-@Composable private fun CartaoWidget(grupo: GrupoPendencias, titulo: String, config: ConfigWidget, c: CoresWidget, context: Context, compacto: Boolean) {
+@Composable private fun CartaoWidget(grupo: GrupoPendencias, titulo: String, config: ConfigWidget, c: CoresWidget, context: Context, compacto: Boolean, privacidade: Boolean = false) {
     Column(GlanceModifier.fillMaxWidth().background(ImageProvider(c.cartao)).cornerRadius(24.dp).clickable(abrir(context, config, grupo.chave)).padding(14.dp)) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo, GlanceModifier.defaultWeight(), style = TextStyle(color = ColorProvider(c.texto), fontSize = if (compacto) 14.sp else 17.sp, fontWeight = FontWeight.Bold), maxLines = 2)
             Text("›", GlanceModifier.padding(start = 5.dp), style = TextStyle(color = ColorProvider(c.secundario), fontSize = 20.sp))
         }
-        if (!config.ocultarNomes && !compacto) Text(grupo.subtitulo, style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp), maxLines = 1)
+        val subtitulo = SgeWidgetPrivacidade.subtitulo(grupo, config.ocultarNomes, privacidade)
+        if (subtitulo != null && !compacto) Text(subtitulo, style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp), maxLines = 1)
         val feito = grupo.chave in SgeResolvidas.ler(context)
         Text(if (feito) "Marcado como feito · confirma na próxima consulta" else estadoTexto(grupo.estado), GlanceModifier.padding(top = 5.dp),
             style = TextStyle(color = ColorProvider(if (feito) c.ok else corEstado(grupo.estado, c)), fontSize = 11.sp, fontWeight = FontWeight.Medium))

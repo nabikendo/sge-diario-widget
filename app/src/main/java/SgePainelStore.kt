@@ -65,6 +65,11 @@ object SgePainelStore {
         // Glance cannot read the previous "syncing" state during that refresh.
         SgeSessaoStore.gravarSeAtual(context) { check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString("painel_v2", j.toString()).commit()) }
+        // Avisa quem observa a ponte do ecossistema (Synand) que o resumo mudou.
+        runCatching {
+            context.contentResolver.notifyChange(
+                android.net.Uri.parse("content://${context.packageName}.ponte/${SgePonte.CAMINHO_RESUMO}"), null)
+        }
     }
     fun ler(context: Context): PainelSge = runCatching {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString("painel_v2", null)

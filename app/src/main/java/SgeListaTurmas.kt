@@ -8,7 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.content.FileProvider
+import br.to.seduc.sgediariowidget.data.SgeArquivoTurmas
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.TurmaMonitorada
 import br.to.seduc.sgediariowidget.data.contarSge
@@ -60,6 +62,17 @@ object SgeListaTurmas {
     /** Um arquivo só, sempre com o mesmo nome: a lista nova substitui a antiga, e "Apagar dados locais" a remove. */
     fun gravar(pasta: File, lista: ListaDeEstudantes): File =
         File(pasta.apply { mkdirs() }, "SGE-lista-de-estudantes.csv").also { it.writeText(lista.csv, Charsets.UTF_8) }
+
+    /**
+     * Mesmo CSV, cifrado com senha (formato em docs/arquivo-turmas-cifrado.md). Apaga a cópia
+     * em claro que um compartilhamento anterior possa ter deixado na pasta.
+     */
+    fun gravarCifrado(pasta: File, lista: ListaDeEstudantes, senha: CharArray): File {
+        pasta.mkdirs()
+        File(pasta, "SGE-lista-de-estudantes.csv").delete()
+        return File(pasta, "SGE-lista-de-estudantes.${SgeArquivoTurmas.EXTENSAO}")
+            .also { it.writeBytes(SgeArquivoTurmas.cifrar(lista.csv, senha)) }
+    }
 }
 
 /** Cartão no fim de Lançar aula, onde as listas das turmas já aparecem. */
@@ -78,21 +91,46 @@ fun CartaoListaTurmas(lista: ListaDeEstudantes) {
             OutlinedButton(onClick = { erro = false; confirmar = true }) { Text("Compartilhar lista") }
         }
     }
-    if (confirmar) AlertDialog(onDismissRequest = { confirmar = false },
-        title = { Text("Compartilhar a lista de estudantes?") },
-        text = { Text("O arquivo leva o nome completo de $total. Envie só para um aparelho seu ou da escola e apague a mensagem depois de importar.") },
-        confirmButton = { Button(onClick = {
+    if (confirmar) {
+        var senha by remember { mutableStateOf("") }
+        var repetida by remember { mutableStateOf("") }
+        val senhaOk = senha.length >= SgeArquivoTurmas.SENHA_MINIMA && senha == repetida
+        fun compartilhar(cifrado: Boolean) {
             confirmar = false
+            val chars = senha.toCharArray()
+            senha = ""; repetida = ""
             corrotina.launch {
                 try {
-                    val arquivo = withContext(Dispatchers.IO) { SgeListaTurmas.gravar(File(ctx.cacheDir, "relatorios"), lista) }
+                    val arquivo = withContext(Dispatchers.IO) {
+                        if (cifrado) SgeListaTurmas.gravarCifrado(File(ctx.cacheDir, "relatorios"), lista, chars)
+                        else SgeListaTurmas.gravar(File(ctx.cacheDir, "relatorios"), lista)
+                    }
+                    val tipo = if (cifrado) "application/octet-stream" else "text/csv"
                     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
-                    val enviar = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
-                        .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { setClipDataSafely(uri, "Lista de estudantes", "text/csv") }
+                    val enviar = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM, uri)
+                        .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { setClipDataSafely(uri, "Lista de estudantes", tipo) }
                     ctx.startActivity(Intent.createChooser(enviar, "Compartilhar lista de estudantes"))
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { erro = true }
+                finally { chars.fill('\u0000') }
             }
-        }) { Text("Compartilhar") } },
-        dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } })
+        }
+        AlertDialog(onDismissRequest = { confirmar = false },
+            title = { Text("Compartilhar a lista de estudantes?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("O caminho recomendado é o arquivo cifrado com senha: quem receber só abre com a senha, que você combina fora da mensagem. A senha não fica guardada no app.")
+                OutlinedTextField(senha, { senha = it }, label = { Text("Senha do arquivo (mín. ${SgeArquivoTurmas.SENHA_MINIMA} caracteres)") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(repetida, { repetida = it }, label = { Text("Repita a senha") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    isError = repetida.isNotEmpty() && senha != repetida)
+                Text("Sem senha, o CSV leva o nome completo de $total em claro: envie só para um aparelho seu ou da escola e apague a mensagem depois de importar.",
+                    style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { Button(enabled = senhaOk, onClick = { compartilhar(cifrado = true) }) { Text("Compartilhar cifrado") } },
+            dismissButton = { Row {
+                TextButton(onClick = { compartilhar(cifrado = false) }) { Text("CSV em claro") }
+                TextButton(onClick = { confirmar = false }) { Text("Cancelar") }
+            } })
+    }
 }
