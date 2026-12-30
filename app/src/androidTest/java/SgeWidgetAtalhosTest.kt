@@ -19,6 +19,7 @@ import br.to.seduc.sgediariowidget.data.SgeSessaoStore
 import br.to.seduc.sgediariowidget.data.TurmaMonitorada
 import br.to.seduc.sgediariowidget.widget.ResumoGlanceWidget
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,12 +40,15 @@ class SgeWidgetAtalhosTest {
                 "08/11 10:30")
             SgePainelStore.salvar(contexto, PainelSge(turmas = listOf(resultado)))
             SgeSessaoStore.salvar(contexto, PerfilSge.EXPIRADO)
-            val widget = runBlocking { ResumoGlanceWidget().compose(contexto, size = DpSize(220.dp, 170.dp)) }
-
-            instrumento.runOnMainSync {
-                val textos = textos(widget.apply(contexto, FrameLayout(contexto)))
-                assertTrue(textos.any { it.contains("Sessão expirada") && it.contains("Cobertura parcial") && it.contains("08/11 10:30") })
-                assertTrue(textos.containsAll(listOf("Cont.", "Freq.", "PEI", "turmas pendentes")))
+            // Com pouca altura, os atalhos dos módulos saem para o resumo caber inteiro (medidasResumo).
+            for ((altura, comAtalhos) in listOf(170 to false, 200 to true)) {
+                val widget = runBlocking { ResumoGlanceWidget().compose(contexto, size = DpSize(220.dp, altura.dp)) }
+                instrumento.runOnMainSync {
+                    val textos = textos(widget.apply(contexto, FrameLayout(contexto)))
+                    assertTrue("$altura: $textos", textos.any { it.contains("Sessão expirada") && it.contains("Cobertura parcial") && it.contains("08/11 10:30") })
+                    assertTrue("$altura: $textos", textos.containsAll(listOf("1", "turmas pendentes", "a conferir")))
+                    assertEquals("$altura: $textos", if (comAtalhos) 3 else 0, textos.count { it in setOf("Cont.", "Freq.", "PEI") })
+                }
             }
         } finally {
             val editor = prefs.edit().putString("painel_v2", anterior).putString("perfil_observado", perfil)

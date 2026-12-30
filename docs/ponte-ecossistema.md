@@ -10,7 +10,8 @@ Duas vias, ambas sem dado de estudante, sem sessão do SGE e sem senha:
 
 - URI: `content://br.to.seduc.sgediariowidget.ponte/resumo`
   (build de teste: `content://br.to.seduc.sgediariowidget.teste.ponte/resumo`)
-- Permissão de leitura: `br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA`,
+- Permissão de leitura: `br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA`
+  (build de teste: `br.to.seduc.sgediariowidget.teste.permission.PONTE_ECOSSISTEMA`),
   `protectionLevel="signature"`. Na prática, só lê quem é assinado com a mesma chave do
   SGE Diário. Se o Synand for assinado com outra chave, ele precisa declarar a permissão e
   ainda assim o Android recusa: nesse caso a evolução é pareamento explícito (o professor

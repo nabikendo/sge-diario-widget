@@ -92,4 +92,4 @@ async function lerPaginaInicial() {
 
 function fechar() { if (janela && !janela.isDestroyed()) janela.destroy(); janela = null; }
 
-module.exports = { lerPaginaInicial, fechar, naTelaDeLogin };
+module.exports = { lerPaginaInicial, fechar, naTelaDeLogin, carregar };

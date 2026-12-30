@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter
 object SgeRelatorioPdf {
     fun criar(diretorio: File, grupo: GrupoPendencias, fonte: FontePainel, recorte: String = "", bimestreSalvo: Int = 0): File {
         diretorio.mkdirs()
-        diretorio.listFiles()?.filter { it.name.startsWith("SGE-") && it.lastModified() < System.currentTimeMillis() - 86_400_000L }?.forEach { it.delete() }
+        SgeArquivosTemporarios.limpar(diretorio)
         val arquivo = File.createTempFile("SGE-relatorio-", ".pdf", diretorio)
         bimestreAtual = bimestreSalvo
         try { arquivo.outputStream().use { escreverGrupos(it, listOf(grupo), fonte, recorte = recorte) }; return arquivo }

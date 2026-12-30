@@ -146,4 +146,11 @@ class SgeSegurancaEcossistemaTest {
         assertNull(SgePonte.destinoDe(null, null, null))
         assertEquals(Agrupamento.TURMA, Agrupamento.valueOf("TURMA"))
     }
+
+    /** Com o nome fixo, o app de teste (outra chave) não instala num celular que já tem o oficial. */
+    @Test fun permissaoDaPonteAcompanhaOAplicativo() {
+        val manifesto = listOf(java.io.File("../AndroidManifest.xml"), java.io.File("AndroidManifest.xml")).first { it.exists() }.readText()
+        val nomes = Regex("\"([^\"]*)\\.permission\\.PONTE_ECOSSISTEMA\"").findAll(manifesto).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("\${applicationId}", "\${applicationId}"), nomes)
+    }
 }

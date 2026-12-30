@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +39,7 @@ data class RecursosSge(
             }
             Icon(SgeIcons.Chevron,null,Modifier.size(16.dp))
         }
-        DropdownMenu(menu,{ menu=false },modifier=Modifier.heightIn(max=340.dp)) { opcoes.forEach { (id,nome) -> DropdownMenuItem(text={ Text(nome) },onClick={ escolher(id);menu=false }) } }
+        DropdownMenu(menu,{ menu=false },modifier=Modifier.heightIn(max=340.dp),shape=RoundedCornerShape(22.dp)) { opcoes.forEach { (id,nome) -> DropdownMenuItem(text={ Text(nome) },onClick={ escolher(id);menu=false }) } }
     }
 }
 @Composable fun FiltrosDialog(atual: FiltroAvancado, rs: List<ResultadoTurma>, org: Map<String,DadosTurma>, docentes: PainelDocentes, fechar: ()->Unit, aplicar: (FiltroAvancado)->Unit) {
@@ -174,7 +175,7 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Backup e restauração",style=MaterialTheme.typography.headlineLarge)
         Text("Guarde os painéis, histórico, vínculos de professores, organização das turmas e preferências em um arquivo. Você escolhe a pasta e pode usar o Google Drive se ele estiver disponível no seletor do Android.")
-        Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
+        Text("O arquivo contém dados da escola: guarde-o em um local de sua confiança. Você pode protegê-lo com uma senha, que o app não guarda: sem ela, a cópia não abre. Não contém senha, cookies, sessão do SGE nem autorização biométrica. A proteção deste aparelho é mantida na restauração. Os widgets devem ser adicionados novamente ao trocar de aparelho.")
         Button(onClick=criar,modifier=Modifier.fillMaxWidth()) { Text("Criar backup") }
         OutlinedButton(onClick=restaurar,modifier=Modifier.fillMaxWidth()) { Text("Restaurar de um arquivo") }
         HorizontalDivider()

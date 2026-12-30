@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.content.FileProvider
 import br.to.seduc.sgediariowidget.data.SgeArquivoTurmas
+import br.to.seduc.sgediariowidget.data.SgeArquivosTemporarios
 import br.to.seduc.sgediariowidget.data.SgePainelStore
 import br.to.seduc.sgediariowidget.data.TurmaMonitorada
 import br.to.seduc.sgediariowidget.data.contarSge
@@ -102,9 +103,10 @@ fun CartaoListaTurmas(lista: ListaDeEstudantes) {
             corrotina.launch {
                 try {
                     val arquivo = withContext(Dispatchers.IO) {
-                        if (cifrado) SgeListaTurmas.gravarCifrado(File(ctx.cacheDir, "relatorios"), lista, chars)
-                        else SgeListaTurmas.gravar(File(ctx.cacheDir, "relatorios"), lista)
+                        if (cifrado) SgeListaTurmas.gravarCifrado(SgeArquivosTemporarios.pasta(ctx), lista, chars)
+                        else SgeListaTurmas.gravar(SgeArquivosTemporarios.pasta(ctx), lista)
                     }
+                    SgeArquivosTemporarios.usar(ctx, arquivo)
                     val tipo = if (cifrado) "application/octet-stream" else "text/csv"
                     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
                     val enviar = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM, uri)

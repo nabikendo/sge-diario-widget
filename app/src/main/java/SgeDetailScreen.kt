@@ -1,5 +1,6 @@
 package br.to.seduc.sgediariowidget
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -47,7 +50,14 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
     var menuCompartilhar by remember { mutableStateOf(false) }
     val ctxDetalhe = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val vidro = vidroLigado()
+    val fundo = rememberFundoVidro()
+    val lista = rememberLazyListState()
+    val topo = LocalEstadoTopo.current
+    val rolado by remember { derivedStateOf { lista.firstVisibleItemIndex > 0 || lista.firstVisibleItemScrollOffset > 8 } }
+    val porBaixo = LocalEspacoTopo.current > 0.dp
+    LaunchedEffect(rolado, porBaixo) { if (porBaixo) topo.rolado = rolado }
+    LazyColumn(Modifier.fillMaxSize().fundoVidro(fundo, vidro), lista, contentPadding = PaddingValues(20.dp, 12.dp + LocalEspacoTopo.current, 20.dp, 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CabecalhoMenta(grupo) }
         if (grupo.compartilhado || grupo.vinculoLocal) item {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -113,9 +123,11 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
         }
     }
     // Barra flutuante com as ações desta turma. Corrigiu algo no SGE? Sincronizar reconsulta só ela.
-    HorizontalFloatingToolbar(expanded = true, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp),
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = MaterialTheme.colorScheme.surface, toolbarContentColor = MaterialTheme.colorScheme.onSurface),
-        expandedShadowElevation = 6.dp) {
+    val tinta = tintaVidro(MaterialTheme.colorScheme.background.luminance() < .5f)
+    val barra = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp)
+    HorizontalFloatingToolbar(expanded = true, modifier = if (vidro && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) barra.vidroReal(fundo, { 60.dp }, { tinta }) else barra,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = if (vidro) Color.Transparent else MaterialTheme.colorScheme.surface, toolbarContentColor = MaterialTheme.colorScheme.onSurface),
+        expandedShadowElevation = if (vidro) 0.dp else 6.dp) {
         TextButton(onClick = aoAtualizar, Modifier.weight(1f, fill = false).heightIn(min = 48.dp).semantics {
             contentDescription = if (grupo.turmaIds.size == 1) "Sincronizar esta turma" else "Sincronizar"
         }, contentPadding = PaddingValues(horizontal = 14.dp)) {
@@ -129,7 +141,7 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
             IconButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.size(48.dp)) {
                 Icon(SgeIcons.Export, "Compartilhar", Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = menuCompartilhar, onDismissRequest = { menuCompartilhar = false }) {
+            MenuVidro(menuCompartilhar, { menuCompartilhar = false }) {
                 DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuCompartilhar = false; aoCompartilhar() })
                 DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuCompartilhar = false; aoPdf() })
                 DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuCompartilhar = false; aoPdfContato() })

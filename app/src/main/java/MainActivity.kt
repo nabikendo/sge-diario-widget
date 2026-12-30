@@ -38,7 +38,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import br.to.seduc.sgediariowidget.worker.SgeNoturnoWorker
@@ -69,13 +72,16 @@ class MainActivity : FragmentActivity() {
     private lateinit var atualizador: SgeAtualizador
     private var backupPendente by mutableStateOf<SgeBackup.Validado?>(null)
     private var lotePronto by mutableStateOf<ArquivosLote?>(null)
+    private var loteCompartilhado = false
     private var operando by mutableStateOf(false)
-    private var pdfParaContato: Uri? = null
+    private var pdfParaContato: File? = null
     private val escolherContatoPdf = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val pdf = pdfParaContato.also { pdfParaContato = null } ?: return@registerForActivityResult
-        if (r.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        val contato = r.data?.data ?: return@registerForActivityResult
+        val arquivo = pdfParaContato.also { pdfParaContato = null } ?: return@registerForActivityResult
+        val contato = r.data?.data
+        // Desistiu do contato: o PDF não vai a lugar nenhum.
+        if (r.resultCode != Activity.RESULT_OK || contato == null) { arquivo.delete(); return@registerForActivityResult }
         runCatching {
+            val pdf = FileProvider.getUriForFile(this, "$packageName.arquivos", arquivo)
             val email = contentResolver.query(contato, arrayOf(ContactsContract.Data.DATA1), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
             }?.takeIf { it.contains('@') } ?: error("Contato sem e-mail disponível")
@@ -83,16 +89,57 @@ class MainActivity : FragmentActivity() {
                 .putExtra(Intent.EXTRA_EMAIL, arrayOf(email)).putExtra(Intent.EXTRA_STREAM, pdf)
                 .apply { setClipDataSafely(pdf, "Relatório SGE", "application/pdf"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivity(Intent.createChooser(enviar, "Compartilhar PDF com $email"))
-        }.onFailure { aviso("Não foi possível obter o e-mail deste contato. Compartilhe o PDF pelo menu normal.") }
+        }.onFailure { arquivo.delete(); aviso("Não foi possível obter o e-mail deste contato. Compartilhe o PDF pelo menu normal.") }
     }
     private val criarBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let { quandoAtiva { comProtecao { salvarBackup(it) } } }
+        uri?.let { quandoAtiva { comProtecao { salvarBackup(it, null) } } }
+    }
+    /** Pergunta da senha aberta: false é para arquivo, true é para o Google Drive. */
+    private var perguntaSenhaBackup by mutableStateOf<Boolean?>(null)
+    private var senhaDoArquivo: CharArray? = null
+    private val criarBackupComSenha = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val senha = senhaDoArquivo; senhaDoArquivo = null
+        when {
+            uri == null -> senha?.fill('\u0000')
+            senha != null -> quandoAtiva { comProtecao { salvarBackup(uri, senha) } }
+            // O Android fechou o app com o seletor aberto e a senha, que só fica na memória, se perdeu.
+            else -> {
+                runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
+                aviso("O backup não foi criado. Tente de novo e digite a senha outra vez.")
+            }
+        }
+    }
+    private fun criarBackupEscolhido(nuvem: Boolean, senha: CharArray?) {
+        val nome = "SGE-Diario-backup-${LocalDate.now()}"
+        when {
+            nuvem -> backupNuvem(senha)
+            senha == null -> criarBackup.launch("$nome.json")
+            else -> { senhaDoArquivo = senha; criarBackupComSenha.launch("$nome.${SgeBackupSenha.EXTENSAO}") }
+        }
+    }
+    private var backupComSenha by mutableStateOf<ByteArray?>(null)
+    private var senhaBackupErrada by mutableStateOf(false)
+    /** Cópia do arquivo ou do Drive: com senha, pergunta antes; sem senha, já mostra o resumo para confirmar. */
+    private suspend fun receberBackup(bytes: ByteArray) {
+        val aberto = if (SgeBackupSenha.cifrado(bytes)) null else withContext(Dispatchers.Default) { SgeBackup.validar(bytes.toString(Charsets.UTF_8)) }
+        lifecycle.withResumed { comProtecao { if (aberto != null) backupPendente = aberto else { senhaBackupErrada = false; backupComSenha = bytes } } }
+    }
+    private fun abrirBackupComSenha(bytes: ByteArray, senha: CharArray) {
+        lifecycleScope.launch {
+            operando = true
+            try {
+                backupPendente = withContext(Dispatchers.Default) { SgeBackupSenha.abrir(bytes, senha) }
+                backupComSenha = null
+            } catch (e: CancellationException) { throw e }
+            catch (_: SgeArquivoTurmas.SenhaIncorreta) { senhaBackupErrada = true }
+            catch (_: Exception) { backupComSenha = null; aviso("Backup inválido ou incompatível. Nenhum dado foi alterado.") }
+            finally { senha.fill('\u0000'); operando = false }
+        }
     }
     private val abrirBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { lifecycleScope.launch {
             try {
-                val b = withContext(Dispatchers.IO) { contentResolver.openInputStream(it)!!.use { entrada -> SgeBackup.ler(entrada) } }
-                lifecycle.withResumed { comProtecao { backupPendente = b } }
+                receberBackup(withContext(Dispatchers.IO) { contentResolver.openInputStream(it)!!.use { entrada -> entrada.readBytesLimitados(SgeBackupSenha.LIMITE) } })
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso("Backup inválido ou incompatível. Nenhum dado foi alterado.") }
         } }
@@ -126,29 +173,33 @@ class MainActivity : FragmentActivity() {
         e is SgeDriveBackup.Falha -> "O Google Drive respondeu com erro ${e.codigo}. Tente novamente mais tarde."
         else -> "O backup na nuvem está inválido ou incompatível. Nenhum dado foi alterado."
     }
-    private fun backupNuvem() {
+    private fun backupNuvem(senha: CharArray?) {
         comDrive { token -> lifecycleScope.launch {
             operando = true
             try {
                 val valores = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE).all
                 val versao = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-                withContext(Dispatchers.IO) {
+                val anteriorApagado = withContext(Dispatchers.IO) {
                     val texto = SgeBackup.criar(valores, versao)
                     SgeBackup.validar(texto)
-                    SgeDriveBackup.enviar(token, texto)
+                    if (senha == null) { SgeDriveBackup.enviar(token, texto); true }
+                    else SgeDriveBackup.enviarComSenha(token, SgeBackupSenha.cifrar(texto, senha))
                 }
-                aviso("Backup enviado ao Google Drive (pasta oculta do app).")
+                aviso(when {
+                    senha == null -> "Backup enviado ao Google Drive (pasta oculta do app)."
+                    anteriorApagado -> "Backup com senha enviado ao Google Drive (pasta oculta do app)."
+                    else -> "Backup com senha enviado, mas a cópia anterior continua no Drive. Envie de novo mais tarde para apagá-la."
+                })
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso(mensagemNuvem(e)) }
-            finally { operando = false }
+            finally { senha?.fill('\u0000'); operando = false }
         } }
     }
     private fun restaurarNuvem() {
         comDrive { token -> lifecycleScope.launch {
             operando = true
             try {
-                val b = withContext(Dispatchers.IO) { SgeBackup.validar(SgeDriveBackup.baixar(token)) }
-                lifecycle.withResumed { backupPendente = b }
+                receberBackup(withContext(Dispatchers.IO) { SgeDriveBackup.baixar(token) })
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso(mensagemNuvem(e)) }
             finally { operando = false }
@@ -192,6 +243,7 @@ class MainActivity : FragmentActivity() {
         if (SgeCifraLocal.aviso(this)) android.os.Handler(android.os.Looper.getMainLooper()).post {
             aviso("Alguns dados cifrados de estudantes não puderam ser lidos neste aparelho. Nada foi apagado; se persistir, apague os dados locais em Ajustes e sincronize de novo.")
         }
+        lifecycleScope.launch(Dispatchers.IO) { SgeArquivosTemporarios.limpar(SgeArquivosTemporarios.pasta(this@MainActivity)) }
         SgeSyncWorker.agendarPeriodico(this)
         SgeNoturnoWorker.agendar(this, prefs.getBoolean("coord_noturna", false))
         LembreteWorker.agendar(this, prefs.getBoolean("lembrete", false))
@@ -232,7 +284,11 @@ class MainActivity : FragmentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
                     val destino = request?.url ?: return false
-                    if (destino.scheme == "http" || destino.scheme == "https" || destino.scheme == "about" || destino.scheme == "blob" || destino.scheme == "data") return false
+                    when (SgeNavegacao.destino(destino.toString(), request.isForMainFrame)) {
+                        SgeNavegacao.Destino.AQUI -> return false
+                        SgeNavegacao.Destino.AQUI_COM_HTTPS -> { view?.loadUrl(SgeNavegacao.comHttps(destino.toString())); return true }
+                        SgeNavegacao.Destino.FORA -> Unit
+                    }
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     return true
                 }
@@ -241,6 +297,10 @@ class MainActivity : FragmentActivity() {
                     return true
                 }
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    // O Android não consulta a regra acima em envio de formulário nem ao reabrir a última página.
+                    if (SgeNavegacao.outroSite(url)) {
+                        view?.stopLoading(); view?.loadUrl(SgeSyncWorker.BASE + "/"); return
+                    }
                     // Atualiza o endereço que a ponte do lançamento confere já no início da navegação,
                     // antes que o JavaScript da página nova rode.
                     SgeAutomacaoHost.injetor?.aoMudarUrl(url)
@@ -357,7 +417,7 @@ class MainActivity : FragmentActivity() {
                     { g, fonte, recorte -> exportarPdf(g, fonte, recorte, escolherContato = true) },
                     RecursosSge(organizacao, economia,
                         { SgeOrganizacao.salvar(this@MainActivity,it) }, { SgeEconomia.salvar(this@MainActivity,it); reagendar(); aviso("Preferências de sincronização salvas") },
-                        { comProtecao { criarBackup.launch("SGE-Diario-backup-${java.time.LocalDate.now()}.json") } },
+                        { comProtecao { perguntaSenhaBackup = false } },
                         { comProtecao { abrirBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
                         {
                             if (BuildConfig.DISTRIBUICAO_PLAY) {
@@ -382,7 +442,7 @@ class MainActivity : FragmentActivity() {
                         { SgeSyncWorker.tentarFalhas(this@MainActivity) },
                         pausaDiario = pausaDiario, aoPausarDiario = { SgeSyncWorker.pausarPessoal(this@MainActivity) },
                         aoRetomarDiario = { extrairTurmas { SgeSyncWorker.retomarPessoal(this@MainActivity) } },
-                        aoBackupNuvem = { comProtecao { backupNuvem() } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } }),
+                        aoBackupNuvem = { comProtecao { perguntaSenhaBackup = true } }, aoRestaurarNuvem = { comProtecao { restaurarNuvem() } }),
                     horarioLembrete = String.format(java.util.Locale.ROOT, "%02d:%02d", lembreteMinuto / 60, lembreteMinuto % 60),
                     aoEscolherHorarioLembrete = {
                         val atual = prefs.getInt("lembrete_minuto", 17 * 60).coerceIn(0, 1439)
@@ -416,18 +476,22 @@ class MainActivity : FragmentActivity() {
                 } }
                 if (operando) AlertDialog(onDismissRequest = {}, title = { Text("Preparando arquivos…") }, text = { BarraOndulada(null, Modifier.fillMaxWidth()) }, confirmButton = {})
                 if (!bloqueio || coordDesbloqueada.value) {
+                    perguntaSenhaBackup?.let { nuvem -> DialogoCriarBackup(nuvem,
+                        aoCriar = { perguntaSenhaBackup = null; criarBackupEscolhido(nuvem, it) }, aoCancelar = { perguntaSenhaBackup = null }) }
+                    backupComSenha?.let { bytes -> DialogoAbrirBackup(senhaBackupErrada,
+                        aoAbrir = { abrirBackupComSenha(bytes, it) }, aoCancelar = { backupComSenha = null }) }
                     backupPendente?.let { b -> AlertDialog(onDismissRequest = { backupPendente = null }, title = { Text("Restaurar este backup?") },
                         text = { Text("Backup da versão ${b.versao}, criado em ${b.criado}. Contém ${b.resultados} resultado(s) de turma/componente. Substitui painéis, histórico, vínculos e preferências locais. Sua sessão e proteção biométrica não são importadas.") },
                         confirmButton = { Button(onClick = { backupPendente = null; restaurarBackup(b) }) { Text("Restaurar e substituir") } },
                         dismissButton = { TextButton(onClick = { backupPendente = null }) { Text("Cancelar") } }) }
-                    lotePronto?.let { l -> AlertDialog(onDismissRequest = { lotePronto = null }, title = { Text("${l.professores} relatório(s) prontos") },
+                    lotePronto?.let { l -> AlertDialog(onDismissRequest = { fecharLote(l) }, title = { Text("${l.professores} relatório(s) prontos") },
                         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Escolha o arquivo para salvar, compartilhar ou imprimir. As folhas de recebimento têm espaço para data e assinatura.")
                             Button(onClick = { compartilharArquivo(l.zip,"application/zip") }) { Text("ZIP por professor") }
                             OutlinedButton(onClick = { compartilharArquivo(l.impressao,"application/pdf") }) { Text("PDF para impressão") }
                             OutlinedButton(onClick = { compartilharArquivo(l.recibos,"application/pdf") }) { Text("Folhas de recebimento") }
                             l.planilha?.let { p -> OutlinedButton(onClick = { compartilharArquivo(p,"text/csv") }) { Text("Planilha (CSV) para reunião") } }
-                        } }, confirmButton = { TextButton(onClick = { lotePronto = null }) { Text("Concluir") } }) }
+                        } }, confirmButton = { TextButton(onClick = { fecharLote(l) }) { Text("Concluir") } }) }
                 }
             }
         }
@@ -479,7 +543,7 @@ class MainActivity : FragmentActivity() {
         SgeNoturnoWorker.agendar(this,p.getBoolean("coord_noturna",false),recriar=true)
         LembreteWorker.agendar(this,p.getBoolean("lembrete",false),recriar=true)
     }
-    private fun salvarBackup(uri: Uri) {
+    private fun salvarBackup(uri: Uri, senha: CharArray?) {
         lifecycleScope.launch {
             operando = true
             try {
@@ -488,12 +552,13 @@ class MainActivity : FragmentActivity() {
                 withContext(Dispatchers.IO) {
                     val texto = SgeBackup.criar(valores,versao)
                     SgeBackup.validar(texto)
-                    contentResolver.openOutputStream(uri,"wt")!!.use { it.write(texto.toByteArray(Charsets.UTF_8)) }
+                    val bytes = if (senha == null) texto.toByteArray(Charsets.UTF_8) else SgeBackupSenha.cifrar(texto, senha)
+                    contentResolver.openOutputStream(uri,"wt")!!.use { it.write(bytes) }
                 }
-                aviso("Backup salvo no local escolhido")
+                aviso(if (senha == null) "Backup salvo no local escolhido" else "Backup com senha salvo no local escolhido")
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso("Não foi possível salvar o backup. Confira o local escolhido.") }
-            finally { operando = false }
+            finally { senha?.fill('\u0000'); operando = false }
         }
     }
     private fun restaurarBackup(b: SgeBackup.Validado) {
@@ -519,8 +584,9 @@ class MainActivity : FragmentActivity() {
         comProtecao { lifecycleScope.launch {
             operando = true
             try {
-                val l = withContext(Dispatchers.IO) { SgeRelatoriosLote.criar(File(cacheDir,"relatorios"),gs.map { SgeEscopo.filtrarGrupo(this@MainActivity, it) },escola,responsavel,recorte) }
-                lifecycle.withResumed { lotePronto = l }
+                val l = withContext(Dispatchers.IO) { SgeRelatoriosLote.criar(SgeArquivosTemporarios.pasta(this@MainActivity),gs.map { SgeEscopo.filtrarGrupo(this@MainActivity, it) },escola,responsavel,recorte) }
+                SgeArquivosTemporarios.usar(this@MainActivity, l.zip)
+                lifecycle.withResumed { loteCompartilhado = false; lotePronto = l }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { aviso("Não foi possível gerar o lote de relatórios.") }
             finally { operando = false }
@@ -532,7 +598,7 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch {
                 runCatching {
                     val arquivo = withContext(Dispatchers.IO) {
-                        val pasta = File(cacheDir, "relatorios").apply { mkdirs() }
+                        val pasta = SgeArquivosTemporarios.pasta(this@MainActivity).apply { mkdirs() }
                         File(pasta, "SGE-pendencias-${LocalDate.now()}.csv").also {
                             it.writeText(SgeCsv.gerar(listOf(SgeEscopo.filtrarGrupo(this@MainActivity, g)), java.time.LocalDateTime.now()), Charsets.UTF_8)
                         }
@@ -558,9 +624,17 @@ class MainActivity : FragmentActivity() {
             if (raw?.contains("ok") != true) Toast.makeText(this, "Abra o menu do seu usuário no SGE e escolha Trocar de perfil.", Toast.LENGTH_LONG).show()
         }
     }
+    /** Fechou sem compartilhar nada: o lote não tem mais uso. */
+    private fun fecharLote(l: ArquivosLote) {
+        lotePronto = null
+        if (!loteCompartilhado) lifecycleScope.launch(Dispatchers.IO) { l.apagar() }
+    }
     private fun compartilharArquivo(arquivo: File, tipo: String) {
         comProtecao {
+            if (!arquivo.exists()) { aviso("Este arquivo já foi apagado do aparelho por segurança. Gere o relatório de novo."); return@comProtecao }
             runCatching {
+                loteCompartilhado = true
+                SgeArquivosTemporarios.usar(this, arquivo)
                 val uri = FileProvider.getUriForFile(this,"$packageName.arquivos",arquivo)
                 val enviar = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM,uri)
                     .apply { setClipDataSafely(uri, "Arquivo SGE", tipo); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -595,11 +669,12 @@ class MainActivity : FragmentActivity() {
         val iniciar = {
             lifecycleScope.launch {
                 try {
-                    val arquivo = withContext(Dispatchers.IO) { SgeRelatorioPdf.criar(File(cacheDir, "relatorios"), SgeEscopo.filtrarGrupo(this@MainActivity, g), fonte, recorte, SgeBimestre.ler(this@MainActivity)) }
+                    val arquivo = withContext(Dispatchers.IO) { SgeRelatorioPdf.criar(SgeArquivosTemporarios.pasta(this@MainActivity), SgeEscopo.filtrarGrupo(this@MainActivity, g), fonte, recorte, SgeBimestre.ler(this@MainActivity)) }
+                    SgeArquivosTemporarios.usar(this@MainActivity, arquivo)
                     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || (fonte == FontePainel.COORDENACAO && SgeSessaoStore.protegida(this@MainActivity) && !coordDesbloqueada.value)) return@launch
                     val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.arquivos", arquivo)
                     if (escolherContato) {
-                        pdfParaContato = uri
+                        pdfParaContato = arquivo
                         val intent = if (Build.VERSION.SDK_INT >= 37) {
                             Intent(ContactsPickerSessionContract.ACTION_PICK_CONTACTS).apply {
                                 putExtra(ContactsPickerSessionContract.EXTRA_PICK_CONTACTS_REQUESTED_DATA_FIELDS,
@@ -699,10 +774,31 @@ class MainActivity : FragmentActivity() {
         SgeCoordStore.salvar(this, coordenacao.copy(sincronizando = false, inicioConsulta = 0L,
             mensagem = "Sessão encerrada. Dados abaixo são da última consulta."))
         coordDesbloqueada.value = false; SgeSessaoStore.salvar(this, PerfilSge.EXPIRADO)
-        CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); if (!isFinishing && !isDestroyed) web.loadUrl(SgeSyncWorker.BASE + "/") }
+        encerrarNoServidor()
         val prefs = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE)
         prefs.edit().remove("turmas_contexto").remove("turmas_escola").apply()
         Toast.makeText(this, "Sessão encerrada neste aparelho", Toast.LENGTH_SHORT).show()
+    }
+    /**
+     * Os cookies saem do aparelho na hora, com ou sem internet. A cópia em memória serve só para pedir a saída ao SGE,
+     * com o "Sair" que a página dele oferece, e some em seguida.
+     */
+    private fun encerrarNoServidor() {
+        val gerente = CookieManager.getInstance()
+        val cookies = gerente.getCookie(SgeSyncWorker.BASE).orEmpty()
+        val agente = web.settings.userAgentString.orEmpty()
+        val leitura = CompletableDeferred<String?>()
+        val limpeza = CompletableDeferred<Unit>()
+        web.evaluateJavascript(SgeEncerrarSessao.SCRIPT) { leitura.complete(it) }
+        gerente.removeAllCookies { gerente.flush(); limpeza.complete(Unit) }
+        lifecycleScope.launch {
+            val pedido = SgeEncerrarSessao.ler(withTimeoutOrNull(1_500L) { leitura.await() })
+            limpeza.await()
+            if (!isFinishing && !isDestroyed) web.loadUrl(SgeSyncWorker.BASE + "/")
+            if (pedido == null || cookies.isBlank()) return@launch
+            if (withContext(NonCancellable + Dispatchers.IO) { SgeEncerrarSessao.encerrar(pedido, cookies, agente) })
+                Toast.makeText(this@MainActivity, "O SGE também encerrou a sessão", Toast.LENGTH_SHORT).show()
+        }
     }
     private fun limparDadosLocais() {
         cancelarConsultas()

@@ -1,7 +1,6 @@
 package br.to.seduc.sgediariowidget
 
 import android.content.Context
-import android.net.Uri
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
@@ -348,13 +347,8 @@ data class ResultadoSge(
 class SgeBridge(private val urlAtual: () -> String?, private val aoReceber: (ResultadoSge) -> Unit) {
     @JavascriptInterface
     fun resultado(mensagem: String) {
-        val host = urlAtual()?.let { Uri.parse(it).host } ?: return
-        if (host != HOST_SGE) return
+        if (!SgeNavegacao.ehSge(urlAtual())) return
         aoReceber(ResultadoSge.de(mensagem))
-    }
-
-    companion object {
-        val HOST_SGE: String = Uri.parse(SgeSyncWorker.BASE).host.orEmpty()
     }
 }
 

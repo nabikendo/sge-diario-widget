@@ -80,7 +80,7 @@ private fun BlocoShimmer(modifier: Modifier, raio: Dp) = Box(modifier.clip(Round
 /** Esqueleto com a mesma geometria da tela de cartões: cabeçalho, Hero e cartões (32 dp). */
 @Composable
 fun DashboardSkeleton() {
-    LazyVerticalGrid(columns = GridCells.Adaptive(285.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 26.dp),
+    LazyVerticalGrid(columns = GridCells.Adaptive(285.dp), contentPadding = PaddingValues(20.dp, 10.dp + LocalEspacoTopo.current, 20.dp, 26.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
         userScrollEnabled = false, modifier = Modifier.semantics { contentDescription = "Carregando dados do SGE" }) {
         item(span = { GridItemSpan(maxLineSpan) }) {

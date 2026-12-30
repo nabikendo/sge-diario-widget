@@ -37,6 +37,8 @@ export default function App() {
   const [progresso, setProgresso] = useState(null);
   const [sincronizando, setSincronizando] = useState(false);
   const [logado, setLogado] = useState(null);
+  const [saiuNoServidor, setSaiuNoServidor] = useState(false); // o SGE confirmou que encerrou a sessão
+  useEffect(() => { if (logado) setSaiuNoServidor(false); }, [logado]);
   const [erro, setErro] = useState(null);
   const [busca, setBusca] = useState('');
   const [secao, setSecao] = useState(() => location.hash.slice(1) || '');  // #secao abre direto numa tela
@@ -166,7 +168,9 @@ export default function App() {
   const [confirmar, caixaConfirmacao] = useConfirmar();
   const sair = async () => {
     if (!(await confirmar({ titulo: 'Sair do SGE neste computador?', texto: 'Depois, clique em Entrar no SGE para usar outra conta e sincronizar de novo.', sim: 'Sair' }))) return;
-    await sge.sairDoSge(); setLogado(false);
+    // A tela muda na hora. A resposta do servidor demora alguns segundos, e a pessoa pode já ter entrado de novo.
+    const saida = sge.sairDoSge(); setLogado(false);
+    if ((await saida)?.servidor) setSaiuNoServidor(true);
   };
   const fecharDetalhe = useCallback(() => setAbertaChave(null), []);
   const setAberta = (t) => setAbertaChave(t ? `${t.id}/${t.disciplina}` : null);
@@ -228,7 +232,7 @@ export default function App() {
         )}
         {logado === false && (
           <p className="mb-4 flex items-center justify-between gap-4 rounded-2xl bg-white/70 px-4 py-3 text-sm">
-            Entre no SGE para atualizar os dados. O app guarda só a sessão do SGE neste computador, nunca a sua senha.
+            {saiuNoServidor ? 'O SGE também encerrou a sessão. ' : ''}Entre no SGE para atualizar os dados. O app guarda só a sessão do SGE neste computador, nunca a sua senha.
             <button type="button" onClick={() => sge.entrar()} className="shrink-0 rounded-full bg-tinta px-4 py-1.5 font-semibold text-white">Entrar</button>
           </p>
         )}

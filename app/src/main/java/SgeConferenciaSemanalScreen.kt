@@ -72,7 +72,7 @@ fun TelaConferenciaSemanal(
             item {
                 Box {
                     OutlinedButton(onClick = { menu = true }) { Text(nomeVisivel(grupo)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    MenuVidro(menu, { menu = false }) {
                         grupos.forEach { g ->
                             DropdownMenuItem(text = { Text(nomeVisivel(g)) }, onClick = { profId = g.id; menu = false })
                         }
@@ -118,7 +118,8 @@ fun TelaConferenciaSemanal(
                     erro = false
                     corrotina.launch {
                         try {
-                            val arquivo = withContext(Dispatchers.IO) { SgePdfSemanal.criar(File(ctx.cacheDir, "relatorios"), texto) }
+                            val arquivo = withContext(Dispatchers.IO) { SgePdfSemanal.criar(SgeArquivosTemporarios.pasta(ctx), texto) }
+                            SgeArquivosTemporarios.usar(ctx, arquivo)
                             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
                             val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
                                 .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { setClipDataSafely(uri, "Relatório semanal", "application/pdf") }
@@ -145,8 +146,7 @@ fun TelaConferenciaSemanal(
 private object SgePdfSemanal {
     fun criar(pasta: File, texto: String): File {
         pasta.mkdirs()
-        pasta.listFiles()?.filter { it.name.startsWith("SGE-semanal-") && it.lastModified() < System.currentTimeMillis() - 86_400_000L }
-            ?.forEach { it.delete() }
+        SgeArquivosTemporarios.limpar(pasta)
         val arquivo = File.createTempFile("SGE-semanal-", ".pdf", pasta)
         val pdf = PdfDocument()
         val tinta = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {

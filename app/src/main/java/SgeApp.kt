@@ -5,6 +5,8 @@ import android.os.Build
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -197,85 +199,26 @@ fun AppDiario(
         // Com a introdução aberta, o app por trás fica desfocado (Android 12+).
         Row(Modifier.fillMaxSize().then(if (intro && Build.VERSION.SDK_INT >= 31) Modifier.blur(22.dp) else Modifier)) {
         if (largo) RailDiario(aba, visiveis) { focus.clearFocus(); pagina = null; detalhe = null; aba = it }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (pagina != null || detalhe != null) IconButton(onClick = { if (pagina != null) voltarPagina() else { detalhe = null; pagina = origemDetalhe; origemDetalhe = null } }) {
-                    Icon(SgeIcons.Back, "Voltar", Modifier.size(21.dp))
-                } else if (!cabecalhoNaTela) Icon(SgeIcons.Book, null, Modifier.padding(12.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                val emDetalhe = detalhe != null && pagina == null && !largo
-                if (cabecalhoNaTela) Spacer(Modifier.weight(1f)) else Column(Modifier.weight(1f).widthIn(min = 72.dp), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
-                    Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = if (emDetalhe) MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp) else MaterialTheme.typography.titleMedium)
-                    if (!emDetalhe && perfil == PerfilSge.EXPIRADO) SeloPerfil(perfil)
-                }
-                if (webVisivel) {
-                    val compacto = PaddingValues(horizontal = 8.dp)
-                    if (largo) {
-                        TextButton(onClick = { aoModoComputador(!modoComputador) }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(if (modoComputador) "Celular" else "Computador", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
-                        }
-                        TextButton(onClick = aoCopiarPagina, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Copiar página", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
-                        }
-                        var menuAutomacao by remember { mutableStateOf(false) }
-                        Box {
-                            TextButton(onClick = { menuAutomacao = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Matriz", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
-                            }
-                            DropdownMenu(expanded = menuAutomacao, onDismissRequest = { menuAutomacao = false }) {
-                                ItensMenuAutomacao({ menuAutomacao = false }) { pagina = "lancamento" }
-                            }
-                        }
-                    } else {
-                        // Em telas estreitas, as duas ações ficam num único menu e o título mantém o espaço dele.
-                        var menuWeb by remember { mutableStateOf(false) }
-                        Box {
-                            TextButton(onClick = { menuWeb = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Opções", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
-                            }
-                            DropdownMenu(expanded = menuWeb, onDismissRequest = { menuWeb = false }) {
-                                DropdownMenuItem(text = { Text(if (modoComputador) "Modo celular" else "Modo computador") }, onClick = { menuWeb = false; aoModoComputador(!modoComputador) })
-                                DropdownMenuItem(text = { Text("Copiar página") }, onClick = { menuWeb = false; aoCopiarPagina() })
-                                ItensMenuAutomacao({ menuWeb = false }) { pagina = "lancamento" }
-                            }
-                        }
-                    }
-                }
-                // Mesmo tamanho do botão Voltar, para o título ficar no centro. Compartilhar está na barra flutuante.
-                if (emDetalhe) Spacer(Modifier.size(48.dp)) else {
-                IconButton(onClick = { focus.clearFocus(); if (pagina != "busca") abrirPagina("busca") }) { Icon(SgeIcons.Search, "Busca global", Modifier.size(21.dp)) }
-                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajuda") abrirPagina("ajuda") }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
-                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajustes") abrirPagina("ajustes") }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
-                }
-            }
-            val avisoPerfil = when {
-                aba == 0 && perfil == PerfilSge.COORDENACAO -> "O SGE está no perfil Unidade escolar. Para atualizar o seu diário, troque para Servidor no SGE Web."
-                aba == 1 && perfil == PerfilSge.PROFESSOR -> "O SGE está no perfil Servidor. Para verificar turmas, troque para Unidade escolar no SGE Web."
-                else -> null
-            }
-            AnimatedVisibility(visible = avisoPerfil != null && pagina == null && detalhe == null,
-                enter = SgeMotion.abrirBloco(), exit = SgeMotion.fecharBloco()) {
-                avisoPerfil?.let { msg ->
-                    Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text(msg, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { aba = 2; aoTrocarPerfil() }) { Text("Trocar de perfil") }
-                        }
-                    }
-                }
-            }
-            if (aba == 1 && pagina == null && detalhe == null && painel.turmas.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                PilulaFiltro(soMeu, { soMeu = !soMeu; SgeExtras.salvar(ctxExtras, SgeExtras.ler(ctxExtras).copy(soMeu = soMeu)) }) { Text("Só o que é meu") }
-            }
-            Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            val vidro = vidroLigado()
+            val fundo = rememberFundoVidro()
+            var topoPx by remember { mutableIntStateOf(0) }
+            val topo = if (topoPx == 0) 54.dp else with(LocalDensity.current) { topoPx.toDp() }
+            val estadoTopo = remember { EstadoTopo() }
+            val topoFlutua = !largo && pagina == null && !webVisivel && !protegida
+            val forcaTopo by animateFloatAsState(if (topoFlutua && estadoTopo.rolado) 1f else 0f, SgeMotion.padrao(SgeMotion.RAPIDA + 30), label = "topo")
+            CompositionLocalProvider(LocalFundoVidro provides fundo.takeIf { vidro && !webVisivel }, LocalEstadoTopo provides estadoTopo) {
+            // A dock flutua por cima das listas, que passam por baixo do vidro. O SGE Web não passa: termina onde ela começa.
+            val espacoDock = if (!largo && !tecladoAberto) alturaDock() else 0.dp
+            val dockVisivel = !largo && !tecladoAberto && pagina == null && detalhe == null
+            CompositionLocalProvider(LocalEspacoDock provides espacoDock) { Box(Modifier.fillMaxSize()) {
                 // O documento do SGE permanece anexado para preservar sessão, rolagem e navegação.
-                AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = {
+                AndroidView(factory = { web }, modifier = Modifier.fillMaxSize().padding(top = topo, bottom = if (dockVisivel) espacoDock else 0.dp), update = {
                     it.visibility = if (webVisivel) View.VISIBLE else View.INVISIBLE
                     it.importantForAccessibility = if (webVisivel) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 })
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (detalhe != null && !largo) 820.dp else 1440.dp).fillMaxSize()) {
-                if (protegida) TelaCoordenacaoProtegida(aoDesbloquear) else AnimatedContent(targetState = RotaSge(aba, null, detalhe, fonteDetalhe),
+                Box(Modifier.fillMaxSize().fundoVidro(fundo, vidro && !webVisivel), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = if (detalhe != null && !largo) 820.dp else 1440.dp).fillMaxSize()) {
+                if (protegida) Box(Modifier.padding(top = topo)) { TelaCoordenacaoProtegida(aoDesbloquear) } else AnimatedContent(targetState = RotaSge(aba, null, detalhe, fonteDetalhe),
                     contentKey = { it.pagina ?: if (largo && it.aba != 2) "aba:${it.aba}" else it.grupo?.let { g -> "detalhe:${g.chave}" } ?: "aba:${it.aba}" },
                     transitionSpec = {
                         when {
@@ -289,7 +232,9 @@ fun AppDiario(
                         }
                     },
                     label = "navegacao") { rota ->
-                    when {
+                    // Cada tela guarda o próprio espaço do topo, para não pular durante a troca.
+                    val porBaixo = !largo && rota.pagina == null
+                    CompositionLocalProvider(LocalEspacoTopo provides if (porBaixo) topo else 0.dp) { Box(if (porBaixo) Modifier else Modifier.padding(top = topo)) { when {
                         rota.aba != 2 -> {
                             val fonte = if (rota.aba == 1) FontePainel.COORDENACAO else FontePainel.PESSOAL
                             @Composable fun lista() {
@@ -357,7 +302,7 @@ fun AppDiario(
                             } else if (rota.grupo != null) detalhes(rota.grupo) else lista()
                         }
                         else -> Spacer(Modifier.fillMaxSize())
-                    }
+                    } } }
                 }
                 } }
                 // Páginas (Ajustes, Mapa, Relatórios…) abrem POR CIMA do painel: o painel não é descartado,
@@ -368,7 +313,7 @@ fun AppDiario(
                         if (abrindo) SgeMotion.avancar() else SgeMotion.voltar()
                     }) { p ->
                     if (p != null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
-                        Box(Modifier.widthIn(max = 820.dp).fillMaxSize()) {
+                        Box(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(top = topo)) {
                             when (p) {
                         "ajustes" -> TelaAjustes(tema, cor, versao, aoTema, aoCor, { abrirPagina("widgets") }, { abrirPagina("ajuda") },
                             { intro = true }, { aoCopiarDiagnostico(aba == 1) },
@@ -408,8 +353,90 @@ fun AppDiario(
                         }
                     }
                 }
+                if (dockVisivel) DockVidro(aba, visiveis, Modifier.align(Alignment.BottomCenter), fundo.takeIf { vidro && aba != 2 }) { focus.clearFocus(); aba = it }
+            } }
+            // O topo flutua: nas telas de lista, os cartões passam por baixo dele; nas outras, o conteúdo começa depois.
+            Column(Modifier.align(Alignment.TopCenter).onSizeChanged { topoPx = it.height }
+                .topoDesfocado(fundo.takeIf { vidro }, MaterialTheme.colorScheme.background) { forcaTopo }) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (pagina != null || detalhe != null) IconButton(modifier = Modifier.vidroDoTopo(), onClick = { if (pagina != null) voltarPagina() else { detalhe = null; pagina = origemDetalhe; origemDetalhe = null } }) {
+                    Icon(SgeIcons.Back, "Voltar", Modifier.size(21.dp))
+                } else if (!cabecalhoNaTela) Icon(SgeIcons.Book, null, Modifier.padding(12.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                val emDetalhe = detalhe != null && pagina == null && !largo
+                // Na tela larga a lista continua ao lado, com o título grande dela: repetir aqui mostrava o nome duas vezes.
+                val tituloNaLista = largo && pagina == null && detalhe != null && aba != 2
+                if (cabecalhoNaTela) Box(Modifier.weight(1f)) {
+                    // O título grande rola com a lista; quando some, aparece pequeno aqui.
+                    androidx.compose.animation.AnimatedVisibility(topoFlutua && estadoTopo.titulo != null, enter = fadeIn(SgeMotion.padrao()), exit = fadeOut(SgeMotion.padrao(SgeMotion.RAPIDA))) {
+                        Text(if (aba == 1) "Coordenação" else "Diário", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                } else Column(Modifier.weight(1f).widthIn(min = 72.dp), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
+                    if (!tituloNaLista) Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = if (emDetalhe) MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp) else MaterialTheme.typography.titleMedium)
+                    if (!emDetalhe && perfil == PerfilSge.EXPIRADO) SeloPerfil(perfil)
+                }
+                if (webVisivel) {
+                    val compacto = PaddingValues(horizontal = 8.dp)
+                    if (largo) {
+                        TextButton(onClick = { aoModoComputador(!modoComputador) }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(if (modoComputador) "Celular" else "Computador", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(onClick = aoCopiarPagina, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Copiar página", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                        }
+                        var menuAutomacao by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { menuAutomacao = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Matriz", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            }
+                            MenuVidro(menuAutomacao, { menuAutomacao = false }) {
+                                ItensMenuAutomacao({ menuAutomacao = false }) { pagina = "lancamento" }
+                            }
+                        }
+                    } else {
+                        // Em telas estreitas, as duas ações ficam num único menu e o título mantém o espaço dele.
+                        var menuWeb by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { menuWeb = true }, contentPadding = compacto, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Opções", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                            }
+                            MenuVidro(menuWeb, { menuWeb = false }) {
+                                DropdownMenuItem(text = { Text(if (modoComputador) "Modo celular" else "Modo computador") }, onClick = { menuWeb = false; aoModoComputador(!modoComputador) })
+                                DropdownMenuItem(text = { Text("Copiar página") }, onClick = { menuWeb = false; aoCopiarPagina() })
+                                ItensMenuAutomacao({ menuWeb = false }) { pagina = "lancamento" }
+                            }
+                        }
+                    }
+                }
+                // Mesmo tamanho do botão Voltar, para o título ficar no centro. Compartilhar está na barra flutuante.
+                if (emDetalhe) Spacer(Modifier.size(48.dp)) else Row(Modifier.vidroDoTopo()) {
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "busca") abrirPagina("busca") }) { Icon(SgeIcons.Search, "Busca global", Modifier.size(21.dp)) }
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajuda") abrirPagina("ajuda") }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "ajustes") abrirPagina("ajustes") }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
+                }
             }
-            if (!largo && !tecladoAberto && pagina == null && detalhe == null) DockVidro(aba, visiveis) { focus.clearFocus(); aba = it }
+            val avisoPerfil = when {
+                aba == 0 && perfil == PerfilSge.COORDENACAO -> "O SGE está no perfil Unidade escolar. Para atualizar o seu diário, troque para Servidor no SGE Web."
+                aba == 1 && perfil == PerfilSge.PROFESSOR -> "O SGE está no perfil Servidor. Para verificar turmas, troque para Unidade escolar no SGE Web."
+                else -> null
+            }
+            AnimatedVisibility(visible = avisoPerfil != null && pagina == null && detalhe == null,
+                enter = SgeMotion.abrirBloco(), exit = SgeMotion.fecharBloco()) {
+                avisoPerfil?.let { msg ->
+                    Surface(color = Color(0xFFFF9500).copy(alpha = .14f), shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text(msg, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { aba = 2; aoTrocarPerfil() }) { Text("Trocar de perfil") }
+                        }
+                    }
+                }
+            }
+            if (aba == 1 && pagina == null && detalhe == null && painel.turmas.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                PilulaFiltro(soMeu, { soMeu = !soMeu; SgeExtras.salvar(ctxExtras, SgeExtras.ler(ctxExtras).copy(soMeu = soMeu)) }) { Text("Só o que é meu") }
+            }
+            }
+            }
         }
         }
         if (intro) TelaIntroducao { abrirSge ->

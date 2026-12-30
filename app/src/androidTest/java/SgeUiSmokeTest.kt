@@ -67,7 +67,7 @@ class SgeUiSmokeTest {
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SGEPreview")
         }))
         checkNotNull(resolver.openOutputStream(uri)).use {
-            val bitmap = if (janela) InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() else compose.onRoot().captureToImage().asAndroidBitmap()
+            val bitmap = if (janela) fotoDaJanela() else compose.onRoot().captureToImage().asAndroidBitmap()
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
@@ -109,6 +109,7 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Abrir SGE").assertIsDisplayed()
         compose.onNodeWithContentDescription("Compartilhar").performClick()
         compose.onNodeWithText("Planilha (CSV)").assertIsDisplayed()
+        foto("02b-menu-compartilhar", janela = true)
     }
     @Test fun diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes() {
         val pedidos = mutableListOf<String>()
@@ -206,17 +207,31 @@ class SgeUiSmokeTest {
         SgePainelStore.salvar(context, PainelSge(rs, "Dados ilustrativos."))
         val resumo = runBlocking { ResumoGlanceWidget().compose(context, size = DpSize(170.dp, 170.dp)) }
         val foco = runBlocking { FocoGlanceWidget().compose(context, size = DpSize(340.dp, 180.dp)) }
+        lateinit var quadroResumo: FrameLayout
+        lateinit var quadroFoco: FrameLayout
         content {
             Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text("Widgets compactos", style = MaterialTheme.typography.headlineMedium)
                 Text("Resumo do diário · 2 × 2", style = MaterialTheme.typography.labelLarge)
-                AndroidView(factory = { c -> FrameLayout(c).apply { addView(resumo.apply(c, this)) } }, modifier = Modifier.size(170.dp))
+                AndroidView(factory = { c -> FrameLayout(c).apply { addView(resumo.apply(c, this)); quadroResumo = this } }, modifier = Modifier.size(170.dp))
                 Text("Cartão em foco · 4 × 2", style = MaterialTheme.typography.labelLarge)
-                AndroidView(factory = { c -> FrameLayout(c).apply { addView(foco.apply(c, this)) } }, modifier = Modifier.width(340.dp).height(180.dp))
+                AndroidView(factory = { c -> FrameLayout(c).apply { addView(foco.apply(c, this)); quadroFoco = this } }, modifier = Modifier.width(340.dp).height(180.dp))
             }
         }
         compose.onNodeWithText("Widgets compactos").assertIsDisplayed()
+        val cortados = mutableListOf<String>()
+        fun conferir(v: android.view.View) {
+            if (v is android.widget.TextView && v.text.isNotBlank()) {
+                val visivel = android.graphics.Rect().let { if (v.getGlobalVisibleRect(it)) it.height() else 0 }
+                if (visivel < v.layout.height) cortados += "${v.text} ($visivel de ${v.layout.height})"
+            }
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) conferir(v.getChildAt(i))
+        }
         foto("06-widgets-compactos")
+        compose.runOnIdle {
+            conferir(quadroResumo); check(cortados.isEmpty()) { "Texto cortado no resumo 2 × 2: $cortados" }
+            conferir(quadroFoco); check(cortados.isEmpty()) { "Texto cortado no cartão em foco 4 × 2: $cortados" }
+        }
     }
 
     @Composable private fun appExemplo(bloqueio: Boolean = false, liberada: Boolean = false, desbloquear: () -> Unit = {}, papel: Int = 0) {
@@ -267,6 +282,8 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("13.01").performClick()
         compose.onNodeWithText("PENDÊNCIAS POR MÓDULO").assertExists()
         compose.onNodeWithText("Meu diário").assertExists()
+        // O nome da tela fica só na lista: o topo não repete.
+        compose.onAllNodesWithText("Diário").assertCountEquals(1)
         foto("08-tablet-lista-detalhe")
         compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("23.01"))
         compose.onNodeWithText("23.01").performClick()

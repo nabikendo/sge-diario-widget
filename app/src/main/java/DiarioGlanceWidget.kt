@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -118,15 +119,28 @@ class RefreshActionCallback : ActionCallback {
     }
 }
 
-private data class CoresWidget(val fundo: Int, val cartao: Int, val texto: Color, val secundario: Color, val chip: Color,
+internal data class CoresWidget(val fundo: Int, val cartao: Int, val texto: Color, val secundario: Color, val chip: Color,
     val acento: Color, val pendente: Color, val conferir: Color, val ok: Color)
+/** O que cabe no resumo com esta altura (já descontado o tamanho da letra). Os números, os nomes deles e o aviso ficam sempre. */
+internal data class MedidasResumo(val minimo: Boolean, val curto: Boolean, val atalhos: Boolean, val emDia: Boolean, val numero: Int)
+internal fun medidasResumo(altura: Float) = MedidasResumo(minimo = altura < 126f, curto = altura < 155f, atalhos = altura >= 190f, emDia = altura >= 240f,
+    numero = if (altura < 155f) 20 else if (altura < 215f) 29 else 36)
+/** O mesmo para o cartão em foco: os números dos módulos ficam sempre; o resto entra conforme sobra altura. */
+internal data class MedidasFoco(val completo: Boolean, val curto: Boolean, val estado: Boolean, val linhasTitulo: Int, val cinco: Boolean)
+internal fun medidasFoco(largura: Float, altura: Float) = MedidasFoco(completo = altura >= 320f, curto = altura < 230f, estado = altura >= 160f,
+    linhasTitulo = if (altura >= 250f) 2 else 1, cinco = largura >= 230f)
+
 private fun cores(context: Context): CoresWidget {
     val tema = context.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getInt("tema", 0)
     val escuro = when(tema) { 1 -> false; 2, 3 -> true; else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES }
+    return coresWidget(escuro)
+}
+internal fun coresWidget(escuro: Boolean): CoresWidget {
     return if (escuro) CoresWidget(R.drawable.widget_fundo_escuro, R.drawable.widget_cartao_escuro, Color(0xFFF2F3F6), Color(0xFFA7AFBD),
         Color(0xFF2B323D), Color(0xFF64D2FF), Color(0xFFFF8A80), Color(0xFFFFD60A), Color(0xFF30D158))
-    else CoresWidget(R.drawable.widget_fundo_claro, R.drawable.widget_cartao_claro, Color(0xFF171B23), Color(0xFF6C7583),
-        Color(0xFFECEFF4), Color(0xFF0A7AFF), Color(0xFFD70015), Color(0xFFB25000), Color(0xFF248A3D))
+    // As letras do widget são pequenas: cada cor tem pelo menos 4,5:1 sobre o fundo e sobre o cartão (SgeWidgetCoresTest).
+    else CoresWidget(R.drawable.widget_fundo_claro, R.drawable.widget_cartao_claro, Color(0xFF171B23), Color(0xFF636C7A),
+        Color(0xFFECEFF4), Color(0xFF0062CC), Color(0xFFD70015), Color(0xFFB25000), Color(0xFF1E7A35))
 }
 private fun estadoTexto(e: EstadoGrupo) = when(e) {
     EstadoGrupo.PENDENTE -> "Pendências"; EstadoGrupo.CONFERIR -> "A conferir"; EstadoGrupo.EM_DIA -> "Em dia"; else -> "Sem consulta"
@@ -196,15 +210,22 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                 ultimaConsultaWidget(recorte.flatMap { it.resultados }.distinctBy(::chaveResultado), LocalDateTime.now())
             }
             val size = LocalSize.current
+            val letra = context.resources.configuration.fontScale.coerceAtLeast(1f)
+            val medidas = medidasResumo(size.height.value / letra)
+            val foco = medidasFoco(size.width.value / letra, size.height.value / letra)
+            val curto = if (tipo == TipoWidget.FOCO) foco.curto else tipo == TipoWidget.RESUMO && medidas.curto
             val focoIndice = grupos.indexOfFirst { it.chave == SgeWidgetStore.foco(context, widgetId) }.coerceAtLeast(0)
             val ajustar = actionStartActivity(Intent(context, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             // Somente referências a shapes e vetores XML. Nenhum bitmap entra no RemoteViews.
-            Column(GlanceModifier.fillMaxSize().background(ImageProvider(c.fundo)).cornerRadius(32.dp).padding(13.dp)) {
+            Column(GlanceModifier.fillMaxSize().background(ImageProvider(c.fundo)).cornerRadius(32.dp).padding(horizontal = 13.dp, vertical = if (curto) 8.dp else 13.dp)) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(GlanceModifier.defaultWeight().clickable(abrir(context, config))) {
-                        Text(if (config.fonte == FontePainel.COORDENACAO) "SGE · ESCOLA" else "SGE · MEU DIÁRIO",
+                        // Estreito, o cartão em foco divide a linha com três botões: só cabe a posição.
+                        val estreito = tipo == TipoWidget.FOCO && size.width < 200.dp * letra && !protegida
+                        val posicao = "${if (grupos.isEmpty()) 0 else focoIndice + 1}/${grupos.size}"
+                        Text(if (estreito) "SGE" else if (config.fonte == FontePainel.COORDENACAO) "SGE · ESCOLA" else "SGE · MEU DIÁRIO",
                             style = TextStyle(color = ColorProvider(c.secundario), fontSize = 9.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                        Text(when(tipo) { TipoWidget.FOCO -> if (protegida) "Em foco" else "Em foco · ${if (grupos.isEmpty()) 0 else focoIndice + 1}/${grupos.size}"
+                        Text(when(tipo) { TipoWidget.FOCO -> if (protegida) "Em foco" else if (estreito) posicao else "Em foco · $posicao"
                             TipoWidget.RESUMO -> if (config.fonte == FontePainel.COORDENACAO) "Minha escola" else "Meu diário"; else -> tipo.titulo },
                             style = TextStyle(color = ColorProvider(c.texto), fontSize = if (size.width < 200.dp) 13.sp else 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                     }
@@ -217,12 +238,12 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                 }
                 if (!protegida) {
                     val avisos = listOfNotNull("Atualizando…".takeIf { ocupado },
-                        "Sessão expirada".takeIf { expirada }, "Cobertura parcial".takeIf { parcial })
-                    val data = ultima?.let { "Última consulta: $it" } ?: "Sem consulta com dados"
+                        "Sessão expirada".takeIf { expirada }, (if (curto) "Parcial" else "Cobertura parcial").takeIf { parcial })
+                    val data = ultima?.let { if (curto) it else "Última consulta: $it" } ?: "Sem consulta com dados"
                     Text((avisos + data).joinToString(" · "),
                         GlanceModifier.padding(top = 4.dp),
                         style = TextStyle(color = ColorProvider(if (expirada || parcial) c.conferir else c.secundario), fontSize = 9.sp),
-                        maxLines = 2)
+                        maxLines = if (curto) 1 else 2)
                 }
                 when {
                     protegida -> Column(GlanceModifier.fillMaxSize().clickable(abrir(context, config)).padding(top = 14.dp)) {
@@ -230,8 +251,9 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                         Text("Abra o app e confirme sua identidade.", style = TextStyle(color = ColorProvider(c.secundario), fontSize = 12.sp), maxLines = 3)
                     }
                     tipo == TipoWidget.RESUMO -> {
-                        AtalhosModulos(config, c, context)
-                        ResumoWidget(grupos, config, c, context, size.height < 180.dp)
+                        // Sem altura, os atalhos saem: colados nos números, pareciam o título deles e cortavam o texto de baixo.
+                        if (medidas.atalhos) AtalhosModulos(config, c, context)
+                        ResumoWidget(grupos, config, c, context, medidas)
                     }
                     grupos.isEmpty() -> Column(GlanceModifier.fillMaxSize().clickable(ajustar).padding(top = 14.dp)) {
                         Text(if (config.grupo.isNotBlank()) "Este recorte não está disponível na última consulta."
@@ -242,9 +264,10 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
                     tipo == TipoWidget.FOCO -> {
                         val indice = focoIndice
                         val grupo = grupos[indice]
-                        Column(GlanceModifier.defaultWeight().padding(top = 10.dp)) {
-                            CartaoWidget(grupo, SgeWidgetPrivacidade.titulo(grupo, indice, config.ocultarNomes, privacidade),
-                                config, c, context, compacto = size.height < 215.dp, privacidade = privacidade)
+                        val titulo = SgeWidgetPrivacidade.titulo(grupo, indice, config.ocultarNomes, privacidade)
+                        Column(GlanceModifier.defaultWeight().padding(top = if (foco.curto) 5.dp else 10.dp)) {
+                            if (foco.completo) CartaoWidget(grupo, titulo, config, c, context, compacto = false, privacidade = privacidade)
+                            else CartaoFocoCurto(grupo, titulo, config, c, context, foco, privacidade)
                         }
                     }
                     else -> {
@@ -293,6 +316,28 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
     }
 }
 
+/** O cartão em foco sem altura para tudo: estado e "feito" dividem uma linha, e os números vêm logo abaixo. */
+@Composable private fun CartaoFocoCurto(grupo: GrupoPendencias, titulo: String, config: ConfigWidget, c: CoresWidget, context: Context, medidas: MedidasFoco, privacidade: Boolean) {
+    val feito = grupo.chave in SgeResolvidas.ler(context)
+    Column(GlanceModifier.fillMaxWidth().background(ImageProvider(c.cartao)).cornerRadius(24.dp).clickable(abrir(context, config, grupo.chave))
+        .padding(horizontal = if (medidas.cinco) 14.dp else 10.dp, vertical = if (!medidas.estado) 5.dp else if (medidas.curto) 8.dp else 12.dp)) {
+        Text(titulo, GlanceModifier.fillMaxWidth(), style = TextStyle(color = ColorProvider(c.texto), fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = medidas.linhasTitulo)
+        val subtitulo = SgeWidgetPrivacidade.subtitulo(grupo, config.ocultarNomes, privacidade)
+        if (subtitulo != null && !medidas.curto) Text(subtitulo, style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp), maxLines = 1)
+        if (medidas.estado) Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
+            Text(if (feito) "Marcado como feito" else estadoTexto(grupo.estado), GlanceModifier.defaultWeight(),
+                style = TextStyle(color = ColorProvider(if (feito) c.ok else corEstado(grupo.estado, c)), fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            if (grupo.estado == EstadoGrupo.PENDENTE || feito) Text(if (feito) "☑ Desfazer" else if (medidas.cinco) "☐ Marcar como feito" else "☐ Feito",
+                GlanceModifier.padding(start = 6.dp).clickable(actionRunCallback<MarcarFeitoAction>(actionParametersOf(chaveGrupoKey to grupo.chave))),
+                style = TextStyle(color = ColorProvider(c.acento), fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+        }
+        Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
+            val nomes = if (medidas.cinco) listOf(0 to "Cont.", 1 to "Freq.", 2 to "Aula", 3 to "Curso", 4 to "PEI") else listOf(0 to "Cont.", 1 to "Freq.", 4 to "PEI")
+            for ((indice, nome) in nomes) ValorWidget(nome, grupo.modulos[indice], c, abrir(context, config, grupo.chave, indice), folga = if (medidas.cinco) 5.dp else 2.dp)
+        }
+    }
+}
+
 @Composable private fun AtalhosModulos(config: ConfigWidget, c: CoresWidget, context: Context, grupo: GrupoPendencias? = null) {
     val modulos = grupo?.modulos
     Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -305,32 +350,32 @@ open class SgeBaseWidget(private val tipo: TipoWidget) : GlanceAppWidget(R.layou
     }
 }
 
-@Composable private fun RowScope.ValorWidget(nome: String, m: ResumoModulo, c: CoresWidget, acao: Action) {
-    Column(GlanceModifier.defaultWeight().clickable(acao).padding(end = 5.dp)) {
+@Composable private fun RowScope.ValorWidget(nome: String, m: ResumoModulo, c: CoresWidget, acao: Action, folga: Dp = 5.dp) {
+    Column(GlanceModifier.defaultWeight().clickable(acao).padding(end = folga)) {
         Text(nome, style = TextStyle(color = ColorProvider(c.secundario), fontSize = 9.sp), maxLines = 1)
         Text(m.valor(), style = TextStyle(color = ColorProvider(if ((m.quantidade ?: 0) > 0) c.pendente else if (!m.completa) c.conferir else c.texto),
             fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
 
-@Composable private fun ColumnScope.ResumoWidget(grupos: List<GrupoPendencias>, config: ConfigWidget, c: CoresWidget, context: Context, compacto: Boolean) {
+@Composable private fun ColumnScope.ResumoWidget(grupos: List<GrupoPendencias>, config: ConfigWidget, c: CoresWidget, context: Context, medidas: MedidasResumo) {
     val rs = grupos.flatMap { it.resultados }.distinctBy(::chaveResultado)
     val turmas = SgeDashboard.agrupar(rs, Agrupamento.TURMA)
     val semConsulta = if (config.fonte == FontePainel.COORDENACAO && config.grupo.isBlank()) SgeWidgetStore.conhecidas(context).count { (id, _) -> turmas.none { id in it.turmaIds } } else 0
-    Column(GlanceModifier.defaultWeight().fillMaxWidth().padding(top = 13.dp).clickable(abrir(context, config, config.grupo))) {
+    Column(GlanceModifier.defaultWeight().fillMaxWidth().padding(top = if (medidas.minimo) 0.dp else if (medidas.curto) 4.dp else if (medidas.emDia) 13.dp else 8.dp).clickable(abrir(context, config, config.grupo))) {
         if (turmas.isEmpty() && semConsulta == 0) Text("Atualize o painel para ver seu resumo.", style = TextStyle(color = ColorProvider(c.secundario), fontSize = 12.sp), maxLines = 3)
         else {
             Row(GlanceModifier.fillMaxWidth()) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(turmas.count { it.estado == EstadoGrupo.PENDENTE }.toString(), style = TextStyle(color = ColorProvider(c.pendente), fontSize = if (compacto) 29.sp else 36.sp, fontWeight = FontWeight.Bold))
-                    Text("turmas pendentes", style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp), maxLines = 2)
+                    Text(turmas.count { it.estado == EstadoGrupo.PENDENTE }.toString(), style = TextStyle(color = ColorProvider(c.pendente), fontSize = medidas.numero.sp, fontWeight = FontWeight.Bold))
+                    Text(if (medidas.minimo) "pendentes" else "turmas pendentes", style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp), maxLines = 2)
                 }
                 Column(GlanceModifier.defaultWeight()) {
-                    Text((turmas.count { it.exigeConferencia } + semConsulta).toString(), style = TextStyle(color = ColorProvider(c.conferir), fontSize = if (compacto) 29.sp else 36.sp, fontWeight = FontWeight.Bold))
+                    Text((turmas.count { it.exigeConferencia } + semConsulta).toString(), style = TextStyle(color = ColorProvider(c.conferir), fontSize = medidas.numero.sp, fontWeight = FontWeight.Bold))
                     Text("a conferir", style = TextStyle(color = ColorProvider(c.secundario), fontSize = 10.sp))
                 }
             }
-            if (!compacto && !config.soAtencao) Text("${contarSge(turmas.count { it.estado == EstadoGrupo.EM_DIA }, "turma", "turmas")} com todos os módulos em dia", GlanceModifier.padding(top = 10.dp),
+            if (medidas.emDia && !config.soAtencao) Text("${contarSge(turmas.count { it.estado == EstadoGrupo.EM_DIA }, "turma", "turmas")} com todos os módulos em dia", GlanceModifier.padding(top = 10.dp),
                 style = TextStyle(color = ColorProvider(c.ok), fontSize = 11.sp), maxLines = 2)
         }
     }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload, RefreshCcw, Bell, Palette, CalendarDays, School, HardDrive, UserRound, Users } from 'lucide-react';
+import { FileSpreadsheet, FileText, FolderOpen, LogOut, Trash2, Info, TrendingDown, TrendingUp, RefreshCw, Cloud, CloudUpload, CloudDownload, RefreshCcw, Bell, Palette, CalendarDays, School, HardDrive, KeyRound, UserRound, Users } from 'lucide-react';
 import { referenciaSemanal, diferencas } from '../lib/comparacao.mjs';
 import CartaoTurma from '../components/CartaoTurma';
 import { GradeResumo } from '../components/CardsTopo';
@@ -11,6 +11,7 @@ import Parabens, { marcarPendente } from '../components/Parabens';
 import ColunaHoje from '../components/ColunaHoje';
 import CentralDeAjuda from './Ajuda';
 import { pedirConfirmacao } from '../components/Confirmacao';
+import { CriarSenhaBackup, AbrirBackup } from '../components/SenhaBackup';
 
 const PESO = { pendente: 0, erro: 1, 'em-dia': 2 };
 const ordenar = (lista) => [...lista].sort((a, b) => PESO[a.status] - PESO[b.status]
@@ -500,9 +501,10 @@ const RotuloCtx = createContext('');
 function Linha({ titulo, texto, children }) {
   return (
     <RotuloCtx.Provider value={titulo}>
-    <div className="flex items-center justify-between gap-6 px-4 py-3.5">
-      <div><p className="font-medium">{titulo}</p>{texto && <p className="text-sm text-tinta-suave">{texto}</p>}</div>
-      <div className="shrink-0">{children}</div>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3.5">
+      {/* Sem espaço ao lado do texto (janela estreita, vários botões), os botões descem. */}
+      <div className="min-w-52 flex-1"><p className="font-medium">{titulo}</p>{texto && <p className="text-sm text-tinta-suave">{texto}</p>}</div>
+      <div className="ml-auto max-w-full shrink-0">{children}</div>
     </div>
     </RotuloCtx.Provider>
   );
@@ -531,14 +533,28 @@ function BackupNuvem({ c, mudar }) {
   const [n, setN] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [janela, setJanela] = useState(null); // { tipo: 'criar' | 'abrir', erro }
   useEffect(() => { sge.nuvemStatus().then(setN); }, []);
-  const rodar = async (fn, ok) => {
+  /** `aoFalhar` devolve true quando já mostrou o erro em outro lugar (dentro da janela da senha). */
+  const rodar = async (fn, ok, aoFalhar) => {
     setOcupado(true); setAviso(null);
     const r = await fn();
-    if (r?.ok === false) setAviso({ ok: false, texto: r.mensagem });
-    else { setAviso(ok ? { ok: true, texto: ok(r) } : null); }
+    if (r?.ok !== false) { setJanela(null); setAviso(ok ? { ok: true, texto: ok(r) } : null); }
+    else if (!aoFalhar?.(r)) setAviso({ ok: false, texto: r.mensagem });
     setN(await sge.nuvemStatus());
     setOcupado(false);
+  };
+  const restaurar = (senha) => rodar(() => sge.nuvemRestaurar(senha), () => 'Dados restaurados e unidos aos deste computador.', (r) => {
+    if (!senha && !['pede-senha', 'senha-errada'].includes(r.codigo)) return false;
+    setJanela({ tipo: 'abrir', erro: r.codigo === 'pede-senha' ? '' : r.mensagem });
+    return true;
+  });
+  const criarSenha = (senha) => rodar(() => sge.nuvemDefinirSenha(senha), (r) => (r.antigaApagada === false
+    ? 'Backup enviado com senha, mas a cópia anterior continua no Drive. Clique em Enviar agora mais tarde para apagá-la.'
+    : 'Backup enviado com senha. A cópia anterior foi apagada do Drive.'), (r) => { setJanela({ tipo: 'criar', erro: r.mensagem }); return true; });
+  const retirarSenha = async () => {
+    if (!(await pedirConfirmacao({ titulo: 'Retirar a senha do backup?', texto: 'A cópia no Drive será trocada por uma sem senha, que abre para quem entrar na sua conta Google.', sim: 'Retirar a senha', perigo: true }))) return;
+    rodar(() => sge.nuvemRetirarSenha(), () => 'Backup enviado sem senha.');
   };
   if (!n) return null;
   const quando = n.ultimoBackup ? new Date(n.ultimoBackup).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'ainda não enviado';
@@ -554,17 +570,34 @@ function BackupNuvem({ c, mudar }) {
         <>
           <Linha titulo={`Conectado${n.email ? `: ${n.email}` : ''}`} texto={`Último backup: ${quando}.`}>
             <div className="flex flex-wrap justify-end gap-2">
-              <Botao icone={CloudUpload} disabled={ocupado} onClick={() => rodar(() => sge.nuvemEnviar(), () => 'Backup enviado.')}>Enviar agora</Botao>
-              <Botao icone={CloudDownload} disabled={ocupado} onClick={() => rodar(() => sge.nuvemRestaurar(), () => 'Dados restaurados e unidos aos deste computador.')}>Restaurar</Botao>
+              <Botao icone={CloudUpload} disabled={ocupado} onClick={() => rodar(() => sge.nuvemEnviar(), () => (n.comSenha ? 'Backup enviado com senha.' : 'Backup enviado.'))}>Enviar agora</Botao>
+              <Botao icone={CloudDownload} disabled={ocupado} onClick={() => restaurar()}>Restaurar</Botao>
               <Botao icone={LogOut} perigo disabled={ocupado} onClick={() => rodar(() => sge.nuvemSair(), () => 'Desconectado do Google Drive.')}>Sair</Botao>
             </div>
           </Linha>
+          {n.senhaPendente ? (
+            <Linha titulo="O envio está parado" texto="A cópia no Drive tem uma senha que este computador não conhece. Digite essa senha para continuar, ou crie outra e troque a cópia pela deste computador.">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Botao icone={KeyRound} disabled={ocupado} onClick={() => setJanela({ tipo: 'abrir', erro: '' })}>Digitar a senha</Botao>
+                <Botao disabled={ocupado} onClick={() => setJanela({ tipo: 'criar', erro: '' })}>Criar outra</Botao>
+              </div>
+            </Linha>
+          ) : (
+            <Linha titulo="Senha do backup" texto={n.comSenha ? 'A cópia no Drive só abre com a senha. Os envios deste computador já saem protegidos.' : 'Com senha, nem quem entrar na sua conta Google consegue ler a cópia.'}>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Botao icone={KeyRound} disabled={ocupado} onClick={() => setJanela({ tipo: 'criar', erro: '' })}>{n.comSenha ? 'Trocar a senha' : 'Criar senha'}</Botao>
+                {n.comSenha && <Botao perigo disabled={ocupado} onClick={retirarSenha}>Retirar</Botao>}
+              </div>
+            </Linha>
+          )}
           <Linha titulo="Enviar automaticamente" texto="Depois de cada leitura do SGE (no máximo a cada 5 minutos).">
             <Chave ligada={c.nuvemAuto} aoMudar={(v) => mudar({ nuvemAuto: v })} />
           </Linha>
         </>
       )}
       {aviso && <p role="status" className={`mx-4 mb-3 rounded-2xl px-4 py-3 text-sm ${aviso.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900'}`}>{aviso.texto}</p>}
+      {janela?.tipo === 'criar' && <CriarSenhaBackup troca={n.comSenha || n.senhaPendente} ocupado={ocupado} erro={janela.erro} aoCriar={criarSenha} aoCancelar={() => setJanela(null)} />}
+      {janela?.tipo === 'abrir' && <AbrirBackup ocupado={ocupado} erro={janela.erro} aoAbrir={restaurar} aoCancelar={() => setJanela(null)} />}
     </Grupo>
   );
 }

@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 package br.to.seduc.sgediariowidget
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,12 +19,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -55,9 +58,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -167,7 +173,7 @@ internal fun PuxarParaAtualizar(ativo: Boolean, carregando: Boolean, aoAtualizar
     PullToRefreshBox(
         isRefreshing = puxado, onRefresh = { puxado = true; aoAtualizar() }, modifier = Modifier.fillMaxSize(), state = estado,
         enabled = ativo && !carregando && !puxado,
-        indicator = { PullToRefreshDefaults.LoadingIndicator(state = estado, isRefreshing = puxado, modifier = Modifier.align(Alignment.TopCenter)) },
+        indicator = { PullToRefreshDefaults.LoadingIndicator(state = estado, isRefreshing = puxado, modifier = Modifier.align(Alignment.TopCenter).padding(top = LocalEspacoTopo.current)) },
         content = conteudo)
 }
 
@@ -203,7 +209,7 @@ internal fun BotaoDividido(icone: ImageVector, descricao: String, ocupado: Boole
                 }, enabled = !ocupado, shapes = SplitButtonDefaults.trailingButtonShapesFor(altura), contentPadding = PaddingValues(horizontal = 16.dp)) {
                     Icon(SgeIcons.Chevron, null, Modifier.size(15.dp).graphicsLayer { rotationZ = giro })
                 }
-                DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+                MenuVidro(aberto, { aberto = false }) {
                     opcoes.forEach { o ->
                         DropdownMenuItem(text = { Text(o.rotulo) }, leadingIcon = { Icon(o.icone, null, Modifier.size(19.dp)) }, onClick = { aberto = false; o.aoClicar() })
                     }
@@ -215,9 +221,10 @@ internal fun BotaoDividido(icone: ImageVector, descricao: String, ocupado: Boole
 /**
  * Botão + que se abre nas ações da aba. Substitui a grade de atalhos do painel.
  * Tocar fora ou voltar fecha o menu; a tela por trás escurece para as ações ficarem em primeiro plano.
+ * Com [fundo], o botão é de vidro tingido; aberto, volta à cor cheia.
  */
 @Composable
-internal fun BoxScope.MenuAcoes(acoes: List<AcaoSge>) {
+internal fun BoxScope.MenuAcoes(acoes: List<AcaoSge>, fundo: FundoVidro? = null) {
     if (acoes.isEmpty()) return
     var aberto by rememberSaveable { mutableStateOf(false) }
     BackHandler(aberto) { aberto = false }
@@ -225,14 +232,24 @@ internal fun BoxScope.MenuAcoes(acoes: List<AcaoSge>) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Fechar ações") { aberto = false })
     }
-    FloatingActionButtonMenu(expanded = aberto, modifier = Modifier.align(Alignment.BottomEnd), button = {
-        ToggleFloatingActionButton(aberto, { aberto = it }, Modifier.semantics {
+    val fechada = MaterialTheme.colorScheme.primaryContainer
+    val aberta = MaterialTheme.colorScheme.primary
+    val abertura by animateFloatAsState(if (aberto) 1f else 0f, SgeMotion.mola(), label = "vidroBotao")
+    val vidro = if (fundo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.vidroReal(fundo,
+        { lerp(16.dp, 28.dp, abertura.coerceIn(0f, 1f)) }, { lerp(fechada.copy(alpha = .46f), aberta, abertura.coerceIn(0f, 1f)) }) else null
+    FloatingActionButtonMenu(expanded = aberto, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = LocalEspacoDock.current), button = {
+        val descricao = Modifier.semantics {
             contentDescription = if (aberto) "Fechar ações" else "Mais ações"
             stateDescription = if (aberto) "Aberto" else "Fechado"
-        }) {
-            Icon(if (checkedProgress > .5f) SgeIcons.Close else SgeIcons.Plus, null, Modifier.size(24.dp),
-                tint = if (checkedProgress > .5f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
         }
+        val icone = @Composable { progresso: Float ->
+            Icon(if (progresso > .5f) SgeIcons.Close else SgeIcons.Plus, null, Modifier.size(24.dp),
+                tint = if (progresso > .5f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        // O botão do Material pinta a própria sombra, que apareceria dentro do vidro.
+        if (vidro != null) Box(vidro.size(56.dp).clip(RoundedCornerShape(if (aberto) 28.dp else 16.dp))
+            .toggleable(aberto, role = Role.Button) { aberto = it }.then(descricao), Alignment.Center) { icone(abertura) }
+        else ToggleFloatingActionButton(aberto, { aberto = it }, descricao) { icone(checkedProgress) }
     }) {
         acoes.forEach { a ->
             FloatingActionButtonMenuItem({ aberto = false; a.aoClicar() }, { Text(a.rotulo) }, { Icon(a.icone, null, Modifier.size(22.dp)) },

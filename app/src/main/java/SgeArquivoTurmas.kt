@@ -44,17 +44,18 @@ object SgeArquivoTurmas {
         }
     }
 
-    fun cifrar(csv: String, senha: CharArray): ByteArray {
+    /** [formato] e [conteudo] mudam só no backup com senha ([SgeBackupSenha]), que usa a mesma cifra. */
+    fun cifrar(csv: String, senha: CharArray, formato: String = FORMATO, conteudo: String = "csv-numero-nome-turma"): ByteArray {
         require(senha.size >= SENHA_MINIMA) { "A senha precisa de pelo menos $SENHA_MINIMA caracteres." }
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
         val cabecalho = JSONObject()
-            .put("formato", FORMATO).put("versao", VERSAO)
+            .put("formato", formato).put("versao", VERSAO)
             .put("kdf", "PBKDF2-HMAC-SHA256").put("iteracoes", ITERACOES)
             .put("cifra", "AES-256-GCM")
             .put("salt", Base64.getEncoder().encodeToString(salt))
             .put("iv", Base64.getEncoder().encodeToString(iv))
-            .put("conteudo", "csv-numero-nome-turma")
+            .put("conteudo", conteudo)
             .toString()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, derivar(senha, salt, ITERACOES), GCMParameterSpec(TAG_BITS, iv))
@@ -63,15 +64,15 @@ object SgeArquivoTurmas {
             cipher.doFinal(csv.toByteArray(Charsets.UTF_8))
     }
 
-    /** Devolve o CSV em claro. Senha errada e adulteração caem em [SenhaIncorreta] (o GCM não distingue). */
-    fun decifrar(arquivo: ByteArray, senha: CharArray): String {
+    /** Devolve o conteúdo em claro. Senha errada e adulteração caem em [SenhaIncorreta] (o GCM não distingue). */
+    fun decifrar(arquivo: ByteArray, senha: CharArray, formato: String = FORMATO): String {
         if (arquivo.size > LIMITE_BYTES) throw FormatoInvalido("Arquivo maior que o limite permitido.")
         val quebra = arquivo.indexOf('\n'.code.toByte())
         if (quebra <= 0 || quebra == arquivo.lastIndex) throw FormatoInvalido("Arquivo sem cabeçalho do formato.")
         val cabecalhoBytes = arquivo.copyOfRange(0, quebra)
         val cabecalho = runCatching { JSONObject(cabecalhoBytes.toString(Charsets.UTF_8)) }
             .getOrElse { throw FormatoInvalido("Cabeçalho ilegível.") }
-        if (cabecalho.optString("formato") != FORMATO) throw FormatoInvalido("Não é um arquivo de turmas cifrado do SGE.")
+        if (cabecalho.optString("formato") != formato) throw FormatoInvalido("Não é o arquivo cifrado do SGE esperado aqui.")
         if (cabecalho.optInt("versao", -1) != VERSAO) throw FormatoInvalido("Versão do formato não suportada.")
         if (cabecalho.optString("kdf") != "PBKDF2-HMAC-SHA256" || cabecalho.optString("cifra") != "AES-256-GCM")
             throw FormatoInvalido("Algoritmos não suportados neste arquivo.")

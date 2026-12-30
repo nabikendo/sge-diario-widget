@@ -16,7 +16,7 @@ export const PERGUNTAS = [
   ['O que é "Aula sem descrição"?', 'Uma aula com conteúdo registrado cujo campo Atividades/Observações (ou Descrição, no Projeto Integrador) está vazio ou tem menos de 4 letras. Dá para desligar em Configurações › Geral.'],
   ['O que é "Habilidade fora do plano"?', 'Um aviso, que não entra no total: a habilidade usada no conteúdo não está no plano de aula do mesmo período. Serve para você conferir se o plano e o diário falam da mesma coisa.'],
   ['A sessão do SGE expirou.', 'O app avisa e pede para entrar de novo. Clique em Entrar no SGE (ou em Trocar de conta, no topo, para usar outra) e faça o login na página do SGE.'],
-  ['Onde ficam os meus dados?', 'Neste computador. O backup no Google Drive só acontece se você ligar, em Configurações › Conta e dados. Dá para apagar tudo no mesmo lugar. Nada é gravado no SGE.'],
+  ['Onde ficam os meus dados?', 'Neste computador. O backup no Google Drive só acontece se você ligar, em Configurações › Conta e dados; ali também dá para protegê-lo com senha. Dá para apagar tudo no mesmo lugar. Nada é gravado no SGE.'],
   ['Como atualizo o app?', 'No Windows e no Linux, ele se atualiza sozinho e instala ao fechar. No Mac, baixe o .dmg novo na página de versões e substitua o app em Aplicativos.'],
 ];
 

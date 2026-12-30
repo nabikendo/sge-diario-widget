@@ -90,6 +90,13 @@ object SgeNovidades {
     const val CHAVE = "ui_ultima_versao_vista"
     /** Notas por versão; a chave é o versionName exato. Versão sem nota usa o texto genérico. */
     val notas = mapOf(
+        "2.28.0" to listOf(
+            "Vidro de verdade na barra, no topo e nos menus (Android 13 ou mais novo).",
+            "Backup com senha, em arquivo ou no Google Drive.",
+            "Ao sair, o app avisa quando o SGE também encerra a sessão.",
+            "Widgets mais fáceis de ler.",
+            "Usa em mais de um computador? Atualize todos antes de criar a senha.",
+        ),
         "2.26.0" to listOf(
             "Puxar a tela para baixo sincroniza o painel.",
             "Chave de ligar com ✓ nos ajustes.",
@@ -296,8 +303,8 @@ fun TelaPrivacidadeSimples(abrir: (String) -> Unit) {
         CartaoPadrao("O essencial") {
             Text("• A senha fica na página de login do SGE; o app não a lê nem a guarda, e a sessão nunca sai deste aparelho.", style = MaterialTheme.typography.bodyMedium)
             Text("• Painéis, listas de estudantes e lançamentos ficam só neste aparelho. Sem anúncios e sem estatísticas de uso.", style = MaterialTheme.typography.bodyMedium)
-            Text("• O backup (arquivo ou Drive) só sai se você pedir, e não leva senha, sessão nem diagnóstico.", style = MaterialTheme.typography.bodyMedium)
-            Text("• Diagnóstico e feedback não contêm nome de estudante. Relatórios só saem quando você toca em compartilhar.", style = MaterialTheme.typography.bodyMedium)
+            Text("• O backup (arquivo ou Drive) só sai se você pedir, pode ser protegido com uma senha sua e não leva senha do SGE, sessão nem diagnóstico.", style = MaterialTheme.typography.bodyMedium)
+            Text("• Diagnóstico e feedback não contêm nome de estudante. Relatórios só saem quando você toca em compartilhar, e a cópia deles neste aparelho é apagada depois de uns 30 minutos.", style = MaterialTheme.typography.bodyMedium)
             Text("• Apagar tudo: Ajustes → Conta e dados → Apagar dados locais. Desinstalar também apaga.", style = MaterialTheme.typography.bodyMedium)
         }
         CartaoPadrao("Texto completo") {

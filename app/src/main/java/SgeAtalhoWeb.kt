@@ -62,7 +62,7 @@ object SgeAtalhoWeb {
 
     fun abrir(web: WebView, base: String, a: AtalhoSge) {
         val url = web.url
-        if (url != null && url.startsWith(base) && !url.contains("/Acesso/Entrar", true)) {
+        if (SgeNavegacao.ehSge(url) && !SgeWebComputador.ehLogin(url)) {
             aguardandoCarga = null; executar(web, a)
         } else {
             aguardandoCarga = a; expira = System.currentTimeMillis() + 60_000L; web.loadUrl("$base/")
