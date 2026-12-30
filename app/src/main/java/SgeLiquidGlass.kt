@@ -64,7 +64,8 @@ internal fun Modifier.vidro(forma: Shape, escuro: Boolean, elevacao: Dp = 16.dp,
         if (escuro) listOf(Color(0xFF303034).copy(alpha = if (opaco) 1f else .88f), Color(0xFF151517).copy(alpha = if (opaco) 1f else .94f))
         else listOf(Color.White.copy(alpha = if (opaco) 1f else .94f), Color(0xFFEFF1F4).copy(alpha = if (opaco) 1f else .88f))))
     .border(1.dp, Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = if (escuro) .30f else .95f), Color.White.copy(alpha = if (escuro) .05f else .28f))), forma)
+        if (opaco && !escuro) listOf(Color(0xFFD5DAE1), Color(0xFFB4BCC8)) // branco sobre cartão branco: o contorno separa a dock do que passa por baixo
+        else listOf(Color.White.copy(alpha = if (escuro) .30f else .95f), Color.White.copy(alpha = if (escuro) .05f else .28f))), forma)
 
 /** Altura da dock com as margens. As listas deixam esse espaço no fim, porque a dock flutua por cima delas. */
 @Composable
