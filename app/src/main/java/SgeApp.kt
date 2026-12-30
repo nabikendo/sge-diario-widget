@@ -39,7 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.to.seduc.sgediariowidget.data.*
 import br.to.seduc.sgediariowidget.widget.TipoWidget
 
-data class PedidoWidget(val fonte: FontePainel, val por: Agrupamento, val grupo: String, val evento: Long = System.nanoTime(), val modulo: Int = -1)
+data class PedidoWidget(val fonte: FontePainel, val por: Agrupamento, val grupo: String, val evento: Long = System.nanoTime(), val modulo: Int = -1, val pagina: String? = null)
 private data class RotaSge(val aba: Int, val pagina: String?, val grupo: GrupoPendencias?, val fonte: FontePainel)
 
 /** Turma → disciplinas em que o professor do grupo leciona (vínculos já lidos do horário). */
@@ -137,7 +137,8 @@ fun AppDiario(
         pedido?.let { p ->
             aba = if (p.fonte == FontePainel.COORDENACAO) 1 else 0
             if (aba == 1) porCoord = p.por else porPessoal = if (p.por == Agrupamento.PROFESSOR) Agrupamento.TURMA else p.por
-            pagina = null
+            // Deep link do ecossistema só navega (lista fechada); coordenação segue protegida.
+            pagina = p.pagina?.takeIf { it in setOf("lancamento", "chamada") }
             fonteDetalhe = p.fonte
             origemDetalhe = null
             moduloDetalhe = p.modulo

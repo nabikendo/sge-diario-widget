@@ -59,3 +59,31 @@ object SgeWidgetStore {
         return gs.filter { (config.grupo.isBlank() || it.chave == config.grupo) && (!config.soAtencao || it.estado != EstadoGrupo.EM_DIA) }
     }
 }
+
+/**
+ * Privacidade nos widgets (todos os 6 tipos usam o mesmo cartão): "ocultar nomes" do widget
+ * sempre vence e troca o título por "Recorte N" sem subtítulo; o modo privacidade global do
+ * app (iniciais) também vale aqui, igual às telas — antes o widget mostrava o nome completo
+ * do professor mesmo com a privacidade ligada, inclusive em aparelho compartilhado.
+ */
+object SgeWidgetPrivacidade {
+    fun titulo(grupo: GrupoPendencias, indice: Int, ocultarNomes: Boolean, privacidade: Boolean): String = when {
+        ocultarNomes -> "Recorte ${indice + 1}"
+        privacidade && grupo.chave.startsWith("professor:") &&
+            grupo.titulo != "Docência compartilhada" && grupo.titulo != "Professor não identificado" ->
+            SgePrivacidade.iniciais(grupo.titulo)
+        else -> grupo.titulo
+    }
+
+    fun subtitulo(grupo: GrupoPendencias, ocultarNomes: Boolean, privacidade: Boolean): String? = when {
+        ocultarNomes -> null
+        privacidade && grupo.chave.startsWith("professor:") && grupo.titulo == "Docência compartilhada" ->
+            grupo.subtitulo.split(" · ").joinToString(" · ") { SgePrivacidade.iniciais(it) }
+        else -> grupo.subtitulo
+    }
+
+    /** Modo privacidade global lido direto da preferência (o widget não carrega o SgeUi). */
+    fun privacidadeGlobal(context: Context): Boolean =
+        context.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("ui_privacidade", false)
+}

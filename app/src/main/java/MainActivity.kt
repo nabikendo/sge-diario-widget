@@ -186,6 +186,12 @@ class MainActivity : FragmentActivity() {
         protecao = CoordProtecao(this)
         atualizador = SgeAtualizador(this)
         val prefs = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE)
+        // Dados de estudantes cifrados em repouso: migra o que ainda estiver em claro
+        // (idempotente) e avisa se algo não pôde ser cifrado/decifrado, sem apagar nada.
+        runCatching { SgeCifraLocal.migrar(this) }
+        if (SgeCifraLocal.aviso(this)) android.os.Handler(android.os.Looper.getMainLooper()).post {
+            aviso("Alguns dados cifrados de estudantes não puderam ser lidos neste aparelho. Nada foi apagado; se persistir, apague os dados locais em Ajustes e sincronize de novo.")
+        }
         SgeSyncWorker.agendarPeriodico(this)
         SgeNoturnoWorker.agendar(this, prefs.getBoolean("coord_noturna", false))
         LembreteWorker.agendar(this, prefs.getBoolean("lembrete", false))
@@ -763,6 +769,21 @@ class MainActivity : FragmentActivity() {
         exportarPdf(g, if (escola) FontePainel.COORDENACAO else FontePainel.PESSOAL)
     }
     private fun receberDestino(intent: Intent?) {
+        // Deep link do ecossistema (Synand): sge-diario://abrir/<destino>. Só navegação,
+        // lista fechada em SgePonte.destinos; nunca sincroniza nem lança chamada.
+        val uri = intent?.data
+        SgePonte.destinoDe(uri?.scheme, uri?.host, uri?.path)?.let { destino ->
+            intent?.data = null
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                pedidoWidget.value = when (destino) {
+                    "coordenacao" -> PedidoWidget(FontePainel.COORDENACAO, Agrupamento.TURMA, "")
+                    "lancar-aula" -> PedidoWidget(FontePainel.PESSOAL, Agrupamento.TURMA, "", pagina = "lancamento")
+                    "chamada" -> PedidoWidget(FontePainel.PESSOAL, Agrupamento.TURMA, "", pagina = "chamada")
+                    else -> PedidoWidget(FontePainel.PESSOAL, Agrupamento.TURMA, "")
+                }
+            }
+            return
+        }
         intent?.getStringExtra("sge_atalho")?.let { a ->
             intent?.removeExtra("sge_atalho")
             android.os.Handler(android.os.Looper.getMainLooper()).post {

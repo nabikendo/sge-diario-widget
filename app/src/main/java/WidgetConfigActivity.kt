@@ -128,8 +128,10 @@ private fun TelaConfig(tipo: TipoWidget, inicial: ConfigWidget, salvando: Boolea
             items(grupos.filter { normalizarSge(it.titulo + " " + it.subtitulo).contains(normalizarSge(busca)) }, key = { it.chave }) { g ->
                 Row(Modifier.fillMaxWidth().linhaOpcao(grupo == g.chave) { grupo = g.chave }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(grupo == g.chave, null)
-                    Column { Text(g.titulo, style = MaterialTheme.typography.bodyMedium)
-                        Text(g.subtitulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    // Modo privacidade global também vale aqui: professor só com iniciais.
+                    val privacidade = SgeWidgetPrivacidade.privacidadeGlobal(context)
+                    Column { Text(SgeWidgetPrivacidade.titulo(g, 0, false, privacidade), style = MaterialTheme.typography.bodyMedium)
+                        Text(SgeWidgetPrivacidade.subtitulo(g, false, privacidade).orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             if (grupos.isEmpty()) item { Text("Ainda não há dados para este agrupamento. Você pode adicionar o widget e atualizar o painel depois.",

@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Ponte do ecossistema (Synand): só apps assinados com a mesma chave leem o resumo
+         título+contagens. Ver docs/ponte-ecossistema.md. -->
+    <permission android:name="br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA"
+        android:protectionLevel="signature" />
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
@@ -24,6 +29,10 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/arquivos_compartilhados" />
         </provider>
 
+        <provider android:name=".SgePonteProvider" android:authorities="${applicationId}.ponte"
+            android:exported="true" android:grantUriPermissions="false"
+            android:readPermission="br.to.seduc.sgediariowidget.permission.PONTE_ECOSSISTEMA" />
+
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
@@ -32,6 +41,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Deep links de navegação do ecossistema: sge-diario://abrir/diario,
+                 /lancar-aula, /chamada, /coordenacao. Só abrem telas. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sge-diario" android:host="abrir" />
             </intent-filter>
         </activity>
 
