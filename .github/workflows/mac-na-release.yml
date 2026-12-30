@@ -41,7 +41,7 @@ jobs:
         working-directory: desktop-next
         run: |
           npm version "$SGE_VERSAO" --no-git-tag-version --allow-same-version
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm test
           npm run build:mac
         env:

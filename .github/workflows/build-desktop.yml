@@ -17,7 +17,7 @@ jobs:
           node-version: '22'
       - name: Instalar dependências
         working-directory: desktop-next
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Instalar o navegador do teste
         working-directory: desktop-next
         run: npx playwright install --with-deps chromium
@@ -36,7 +36,7 @@ jobs:
         run: |
           $versao = (Get-Content ../release/versao.txt -Raw).Trim()
           npm version "$versao" --no-git-tag-version --allow-same-version
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Testar leitura do SGE
         working-directory: desktop-next
         run: npm test
@@ -70,7 +70,7 @@ jobs:
         working-directory: desktop-next
         run: |
           npm version "$(tr -d '[:space:]' < ../release/versao.txt)" --no-git-tag-version --allow-same-version
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Testar leitura do SGE
         working-directory: desktop-next
         run: npm test
@@ -101,7 +101,7 @@ jobs:
         working-directory: desktop-next
         run: |
           npm version "$(tr -d '[:space:]' < ../release/versao.txt)" --no-git-tag-version --allow-same-version
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Testar leitura do SGE
         working-directory: desktop-next
         run: npm test
