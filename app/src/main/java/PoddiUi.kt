@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -140,14 +139,14 @@ fun HeroResumo(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("$emDia de ${contarSge(totalTurmas, "turma", "turmas")} em dia", style = MaterialTheme.typography.labelLarge, color = TintaMenta)
-                        BarraSegmentada(progresso, Modifier.fillMaxWidth(), segmentos = 20, altura = 12.dp, cor = TintaMenta, trilho = TintaMenta.copy(alpha = .14f))
+                        BarraOndulada(progresso, Modifier.fillMaxWidth(), ativo = false, cor = TintaMenta, trilho = TintaMenta.copy(alpha = .14f))
                         Text("${contarSge(consultadas, "consultada", "consultadas")}${if (coberturaParcial) " (*)" else ""}",
                             style = MaterialTheme.typography.labelSmall, color = TintaMentaSuave)
                     }
                     Surface(onClick = aoAtualizar, enabled = podeAtualizar, shape = CircleShape, color = Color.White,
                         modifier = Modifier.semantics { contentDescription = descricaoAcao }) {
                         Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                            if (carregando) CircularProgressIndicator(Modifier.size(22.dp), color = TintaMenta, strokeWidth = 2.5.dp)
+                            if (carregando) CarregandoFormas(cor = TintaMenta)
                             else Icon(SgeIcons.Refresh, null, Modifier.size(22.dp), tint = TintaMenta)
                         }
                     }

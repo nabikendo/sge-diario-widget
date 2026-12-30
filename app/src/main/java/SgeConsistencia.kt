@@ -52,7 +52,9 @@ data class Inconsistencia(
 
 data class ConsistenciaTurma(
     val id: String, val nome: String, val itens: List<Inconsistencia> = emptyList(),
-    val componentes: Int = 0, val falhas: List<String> = emptyList(), val erro: String? = null, val atualizadoMs: Long = 0L
+    val componentes: Int = 0, val falhas: List<String> = emptyList(), val erro: String? = null, val atualizadoMs: Long = 0L,
+    /** Quem está faltando muito; null = verificação feita por uma versão do app que ainda não olhava isso. */
+    val faltosos: List<Faltoso>? = null
 )
 
 data class PainelConsistencia(
@@ -173,7 +175,7 @@ object SgeConsistenciaStore {
             .put("bims", JSONArray().also { a -> p.bimestres.forEach { b -> a.put(JSONObject().put("n", b.numero).put("i", b.inicio.toString()).put("f", b.fim.toString())) } })
             .put("turmas", JSONArray().also { a -> p.turmas.forEach { t ->
                 a.put(JSONObject().put("id", t.id).put("nome", t.nome).put("comp", t.componentes).put("erro", t.erro ?: JSONObject.NULL)
-                    .put("ms", t.atualizadoMs).put("falhas", JSONArray(t.falhas))
+                    .put("ms", t.atualizadoMs).put("falhas", JSONArray(t.falhas)).put("faltosos", t.faltosos?.let { Faltoso.lista(it) } ?: JSONObject.NULL)
                     .put("itens", JSONArray().also { ia -> t.itens.forEach { i ->
                         ia.put(JSONObject().put("al", i.alunoId).put("n", i.aluno).put("d", i.data.toString()).put("t", i.tipo.name)
                             .put("f", aulas(i.faltas)).put("p", aulas(i.presencas)))
@@ -199,7 +201,7 @@ object SgeConsistenciaStore {
                     Inconsistencia(o.getString("id"), o.getString("nome"), i.getString("al"), i.optString("n"), LocalDate.parse(i.getString("d")),
                         TipoInconsistencia.valueOf(i.getString("t")), lerAulas(i.optJSONArray("f")), lerAulas(i.optJSONArray("p")))
                 }, o.optInt("comp"), o.optJSONArray("falhas")?.let { f -> (0 until f.length()).map { f.getString(it) } }.orEmpty(),
-                    if (o.isNull("erro")) null else o.getString("erro"), o.optLong("ms"))
+                    if (o.isNull("erro")) null else o.getString("erro"), o.optLong("ms"), Faltoso.lerLista(o.optJSONArray("faltosos")))
             },
             j.optBoolean("sinc"), j.optLong("inicioMs"), j.optInt("total"), j.optString("msg"),
             j.optJSONArray("bims")?.let { a -> (0 until a.length()).map { k -> a.getJSONObject(k).let { b ->

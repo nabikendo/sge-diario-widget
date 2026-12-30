@@ -22,6 +22,49 @@ function areaBncc(componente) {
   return null;
 }
 
+/** Áreas que a coordenação pode escolher, na ordem da tela. */
+const NOMES_AREAS = ['Linguagens', 'Matemática', 'Ciências da Natureza', 'Ciências Humanas'];
+
+/** Área para a escolha da coordenação: a da BNCC, e Redação (que o SGE lista à parte) em Linguagens. */
+const areaDaCoordenacao = (componente) => areaBncc(componente)
+  ?? (/^(redacao|producao (textual|de texto))/.test(normalizarSge(String(componente ?? '')).toLowerCase()) ? 'Linguagens' : null);
+
+/** O componente é da área escolhida? Sem área escolhida (''), todos são. */
+const daArea = (area, componente) => !area || areaDaCoordenacao(componente) === area;
+
+/**
+ * Habilidades que vários componentes da área usam no Ensino Médio: Ciências da Natureza (CNT), Humanas (CHS) e
+ * Linguagens (LGG). No Fundamental, e em EM13LP e EM13MAT, cada código é de um componente só: não há o que comparar.
+ */
+const HABILIDADE_DA_AREA = /^EM13(CNT|CHS|LGG)\d/;
+
+/**
+ * Habilidades alinhadas por área: a Matriz de Recomposição pede a mesma habilidade para os componentes da área.
+ * `registros` = [{ componente, data, codigos }] de uma turma, já dentro do período. Só entram as áreas com dois ou mais
+ * componentes que registraram habilidade da área; `sozinhos` são os que não têm nenhuma em comum com os colegas.
+ */
+function alinhamentoPorArea(registros) {
+  const porArea = new Map();
+  for (const r of registros ?? []) {
+    const area = areaBncc(r.componente);
+    const codigos = (r.codigos ?? []).filter((c) => HABILIDADE_DA_AREA.test(c));
+    if (!area || !codigos.length) continue;
+    const comps = porArea.get(area) ?? porArea.set(area, new Map()).get(area);
+    const usados = comps.get(r.componente) ?? comps.set(r.componente, new Set()).get(r.componente);
+    codigos.forEach((c) => usados.add(c));
+  }
+  const lista = [];
+  for (const [area, comps] of porArea) {
+    if (comps.size < 2) continue;
+    const vezes = new Map();
+    for (const usados of comps.values()) for (const c of usados) vezes.set(c, (vezes.get(c) ?? 0) + 1);
+    const componentes = [...comps].map(([componente, usados]) => ({ componente, codigos: [...usados].sort(), emComum: [...usados].filter((c) => vezes.get(c) > 1).sort() }))
+      .sort((a, b) => a.componente.localeCompare(b.componente));
+    lista.push({ area, componentes, comuns: [...vezes].filter(([, n]) => n > 1).map(([c]) => c).sort(), sozinhos: componentes.filter((c) => !c.emComum.length).map((c) => c.componente) });
+  }
+  return lista.sort((a, b) => NOMES_AREAS.indexOf(a.area) - NOMES_AREAS.indexOf(b.area));
+}
+
 /** Projeto integrador (ex.: "PROJETO INTEGRADOR", "Projetos Integradores II"): só o Plano de curso é cobrado. */
 const ehProjetoIntegrador = (componente) => /projetos? integrador/.test(normalizarSge(String(componente ?? '')).toLowerCase());
 
@@ -109,4 +152,4 @@ function filtrarCursando(elegiveis = [], alunos = [], { idsConhecidos = [], form
   return { codigos: pelaSituacao.filter((e, i) => achados[i]?.cursando).map((e) => String(e.Codigo)), conferido: true, formatoConfirmado: confirmado };
 }
 
-module.exports = { ehProjetoIntegrador, areaBncc, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando, nomesDosElegiveis, nomeChave };
+module.exports = { ehProjetoIntegrador, areaBncc, NOMES_AREAS, areaDaCoordenacao, daArea, alinhamentoPorArea, escolherReferencia, pedidosDeEstimativa, rotuloEstimado, filtrarCursando, nomesDosElegiveis, nomeChave };

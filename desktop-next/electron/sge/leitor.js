@@ -226,13 +226,14 @@ function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) 
   async function alunosDaTurma(t, consultar = false) {
     const doCache = P.alunos(htmlFrequencia.get(t.id));
     if (doCache.length || !consultar) return doCache;
+    return P.alunos(await diarioDosUltimosDias(t, 30));
+  }
+
+  /** Diário de Classe do componente da turma nos últimos dias, com as chamadas já lançadas. */
+  async function diarioDosUltimosDias(t, dias) {
     const fim = P.hojeIso();
-    const d = new Date(`${fim}T12:00:00`); d.setDate(d.getDate() - 30);
-    const inicio = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const r = await cliente.json('/NotasFaltas/ListarFrequencia', {
-      turmaId: t.id, gradeEscolarId: await grade(t), bimestre: '', mes: '', dataInicial: P.paraBr(inicio), dataFinal: P.paraBr(fim), frequenciaNaoConcluida: 'false',
-    }, { post: true });
-    return P.alunos(r.html);
+    const d = new Date(`${fim}T12:00:00`); d.setDate(d.getDate() - dias);
+    return diarioDoPeriodo(t.id, await grade(t), P.hojeIso(d), fim);
   }
 
   /**
@@ -476,7 +477,7 @@ function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) 
       TurmaId: turmaId, TipoDeTurma: tipo || '0', GradeEscolarId: '', StatusConteudoAplicado: '', DataInicio: '', DataFinal: '',
     });
     let resumo = null; try { resumo = C.resumoRegistros(j.html); } catch { /* sem resumo */ }
-    return { pendencias: P.pendenciasCoordenacao(j.html, P.hojeIso()), atividades: P.atividadesVazias(j.html), resumo };
+    return { pendencias: P.pendenciasCoordenacao(j.html, P.hojeIso()), atividades: P.atividadesVazias(j.html), habilidades: P.habilidadesDaTurma(j.html), resumo };
   }
 
   /* ---------- Leituras complementares ---------- */
@@ -533,7 +534,7 @@ function criarLeitor(cliente, { incluir = new Set(), tiposSalvos = null } = {}) 
     return String(r.html || '');
   }
 
-  return { alunosDaTurma, bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
+  return { alunosDaTurma, diarioDosUltimosDias, bimestres, aulasDoDia, perfil, turmas, grade, bimestreAtual, conteudos, frequencia, planos, professoresDaEscola, vinculosDocente, pendenciasConteudoTurma, conteudoTurma, complementos, horarioSemana, componentesDoDiario, diarioDoPeriodo, diasLetivosEscola };
 }
 
 module.exports = { criarLeitor };

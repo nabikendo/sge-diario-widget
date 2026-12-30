@@ -2,16 +2,11 @@
 /** Relatórios a partir do painel: CSV (abre no Excel) e PDF (gerado numa janela oculta). */
 const { BrowserWindow } = require('electron');
 const RP = require('./relatorioProfessor');
+const { campoCsv } = require('./csv');
 
 const brData = (iso) => iso.split('-').reverse().join('/');
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STATUS = { 'em-dia': 'Em dia', pendente: 'Pendente', erro: 'Não lido' };
-
-const campoCsv = (v) => {
-  const s = String(v ?? '');
-  const seguro = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${seguro.replace(/"/g, '""')}"`;
-};
 
 function csv(painel) {
   const linhas = [['Escola', 'Turma', 'Componente', 'Situação', 'Aulas registradas', 'Dias sem conteúdo', 'Datas sem conteúdo', '% registrado']];

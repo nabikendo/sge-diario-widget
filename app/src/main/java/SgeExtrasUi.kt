@@ -25,7 +25,7 @@ private fun LinhaSwitch(titulo: String, descricao: String, ligado: Boolean, aoMu
             Text(titulo, style = MaterialTheme.typography.bodyMedium)
             Text(descricao, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = ligado, onCheckedChange = null)
+        ChaveSge(ligado)
     }
 }
 

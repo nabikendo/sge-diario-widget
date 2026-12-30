@@ -11,13 +11,20 @@ const exemploFrequencia = {
   geradoEm: new Date().toISOString(), periodo: 'bimestre', inicio: '2026-10-19', fim: '2026-12-03',
   bimestres: [{ numero: 3, inicio: '2026-08-03', fim: '2026-10-08' }, { numero: 4, inicio: '2026-10-19', fim: '2026-12-18' }],
   turmas: [
-    { id: 't1', nome: '13.01/EM', componentes: 8, falhas: [], itens: [_it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-05'), _it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-12'), _it('t1', '13.01/EM', 'b', 'Aluno B', '2026-10-21', 'MISTO')] },
-    { id: 't2', nome: '23.01/EM', componentes: 8, falhas: [], itens: [_it('t2', '23.01/EM', 'c', 'Aluno C', '2026-11-06'), _it('t2', '23.01/EM', 'd', 'Aluno D', '2026-09-15', 'PRESENCA_ISOLADA')] },
+    { id: 't1', nome: '13.01/EM', componentes: 8, falhas: [], faltosos: [
+      { turmaId: 't1', turma: '13.01/EM', alunoId: 'e', aluno: 'Aluno E', motivos: ['SEGUIDAS', 'PERCENTUAL'], seguidos: 6, de: '2026-11-26', ate: '2026-12-03', emAndamento: true, desdeOInicio: false, aulas: 150, faltas: 48, percentual: 32 },
+      { turmaId: 't1', turma: '13.01/EM', alunoId: 'a', aluno: 'Aluno A', motivos: ['SEGUIDAS'], seguidos: 3, de: '2026-11-03', ate: '2026-11-05', emAndamento: false, desdeOInicio: false, aulas: 150, faltas: 17, percentual: 11 },
+    ], itens: [_it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-05'), _it('t1', '13.01/EM', 'a', 'Aluno A', '2026-11-12'), _it('t1', '13.01/EM', 'b', 'Aluno B', '2026-10-21', 'MISTO')] },
+    { id: 't2', nome: '23.01/EM', componentes: 8, falhas: [], faltosos: [
+      { turmaId: 't2', turma: '23.01/EM', alunoId: 'f', aluno: 'Aluno F', motivos: ['PERCENTUAL'], seguidos: 2, de: '2026-11-17', ate: '2026-11-18', emAndamento: false, desdeOInicio: false, aulas: 148, faltas: 41, percentual: 28 },
+    ], itens: [_it('t2', '23.01/EM', 'c', 'Aluno C', '2026-11-06'), _it('t2', '23.01/EM', 'd', 'Aluno D', '2026-09-15', 'PRESENCA_ISOLADA')] },
   ],
 };
-const exemploLancamentos = { conteudos: [], chamadas: [], matriz: [],
-  turmas: [{ id: 't1', nome: '13.01/EM', disciplina: 'QUÍMICA' }, { id: 't2', nome: '23.01/EM', disciplina: 'FÍSICA' }],
-  alunos: { t1: { em: new Date().toISOString(), alunos: [{ id: '1', numero: '1', nome: 'Aluno A' }, { id: '2', numero: '2', nome: 'Aluno B' }, { id: '3', numero: '3', nome: 'Aluno C' }] } } };
+const exemploLancamentos = {
+  conteudos: [{ id: 'c1', status: 'PENDENTE', turmaId: 't1', turma: '13.01/EM', componente: 'QUÍMICA', dataIso: '2026-12-03', habilidadeId: 'h1', objetoUm: 'Propriedades da matéria', objetoDois: null, outros: null, atividadesObs: 'Aula prática sobre densidade.' }],
+  chamadas: [], matriz: [{ id: 'h1', serie: '1ª', codigo: 'EM13CNT101', bimestre: 1, texto: 'Analisar as transformações da matéria.', objetos: { QUIMICA: ['Propriedades da matéria'] } }],
+  turmas: [{ id: 't1', nome: '13.01/EM', disciplina: 'QUÍMICA' }, { id: 't2', nome: '23.01/EM', disciplina: 'FÍSICA' }, { id: 't3', nome: '13.02/EM', disciplina: 'QUÍMICA' }],
+  alunos: { t1: { em: new Date().toISOString(), faltosos: [{ alunoId: '2', motivos: ['SEGUIDAS'], seguidos: 4, emAndamento: true, desdeOInicio: false, percentual: 22 }], alunos: [{ id: '1', numero: '1', nome: 'Aluno A' }, { id: '2', numero: '2', nome: 'Aluno B' }, { id: '3', numero: '3', nome: 'Aluno C' }] } } };
 
 const ponte = typeof window !== 'undefined' ? window.sgeDesktop : undefined;
 const nada = () => () => {};
@@ -66,6 +73,7 @@ export const sge = ponte ?? {
   abrirPastaDados: async () => {},
   apagarDados: async () => {},
   salvarRelatorio: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
+  salvarEstudantes: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
   aoProgresso: nada, aoParcial: nada, aoAtalho: nada, aoConcluir: nada, aoSessao: nada, aoErro: nada,
 };
 export const modoExemplo = !ponte;

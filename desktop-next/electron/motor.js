@@ -96,6 +96,10 @@ async function lerOpcoesDaJanelaOculta() {
 const ehProjetoIntegrador = (componente) => P.normalizarSge(componente || '').startsWith('projeto integrador');
 const componentePermitido = (config) => (componente) => Boolean(config.incluirProjetoIntegrador) || !ehProjetoIntegrador(componente);
 
+/** Coordenação: além disso, só os componentes da área escolhida nas Configurações (sem escolha, a escola inteira). */
+const componenteDaCoordenacao = (config) => (componente) => componentePermitido(config)(componente) && areas.daArea(config.coordArea, componente);
+const doHistoricoDaArea = (lista, area) => (lista ?? []).filter((h) => (h.area ?? '') === (area ?? ''));
+
 // Duas chamadas do mesmo tipo viram uma só; tipos diferentes esperam a vez (a janela oculta é uma só).
 const emAndamento = new Map();
 let fila = Promise.resolve();
@@ -232,9 +236,14 @@ function sincronizar(aoProgresso = () => {}, { manual = false, periodo = null, r
   });
 }
 
+/** Estudantes que o Diário lista mas não estão mais cursando a turma. */
+const foraDaTurma = (html) => new Set(P.alunos(html).filter((a) => !a.cursando).map((a) => a.id));
+
 /**
  * Lista de estudantes de cada turma para a chamada offline, guardada neste computador a cada sincronização
  * do perfil Servidor. Reaproveita o Diário já lido; consulta extra só quando a lista falta ou tem mais de 3 dias.
+ * Uma vez por dia, lê também a chamada já lançada dos últimos 30 dias nesta turma e componente, para avisar em
+ * Lançar aula quem está faltando muito.
  */
 async function guardarAlunos(leitor, turmas) {
   try {
@@ -247,7 +256,16 @@ async function guardarAlunos(leitor, turmas) {
       let lidos = [];
       try { lidos = await leitor.alunosDaTurma(t, velha); } catch (e) { if (e instanceof SessaoExpirada) throw e; }
       const alunos = lidos.filter((a) => a.cursando).map(({ id, numero, nome }) => ({ id, numero, nome }));
-      if (alunos.length) { listas[t.id] = { em: new Date().toISOString(), alunos }; mudou = true; }
+      const antes = listas[t.id];
+      if (alunos.length) { listas[t.id] = { em: new Date().toISOString(), alunos, faltosos: antes?.faltosos, faltososEm: antes?.faltososEm }; mudou = true; }
+      if (listas[t.id] && !(Date.now() - Date.parse(listas[t.id].faltososEm) < 20 * 3600000)) {
+        try {
+          const html = await leitor.diarioDosUltimosDias(t, 30);
+          listas[t.id].faltosos = C.analisarFaltosos(t.id, t.nome, C.marcasFrequencia(html, t.disciplina), foraDaTurma(html)).filter((f) => f.emAndamento || f.motivos.includes('PERCENTUAL'))
+            .map(({ alunoId, motivos, seguidos, emAndamento, desdeOInicio, percentual }) => ({ alunoId, motivos, seguidos, emAndamento, desdeOInicio, percentual }));
+          listas[t.id].faltososEm = new Date().toISOString(); mudou = true;
+        } catch (e) { if (e instanceof SessaoExpirada) throw e; }
+      }
     });
     if (mudou) await armazenamento.gravarLancamentos({ ...(await armazenamento.lerLancamentos()), alunos: listas });
   } catch (e) { if (e instanceof SessaoExpirada) throw e; }
@@ -276,7 +294,8 @@ function sincronizarEscola(aoProgresso = () => {}) {
     const passo = (etapa) => aoProgresso({ etapa, feitas: ++feitas, total });
 
     const vinculos = new Map();
-    const permitido = componentePermitido(config);
+    const permitido = componenteDaCoordenacao(config);
+    const foraDaArea = new Set(); // com uma área escolhida, quem só dá aula em outras não entra na lista nem em "sem horário"
     const diagnosticos = [];
     const comHorario = new Set(); // quem tem aulas no horário de hoje; o SGE também lista professores que já saíram da escola
     // Horários dos professores e Conteúdo Aplicado das turmas rodam ao mesmo tempo (metade do tempo de espera).
@@ -284,6 +303,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       emParalelo(professores, 3, async (p) => {
         try {
           const r = await leitor.vinculosDocente(p, turmasEscola);
+          if (config.coordArea && r.vinculos.length && !r.vinculos.some((v) => permitido(v.componente))) { foraDaArea.add(p.id); passo('Lendo horários e Conteúdo Aplicado'); return; }
           if (r.vinculos.length || r.diagnosticos.length) comHorario.add(p.id);
           r.vinculos.filter((v) => permitido(v.componente)).forEach((v) => vinculos.set(P.chaveVinculo(v.turmaId, v.componente), v));
           diagnosticos.push(...r.diagnosticos);
@@ -292,7 +312,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
       }),
       emParalelo(turmasEscola, 3, async (t) => {
         let item;
-        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), atividades: config.verificarDescricao === false ? [] : (c.atividades ?? []).filter((a) => permitido(a.disciplina)), resumo: c.resumo }; }
+        try { const c = await leitor.conteudoTurma(t.v, t.tp); item = { id: t.v, nome: t.t, pendencias: c.pendencias.filter((p) => permitido(p.disciplina)), atividades: config.verificarDescricao === false ? [] : (c.atividades ?? []).filter((a) => permitido(a.disciplina)), habilidades: config.conferirHabilidades === false ? [] : (c.habilidades ?? []).filter((h) => permitido(h.componente)), resumo: c.resumo }; }
         catch (e) { if (e instanceof SessaoExpirada) throw e; item = { id: t.v, nome: t.t, pendencias: [], atividades: [], erro: e.message }; }
         passo('Lendo horários e Conteúdo Aplicado');
         return item;
@@ -329,6 +349,14 @@ function sincronizarEscola(aoProgresso = () => {}) {
         if (!it.atividades.includes(a.data)) it.atividades.push(a.data);
       }
     }
+
+    // Habilidades alinhadas por área, com o que já veio na página de cada turma (nenhuma consulta a mais). Só o bimestre atual.
+    const nomeDoComponente = new Map([...vinculos.values()].map((v) => [P.normalizarSge(v.componente), v.componente]));
+    const alinhamento = bimestre ? turmas.flatMap((t) => areas.alinhamentoPorArea((t.habilidades ?? []).filter((h) => h.data >= bimestre.inicio && h.data <= hoje))
+      .map((a) => ({
+        turmaId: t.id, turma: t.nome, area: a.area, comuns: a.comuns,
+        componentes: a.componentes.map((c) => ({ ...c, componente: nomeDoComponente.get(c.componente) ?? c.componente.toUpperCase(), professor: vinculos.get(P.chaveVinculo(t.id, c.componente))?.professor?.nome ?? null })),
+      }))) : [];
 
     const lidos = new Map(); // item -> resultado bruto de cada tipo de plano (para a estimativa por área)
     if (detalhes) {
@@ -405,12 +433,13 @@ function sincronizarEscola(aoProgresso = () => {}) {
       };
     }).sort((a, b) => (a.id === '') - (b.id === '') || b.total - a.total || a.nome.localeCompare(b.nome));
     const ativos = professores.filter((p) => comHorario.has(p.id));
-    const semHorario = professores.filter((p) => !comHorario.has(p.id)).map((p) => p.nome);
+    const semHorario = professores.filter((p) => !comHorario.has(p.id) && !foraDaArea.has(p.id)).map((p) => p.nome);
     const semPendencia = ativos.filter((p) => !porProfessor.has(p.id)).map((p) => p.nome);
 
     const painel = {
       versao: 4, atualizadoEm: new Date().toISOString(), bimestre, bimestres, detalhes: { chamada: Boolean(config.coordChamada), planos: Boolean(config.coordPlanos), anoTodo: Boolean(config.verificarAnoTodo) },
-      turmas: turmas.map(({ atividades, ...t }) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
+      ...(config.coordArea ? { area: config.coordArea } : {}), alinhamento,
+      turmas: turmas.map(({ atividades, habilidades, ...t }) => ({ id: t.id, nome: t.nome, dias: new Set(t.pendencias.map((p) => `${p.data}|${p.disciplina}`)).size, erro: t.erro })),
       professores: listaProfessores, semPendencia, semHorario, totalProfessores: ativos.length,
       diagnosticos: diagnosticos.slice(0, 200),
     };
@@ -419,7 +448,7 @@ function sincronizarEscola(aoProgresso = () => {}) {
     await armazenamento.registrarHistoricoCoordenacao(visaoPeriodo(painel, 'bimestre')); // o histórico acompanha o bimestre atual
     // Ordem dos professores em dia: quem zerou primeiro (pelo histórico, já com a leitura de agora).
     const { emDiaDesde } = await import('./escolaVisao.mjs');
-    painel.emDiaDesde = emDiaDesde(await armazenamento.lerHistoricoCoordenacao(), painel.semPendencia);
+    painel.emDiaDesde = emDiaDesde(doHistoricoDaArea(await armazenamento.lerHistoricoCoordenacao(), painel.area), painel.semPendencia);
     await armazenamento.gravarCoordenacao(painel);
     return painel;
   });
@@ -454,16 +483,20 @@ function verificarFrequencia(aoProgresso = () => {}) {
       let r;
       try {
         const comps = await leitor.componentesDoDiario(t.v);
-        const falhas = []; const marcas = [];
+        const falhas = []; const marcas = []; const fora = new Set();
         await emParalelo(comps, 3, async (c) => {
-          try { marcas.push(...C.marcasFrequencia(await leitor.diarioDoPeriodo(t.v, c.id, janela.inicio, janela.fim), c.nome)); }
+          try {
+            const html = await leitor.diarioDoPeriodo(t.v, c.id, janela.inicio, janela.fim);
+            marcas.push(...C.marcasFrequencia(html, c.nome));
+            foraDaTurma(html).forEach((id) => fora.add(id));
+          }
           catch (e) { if (e instanceof SessaoExpirada) throw e; falhas.push(c.nome); }
         });
         const itens = C.analisarConsistencia(t.v, t.t, marcas).map((i) => ({
           ...i, destoantes: i.destoantes.map((a) => ({ ...a, professor: professorDe.get(P.chaveVinculo(t.v, a.componente)) ?? null })),
         }));
-        r = { id: t.v, nome: t.t, componentes: comps.length, falhas, itens, erro: comps.length ? null : 'O SGE não listou componentes no Diário de Classe.' };
-      } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { id: t.v, nome: t.t, componentes: 0, falhas: [], itens: [], erro: e.message }; }
+        r = { id: t.v, nome: t.t, componentes: comps.length, falhas, itens, faltosos: C.analisarFaltosos(t.v, t.t, marcas, fora), erro: comps.length ? null : 'O SGE não listou componentes no Diário de Classe.' };
+      } catch (e) { if (e instanceof SessaoExpirada) throw e; r = { id: t.v, nome: t.t, componentes: 0, falhas: [], itens: [], faltosos: [], erro: e.message }; }
       aoProgresso({ etapa: 'Comparando a frequência entre componentes', feitas: ++feitas, total });
       return r;
     });
@@ -488,4 +521,4 @@ function agenda() {
   });
 }
 
-module.exports = { verificarFrequencia, agenda, sincronizar, sincronizarEscola, lerCache, SessaoExpirada, PerfilEscola };
+module.exports = { doHistoricoDaArea, verificarFrequencia, agenda, sincronizar, sincronizarEscola, lerCache, SessaoExpirada, PerfilEscola };

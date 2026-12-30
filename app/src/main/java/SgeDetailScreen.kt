@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -41,12 +42,12 @@ import java.util.UUID
 
 @Composable
 fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDocentes,
-    aoAtualizar: () -> Unit, aoAbrirSge: () -> Unit, aoVincular: (ResultadoTurma) -> Unit, aoCompartilhar: () -> Unit, aoPdf: () -> Unit = {}, aoPdfContato: () -> Unit = {}, moduloInicial: Int = -1,
+    aoAtualizar: () -> Unit, aoAbrirSge: () -> Unit, aoVincular: (ResultadoTurma) -> Unit, aoCompartilhar: () -> Unit, aoPdf: () -> Unit = {}, aoPdfContato: () -> Unit = {}, aoCsv: () -> Unit = {}, moduloInicial: Int = -1,
     mudancas: List<MudancaModulo> = emptyList(), aoAtalhoSge: (ResultadoTurma, Int) -> Unit = { _, _ -> }) {
     var menuCompartilhar by remember { mutableStateOf(false) }
     val ctxDetalhe = androidx.compose.ui.platform.LocalContext.current
-    Column(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CabecalhoMenta(grupo) }
         if (grupo.compartilhado || grupo.vinculoLocal) item {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -111,29 +112,28 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Corrigiu algo no SGE? Reconsulta só esta turma para conferir.
-            val umaTurma = grupo.turmaIds.size == 1
-            FilledTonalButton(onClick = aoAtualizar, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(18.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Icon(SgeIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(if (umaTurma) "Sincronizar turma" else "Sincronizar", maxLines = 1, softWrap = false)
+    // Barra flutuante com as ações desta turma. Corrigiu algo no SGE? Sincronizar reconsulta só ela.
+    HorizontalFloatingToolbar(expanded = true, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp),
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = MaterialTheme.colorScheme.surface, toolbarContentColor = MaterialTheme.colorScheme.onSurface),
+        expandedShadowElevation = 6.dp) {
+        TextButton(onClick = aoAtualizar, Modifier.weight(1f, fill = false).heightIn(min = 48.dp).semantics {
+            contentDescription = if (grupo.turmaIds.size == 1) "Sincronizar esta turma" else "Sincronizar"
+        }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(SgeIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text("Sincronizar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Button(onClick = aoAbrirSge, Modifier.weight(1f, fill = false).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            Icon(SgeIcons.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Abrir SGE", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box {
+            IconButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.size(48.dp)) {
+                Icon(SgeIcons.Export, "Compartilhar", Modifier.size(20.dp))
             }
-            Button(onClick = aoAbrirSge, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(18.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Icon(SgeIcons.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Abrir SGE", maxLines = 1, softWrap = false)
-            }
-            Box {
-                OutlinedButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.size(52.dp),
-                    shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(0.dp)) {
-                    Icon(SgeIcons.Export, "Compartilhar", Modifier.size(19.dp))
-                }
-                DropdownMenu(expanded = menuCompartilhar, onDismissRequest = { menuCompartilhar = false }) {
-                    DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuCompartilhar = false; aoCompartilhar() })
-                    DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuCompartilhar = false; aoPdf() })
-                    DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuCompartilhar = false; aoPdfContato() })
-                }
+            DropdownMenu(expanded = menuCompartilhar, onDismissRequest = { menuCompartilhar = false }) {
+                DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuCompartilhar = false; aoCompartilhar() })
+                DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuCompartilhar = false; aoPdf() })
+                DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuCompartilhar = false; aoPdfContato() })
+                DropdownMenuItem(text = { Text("Planilha (CSV)") }, onClick = { menuCompartilhar = false; aoCsv() })
             }
         }
     }
