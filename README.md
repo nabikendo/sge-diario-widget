@@ -67,6 +67,8 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 - Widgets na tela inicial: turmas, resumo, componentes e professores (perfil Servidor) e coordenação (perfil Unidade escolar).
 - Botão em **Ajustes rápidos** do Android que abre o **Meu diário**.
 - Lembrete diário no horário escolhido (padrão 17:00), em Ajustes › Notificações.
+- Tema claro, escuro ou AMOLED, cores do sistema, taxa de tela até 90/120 Hz quando o aparelho oferece (60 Hz na economia), busca global e atalhos no ícone.
+- Ajustes › Sobre: versão e canal, agradecimentos, licenças, compartilhar o app (QR/link), privacidade e feedback com diagnóstico sem dados de estudantes.
 
 ## Como ler os números
 

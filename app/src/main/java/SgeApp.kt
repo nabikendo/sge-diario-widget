@@ -189,7 +189,7 @@ fun AppDiario(
     }
     val titulo = when {
         pagina == "mapa" -> "Mapa da escola"; pagina == "lote" -> "Relatórios"; pagina == "organizacao" -> "Organizar turmas"; pagina == "economia" -> "Sincronização"; pagina == "backup" -> "Backup"; pagina == "rascunhos" || pagina == "lancamento" || pagina == "chamada" -> "Lançar aula"; pagina == "ajustes" -> CategoriaAjustes.titulo(categoriaAjustes) ?: "Ajustes"; pagina == "ajuda" -> "Como interpretar"
-        pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
+        pagina == "busca" -> "Busca"; pagina == "permissoes" -> "Permissões"; pagina == "privacidade" -> "Privacidade"; pagina == "compartilhar" -> "Compartilhar o app"; pagina == "semana" -> "Conferência semanal"; pagina == "frequencia" -> "Frequência entre componentes"; pagina == "horario" -> "Meu horário"; pagina == "historico" -> "Histórico"; pagina == "widgets" -> "Widgets"; pagina == "sobre" -> "Sobre"; detalhe != null && !largo -> "Pendências por módulo"; aba == 2 -> "SGE Web"; else -> "Diário"
     }
     val cabecalhoNaTela = pagina == null && detalhe == null && aba != 2
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -242,6 +242,7 @@ fun AppDiario(
                 }
                 // Mesmo tamanho do botão Voltar, para o título ficar no centro. Compartilhar está na barra flutuante.
                 if (emDetalhe) Spacer(Modifier.size(48.dp)) else {
+                IconButton(onClick = { focus.clearFocus(); if (pagina != "busca") abrirPagina("busca") }) { Icon(SgeIcons.Search, "Busca global", Modifier.size(21.dp)) }
                 IconButton(onClick = { focus.clearFocus(); if (pagina != "ajuda") abrirPagina("ajuda") }) { Icon(SgeIcons.Info, "Legendas e ajuda", Modifier.size(21.dp)) }
                 IconButton(onClick = { focus.clearFocus(); if (pagina != "ajustes") abrirPagina("ajustes") }) { Icon(SgeIcons.Settings, "Ajustes", Modifier.size(21.dp)) }
                 }
@@ -376,7 +377,9 @@ fun AppDiario(
                             horarioLembrete, aoEscolherHorarioLembrete,
                             bimestre = bimestreAjustes, aoBimestre = { bimestreAjustes = it; SgeBimestre.salvar(ctxApp, it) },
                             aoRascunhos = { abrirPagina("rascunhos") }, aoPreenchimento = { abrirPagina("lancamento") },
-                            categoria = categoriaAjustes, aoCategoria = { categoriaAjustes = it })
+                            categoria = categoriaAjustes, aoCategoria = { categoriaAjustes = it },
+                            aoPermissoes = { abrirPagina("permissoes") }, aoCompartilharApp = { abrirPagina("compartilhar") },
+                            aoPrivacidade = { abrirPagina("privacidade") })
                         "mapa" -> TelaMapa(rsCoord, conhecidas, docentes, filtroCoord, recursos.organizacao,
                             { filtrosAbertos = true }, { pagina = "organizacao" }) { g, m -> fonteDetalhe = FontePainel.COORDENACAO; detalhe = g; moduloDetalhe = m; aba = 1; origemDetalhe = "mapa"; pagina = null }
                         "lote" -> TelaLote(rsCoord, docentes, filtroCoord, recursos.organizacao, { filtrosAbertos = true }, recursos.aoLote)
@@ -388,7 +391,16 @@ fun AppDiario(
                         "horario" -> TelaMeuHorario()
                         "historico" -> TelaHistorico(historico, fonteHistorico, { fonteHistorico = it }, !autorizado, aoDesbloquear, docentes = docentes)
                         "rascunhos", "chamada", "lancamento" -> TelaLancarAula { pagina = null; detalhe = null; aba = 2 }
-                        "sobre" -> TelaSobre(versao, aoUrl)
+                        "sobre" -> TelaSobre(versao, aoUrl, { abrirPagina("compartilhar") }, { abrirPagina("privacidade") })
+                        "busca" -> TelaBuscaGlobal(painel, coord, docentes,
+                            aoGrupo = { fonte, grupo ->
+                                aba = if (fonte == FontePainel.COORDENACAO) 1 else 0
+                                fonteDetalhe = fonte; detalhe = grupo; origemDetalhe = null; moduloDetalhe = -1; pagina = null
+                            },
+                            aoAjuste = { categoria -> categoriaAjustes = categoria; pagina = "ajustes" })
+                        "permissoes" -> TelaPermissoes()
+                        "privacidade" -> TelaPrivacidadeSimples(aoUrl)
+                        "compartilhar" -> TelaCompartilharApp()
                         "ajuda" -> TelaAjuda()
                         "widgets" -> TelaWidgets(aoAdicionarWidget)
                             }

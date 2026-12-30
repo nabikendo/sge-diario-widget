@@ -76,6 +76,7 @@ internal fun DockVidro(aba: Int, visiveis: Set<Int>, escolher: (Int) -> Unit) {
     val escuro = MaterialTheme.colorScheme.background.luminance() < .5f
     val baixa = LocalConfiguration.current.screenHeightDp < 480
     val haptico = LocalHapticFeedback.current
+    val ctxDock = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (baixa) 6.dp else 14.dp), contentAlignment = Alignment.Center) {
         Row(Modifier.vidro(CircleShape, escuro).padding(if (baixa) 4.dp else 6.dp).animateContentSize(SgeMotion.mola()),
             verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +96,7 @@ internal fun DockVidro(aba: Int, visiveis: Set<Int>, escolher: (Int) -> Unit) {
                     .heightIn(min = if (baixa) 44.dp else 52.dp).widthIn(min = if (baixa) 44.dp else 52.dp)
                     .clip(CircleShape).background(fundo)
                     .selectable(selected = ativa, interactionSource = origem, indication = null, role = Role.Tab,
-                        onClick = { if (!ativa) { haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove); escolher(i) } })
+                        onClick = { if (!ativa) { if (SgeUi.vibracao(ctxDock)) haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove); escolher(i) } })
                     .semantics { contentDescription = DescricoesDock[i] }
                     .padding(horizontal = if (ativa) 16.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {

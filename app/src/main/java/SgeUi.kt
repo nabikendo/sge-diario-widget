@@ -58,7 +58,7 @@ object SgeMotion {
     /** O que sai acelera ao partir (Material 3 Emphasized Accelerate). */
     val Saida: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
-    val animacoesAtivas: Boolean get() = ValueAnimator.areAnimatorsEnabled()
+    val animacoesAtivas: Boolean get() = ValueAnimator.areAnimatorsEnabled() && !SgeUi.reduzirAnimacoes
     fun duration(requestedMillis: Int): Int = if (animacoesAtivas) requestedMillis else 0
 
     fun <T> padrao(ms: Int = PADRAO, atraso: Int = 0): FiniteAnimationSpec<T> = tween(duration(ms), duration(atraso), Padrao)
@@ -114,17 +114,32 @@ object SgeUi {
     const val PRIVACIDADE = "ui_privacidade"
     const val FONTE_GRANDE = "ui_fonte_grande"
     const val ALTO_CONTRASTE = "ui_alto_contraste"
+    const val REDUZIR_ANIMACOES = "ui_reduzir_animacoes"
+    const val SONS = "ui_sons"
+    const val VIBRACAO = "ui_vibracao"
+    const val TAXA = "ui_taxa_atualizacao"
     var privacidade by mutableStateOf(false); private set
     var fonteGrande by mutableStateOf(false); private set
     var altoContraste by mutableStateOf(false); private set
+    var reduzirAnimacoes by mutableStateOf(false); private set
+    var taxaAtualizacao by mutableStateOf(0); private set
     var buscaPedida by mutableStateOf(0)
 
     fun carregar(ctx: Context) {
         val p = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE)
         privacidade = p.getBoolean(PRIVACIDADE, false); fonteGrande = p.getBoolean(FONTE_GRANDE, false); altoContraste = p.getBoolean(ALTO_CONTRASTE, false)
+        reduzirAnimacoes = p.getBoolean(REDUZIR_ANIMACOES, false)
+        taxaAtualizacao = p.getInt(TAXA, 0).takeIf { it in 0..3 } ?: 0
     }
+    /** Lidos direto das preferências: valem também nos workers, sem a tela aberta. */
+    fun sons(ctx: Context) = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getBoolean(SONS, true)
+    fun vibracao(ctx: Context) = ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getBoolean(VIBRACAO, true)
     fun definir(ctx: Context, chave: String, valor: Boolean) {
         ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(chave, valor).apply()
+        carregar(ctx); atividade(ctx)?.let { aplicarJanela(it) }
+    }
+    fun definirTaxa(ctx: Context, valor: Int) {
+        ctx.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putInt(TAXA, valor.coerceIn(0, 3)).apply()
         carregar(ctx); atividade(ctx)?.let { aplicarJanela(it) }
     }
     private fun atividade(ctx: Context): Activity? { var c: Context? = ctx; while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }; return null }
@@ -132,6 +147,7 @@ object SgeUi {
     fun aplicarJanela(a: Activity) {
         if (privacidade) a.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         else a.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SgeTaxaAtualizacao.aplicar(a)
     }
 }
 

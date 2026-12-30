@@ -19,7 +19,8 @@ object Creditos {
 }
 
 @Composable
-fun TelaSobre(versao: String, abrir: (String) -> Unit) {
+fun TelaSobre(versao: String, abrir: (String) -> Unit, aoCompartilhar: () -> Unit = {}, aoPrivacidade: () -> Unit = {}) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
@@ -27,7 +28,7 @@ fun TelaSobre(versao: String, abrir: (String) -> Unit) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("SGE Diário", style = MaterialTheme.typography.headlineMedium)
-                Text("Versão $versao", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Versão $versao · canal ${canalDoApp(ctx)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
@@ -50,13 +51,35 @@ fun TelaSobre(versao: String, abrir: (String) -> Unit) {
         Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("CÓDIGO ABERTO E LICENÇA", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Licença ${Creditos.LICENCA}. Usa Jetpack Compose, Glance e WorkManager (Apache 2.0) e Jsoup (MIT).",
+                Text("O SGE Diário é software livre sob a licença ${Creditos.LICENCA}. Bibliotecas usadas: " +
+                    "AndroidX, Jetpack Compose, Glance, WorkManager e Biometric (Apache 2.0); Jsoup (MIT); " +
+                    "Google Play services — autenticação para o backup no Drive (termos do Google Play services). " +
+                    "Fonte Plus Jakarta Sans (SIL Open Font License 1.1).",
                     style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { abrir(Creditos.REPOSITORIO) }) { Text("Código-fonte") }
                     OutlinedButton(onClick = { abrir(Creditos.VERSOES) }) { Text("Versões") }
                 }
                 TextButton(onClick = { abrir(Creditos.PROBLEMAS) }) { Text("Relatar um problema") }
+            }
+        }
+
+        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("AGRADECIMENTOS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("A quem usa e testa o app na escola, relata problemas e sugere melhorias — e às comunidades " +
+                    "do AndroidX/Jetpack Compose e do Jsoup, cujas bibliotecas abertas tornam este app possível.",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("COMPARTILHAR E AJUDA", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = aoCompartilhar) { Text("Compartilhar o app") }
+                    OutlinedButton(onClick = aoPrivacidade) { Text("Privacidade") }
+                }
+                TextButton(onClick = { enviarFeedback(ctx) }) { Text("Enviar feedback (com diagnóstico sem dados de estudantes)") }
             }
         }
     }

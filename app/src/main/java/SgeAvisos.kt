@@ -21,9 +21,9 @@ object SgeAvisos {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
         prefs.edit().putLong("aviso_sessao_ts", agora).apply()
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("sessao", "Sessão do SGE", NotificationManager.IMPORTANCE_DEFAULT))
+        val canal = br.to.seduc.sgediariowidget.canalNotificacao(ctx, "sessao", "Sessão do SGE")
         val abrir = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, "sessao").setSmallIcon(R.drawable.ic_widget_refresh)
+        val n = NotificationCompat.Builder(ctx, canal).setSmallIcon(R.drawable.ic_widget_refresh)
             .setContentTitle("Sessão do SGE expirada")
             .setContentText("A verificação automática parou. Abra o app e entre novamente no SGE.")
             .setContentIntent(abrir).setAutoCancel(true).build()

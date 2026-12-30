@@ -293,7 +293,8 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     noturna: Boolean = false, aoNoturna: (Boolean) -> Unit = {}, statusNoturno: String = "", aoEconomia: ()->Unit = {}, aoBackup: ()->Unit = {}, aoAtualizacoes: ()->Unit = {},
     horarioLembrete: String = "17:00", aoEscolherHorarioLembrete: () -> Unit = {},
     bimestre: Int = 0, aoBimestre: (Int) -> Unit = {}, aoRascunhos: () -> Unit = {}, aoPreenchimento: () -> Unit = {},
-    categoria: String? = null, aoCategoria: (String?) -> Unit = {}) {
+    categoria: String? = null, aoCategoria: (String?) -> Unit = {},
+    aoPermissoes: () -> Unit = {}, aoCompartilharApp: () -> Unit = {}, aoPrivacidade: () -> Unit = {}) {
     var confirmar by remember { mutableStateOf(0) }
     var bimestreEscolhido by remember { mutableStateOf(bimestre) }
     var saude by remember { mutableStateOf(false) }
@@ -459,6 +460,16 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         }
                     }
                 }
+                GrupoAjustes("Sons e vibração") {
+                    CartaoAjustes {
+                        var sons by remember { mutableStateOf(SgeUi.sons(ctxUi)) }
+                        var vibracao by remember { mutableStateOf(SgeUi.vibracao(ctxUi)) }
+                        LinhaChave("Som dos avisos", "Toca o som padrão do Android nas notificações do app.", sons) { sons = it; SgeUi.definir(ctxUi, SgeUi.SONS, it) }
+                        DivisorAjuste()
+                        LinhaChave("Vibração", "Vibra nos avisos e ao trocar de aba na barra inferior.", vibracao) { vibracao = it; SgeUi.definir(ctxUi, SgeUi.VIBRACAO, it) }
+                    }
+                    NotaAjustes("O Android também deixa ajustar som e vibração por canal em Configurações → Apps → SGE Diário → Notificações.")
+                }
             }
 
             CategoriaAjustes.PERSONALIZACAO -> {
@@ -470,7 +481,16 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 GrupoAjustes("Aparência") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
                         Text("Tema", style = MaterialTheme.typography.titleSmall)
-                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoSelecionar = aoTema)
+                        Segmentado(listOf("Sistema", "Claro", "Escuro", "AMOLED"), tema.coerceIn(0, 3), aoSelecionar = aoTema)
+                        Text("Taxa de atualização da tela", style = MaterialTheme.typography.titleSmall)
+                        Segmentado(SgeTaxaAtualizacao.rotulos, SgeUi.taxaAtualizacao) { SgeUi.definirTaxa(ctxUi, it) }
+                        Text("90/120 Hz só quando o aparelho oferece. Com a economia de bateria do Android ou a economia de dados ligada, a tela fica em 60 Hz.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Idioma / Language", style = MaterialTheme.typography.titleSmall)
+                        var idioma by remember { mutableStateOf(SgeIdioma.ler(ctxUi)) }
+                        Segmentado(listOf("Sistema", "Português", "English"), idioma) { idioma = it; SgeIdioma.aplicar(ctxUi, it) }
+                        Text("Vale para widgets e textos do sistema; as telas principais ainda estão em português.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Cores", style = MaterialTheme.typography.titleSmall)
                         // Ordem na tela: Verde, Lavanda, Do sistema (valores gravados: 0, 2, 1).
                         val ordemCores = listOf(EstiloCor.VERDE, EstiloCor.LAVANDA, EstiloCor.SISTEMA)
@@ -494,6 +514,8 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         LinhaChave("Fonte maior", "Aumenta os textos do app em cerca de 30%.", SgeUi.fonteGrande) { SgeUi.definir(ctxUi, SgeUi.FONTE_GRANDE, it) }
                         DivisorAjuste()
                         LinhaChave("Alto contraste", "Textos e contornos mais fortes.", SgeUi.altoContraste) { SgeUi.definir(ctxUi, SgeUi.ALTO_CONTRASTE, it) }
+                        DivisorAjuste()
+                        LinhaChave("Reduzir animações", "Trocas de tela e movimentos ficam instantâneos. O ajuste do Android também é respeitado.", SgeUi.reduzirAnimacoes) { SgeUi.definir(ctxUi, SgeUi.REDUZIR_ANIMACOES, it) }
                     }
                     NotaAjustes("Teclado: Ctrl+R atualiza · Ctrl+F busca · Ctrl+1 Seu diário · Ctrl+2 Coordenação.")
                 }
@@ -508,6 +530,14 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                     LinhaAjuste("Saúde do app", "Última consulta por módulo, falhas recentes e botão reparar", SgeIcons.Alert) { saude = true }
                     DivisorAjuste()
                     LinhaAjuste("Diagnóstico único", "Professor, coordenação, perfil e agendamentos em um só texto", SgeIcons.Settings, aoDiagnostico)
+                    DivisorAjuste()
+                    LinhaAjuste("Permissões explicadas", "Para que serve cada permissão e o que o app não pede", SgeIcons.User, aoPermissoes)
+                    DivisorAjuste()
+                    LinhaAjuste("Exportar diagnóstico", "Só contagens e configurações, sem nome de estudante, professor ou turma", SgeIcons.Export) {
+                        compartilharTexto(ctxUi, SgeDiagnosticoSeguro.gerar(ctxUi), "Diagnóstico do SGE Diário")
+                    }
+                    DivisorAjuste()
+                    LinhaAjuste("Enviar feedback", "Descreva o problema; o diagnóstico seguro vai junto, se você enviar", SgeIcons.Document) { enviarFeedback(ctxUi) }
                 }
             }
 
@@ -516,6 +546,10 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                     LinhaAjuste("Atualizações do app", "Verificar, baixar e instalar por aqui", SgeIcons.Refresh, aoAtualizacoes)
                     DivisorAjuste()
                     LinhaAjuste("Versão", "SGE Diário $versao · créditos, privacidade e licenças", SgeIcons.User, aoSobre)
+                    DivisorAjuste()
+                    LinhaAjuste("Compartilhar o app", "Código QR e link para outro professor baixar", SgeIcons.Export, aoCompartilharApp)
+                    DivisorAjuste()
+                    LinhaAjuste("Privacidade", "Resumo simples e política completa", SgeIcons.Info, aoPrivacidade)
                 }
                 NotaAjustes("Atalho rápido: mantenha pressionado o ícone do app ou adicione “Meu diário” ao Painel rápido do Android.")
             }

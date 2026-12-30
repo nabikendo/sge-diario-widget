@@ -29,9 +29,9 @@ object SgeNotificacoes {
     private fun enviar(ctx: Context, id: Int, titulo: String, texto: String) {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CANAL, "Alertas do diário", NotificationManager.IMPORTANCE_DEFAULT))
+        val canal = br.to.seduc.sgediariowidget.canalNotificacao(ctx, CANAL, "Alertas do diário")
         val abrir = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, CANAL).setSmallIcon(R.drawable.ic_widget_refresh)
+        val n = NotificationCompat.Builder(ctx, canal).setSmallIcon(R.drawable.ic_widget_refresh)
             .setContentTitle(titulo).setContentText(texto.lineSequence().first())
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
             .setContentIntent(abrir).setAutoCancel(true).build()

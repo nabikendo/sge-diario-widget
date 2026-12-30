@@ -122,7 +122,7 @@ private data class CoresWidget(val fundo: Int, val cartao: Int, val texto: Color
     val acento: Color, val pendente: Color, val conferir: Color, val ok: Color)
 private fun cores(context: Context): CoresWidget {
     val tema = context.getSharedPreferences(SgePainelStore.PREFS_NAME, Context.MODE_PRIVATE).getInt("tema", 0)
-    val escuro = when(tema) { 1 -> false; 2 -> true; else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES }
+    val escuro = when(tema) { 1 -> false; 2, 3 -> true; else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES }
     return if (escuro) CoresWidget(R.drawable.widget_fundo_escuro, R.drawable.widget_cartao_escuro, Color(0xFFF2F3F6), Color(0xFFA7AFBD),
         Color(0xFF2B323D), Color(0xFF64D2FF), Color(0xFFFF8A80), Color(0xFFFFD60A), Color(0xFF30D158))
     else CoresWidget(R.drawable.widget_fundo_claro, R.drawable.widget_cartao_claro, Color(0xFF171B23), Color(0xFF6C7583),
