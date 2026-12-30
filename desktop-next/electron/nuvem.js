@@ -130,7 +130,7 @@ async function copiaLocal() {
 
 async function enviar() {
   const token = await tokenDeAcesso();
-  const corpo = JSON.stringify({ formato: 1, origem: 'desktop', enviadoEm: new Date().toISOString(), ...(await copiaLocal()) });
+  const corpo = JSON.stringify(N.montarCopia(await copiaLocal(), app.getVersion(), new Date().toISOString()));
   const existente = await acharArquivo(token);
   if (existente) {
     await api(token, `https://www.googleapis.com/upload/drive/v3/files/${existente.id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: corpo });

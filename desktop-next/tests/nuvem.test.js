@@ -35,3 +35,20 @@ test('backup do desktop usa arquivo próprio no Drive e rejeita formato do Andro
   assert.equal(N.ehFormatoDesktop({ formato: 'sge-diario-backup', schema: 1, dados: {} }), false);
   assert.equal(N.ehFormatoDesktop(null), false);
 });
+
+test('envelope comum: montarCopia grava schema/origem/criado/versao e mantém o legado legível', () => {
+  const copia = { painel: { atualizadoEm: '2026-11-20T10:00:00Z' }, coordenacao: null, historico: [], historicoCoordenacao: [] };
+  const envelope = N.montarCopia(copia, '2.26.0', '2026-12-30T01:00:00.000Z');
+  assert.equal(envelope.formato, 1);
+  assert.equal(envelope.origem, 'desktop');
+  assert.equal(envelope.schema, 1);
+  assert.equal(envelope.criado, '2026-12-30T01:00:00.000Z');
+  assert.equal(envelope.enviadoEm, envelope.criado);
+  assert.equal(envelope.versao, '2.26.0');
+  assert.equal(envelope.painel, copia.painel);
+  assert.equal(N.ehFormatoDesktop(envelope), true);
+  // Envelope antigo (sem schema/criado/versao) continua aceito na leitura.
+  assert.equal(N.ehFormatoDesktop({ formato: 1, origem: 'desktop', enviadoEm: '2026-01-01', ...copia }), true);
+  // Envelope do Android, mesmo com os campos comuns, continua recusado.
+  assert.equal(N.ehFormatoDesktop({ formato: 'sge-diario-backup', schema: 1, origem: 'android', criado: '2026-01-01', versao: '2.26.0', dados: {} }), false);
+});

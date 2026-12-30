@@ -48,4 +48,15 @@ function ehFormatoDesktop(remoto) {
   return Boolean(remoto && typeof remoto === 'object' && (remoto.origem === 'desktop' || remoto.formato === 1));
 }
 
-module.exports = { CLIENT_ID, ESCOPOS, ARQUIVO, ARQUIVO_LEGADO, ehFormatoDesktop, gerarPkce, urlDeLogin, unirHistorico, fundir };
+/**
+ * Envelope do backup do desktop. Os campos schema/origem/criado/versao são o
+ * envelope comum com o Android (ver docs/backup.md); formato/enviadoEm ficam
+ * por compatibilidade com as cópias já gravadas no Drive. A leitura aceita o
+ * envelope antigo (sem schema/criado/versao) porque ehFormatoDesktop e fundir
+ * só olham origem/formato e os painéis/históricos.
+ */
+function montarCopia(copia, versao, agora) {
+  return { formato: 1, origem: 'desktop', schema: 1, criado: agora, enviadoEm: agora, versao, ...copia };
+}
+
+module.exports = { CLIENT_ID, ESCOPOS, ARQUIVO, ARQUIVO_LEGADO, ehFormatoDesktop, montarCopia, gerarPkce, urlDeLogin, unirHistorico, fundir };

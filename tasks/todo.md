@@ -1,5 +1,12 @@
 # Reformulação do painel e dos widgets
 
+> Registro histórico das rodadas antigas: os números abaixo (versões, prévias,
+> `targetSdk`) valem para a época de cada seção e não descrevem o estado
+> atual. Hoje (2.26.0) o `targetSdk` é 37 e o `compileSdk` é 37.1
+> (`app/build.gradle.kts`), o app de computador já existe para Windows, Mac e
+> Linux (`desktop-next/`) e os widgets são seis. Não use este arquivo como
+> lista de pendências atuais sem conferir o código.
+
 ## Próxima versão: atalhos, Android 17 e Windows
 - [ ] Testar manualmente os widgets Glance (1.2.0, após o PR #73) num aparelho com Android 17. O emulador do GitHub não roda API 37 de forma confiável: o job `ui-previews` pixel_6 (API 37) falhou no PR #73 por problemas do emulador, sem testes executados.
 - [ ] Corrigir extração de datas/horários, seleção de turma/grade e cliques automáticos nos atalhos; testar com DOM semelhante às capturas reais.
@@ -46,7 +53,7 @@
 - [x] Preservar atributos Set-Cookie e retirar aceitação desnecessária de cookies de terceiros.
 - [x] Testes JVM, interface no emulador, PDF renderizado e APK da prévia.
 
-O erro de datas dos períodos permanece sem correção nesta etapa; a cobertura parcial continua explícita em painéis, histórico e relatórios. O targetSdk permanece 34; a migração de SDK fica fora desta evolução.
+O erro de datas dos períodos permanece sem correção nesta etapa; a cobertura parcial continua explícita em painéis, histórico e relatórios. O targetSdk permanece 34 nesta etapa (hoje é 37); a migração de SDK fica fora desta evolução.
 
 ### Conferência desta evolução
 - Prévia 80: 39 testes JVM aprovados, 10 testes de interface no tablet Android 14 aprovados e nove no celular Android 10 aprovados (o teste exclusivo de tela larga é ignorado no celular).

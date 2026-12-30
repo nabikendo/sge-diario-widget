@@ -14,7 +14,7 @@ object SgeBackup {
     val inteiros = setOf("tema", "estilo", "papel", "economia_horas", "economia_hora_noturna")
     val chaves = textos + booleanos + inteiros
     data class Validado(val dados: JSONObject, val criado: String, val versao: String, val resultados: Int)
-    fun criar(valores: Map<String, *>, versao: String): String = JSONObject().put("formato", "sge-diario-backup").put("schema", 1).put("criado", Instant.now().toString()).put("versao", versao)
+    fun criar(valores: Map<String, *>, versao: String): String = JSONObject().put("formato", "sge-diario-backup").put("schema", 1).put("origem", "android").put("criado", Instant.now().toString()).put("versao", versao)
         .put("dados", JSONObject().also { j -> chaves.forEach { chave -> valores[chave]?.let { j.put(chave, it) } } }).toString(2)
     fun ler(entrada: InputStream): Validado {
         val bytes = entrada.readBytesLimitados(LIMITE)
@@ -24,6 +24,8 @@ object SgeBackup {
         require(texto.toByteArray(Charsets.UTF_8).size <= LIMITE) { "Backup maior que 10 MB." }
         val raiz = JSONObject(texto)
         require(raiz.getString("formato") == "sge-diario-backup" && raiz.getInt("schema") == 1) { "Formato de backup incompatível." }
+        // "origem" entrou depois: backups antigos não têm o campo e continuam válidos (ver docs/backup.md).
+        require(!raiz.has("origem") || raiz.getString("origem") == "android") { "Backup de outra origem (desktop) não é restaurável no Android." }
         Instant.parse(raiz.getString("criado"))
         val dados = JSONObject(raiz.getJSONObject("dados").toString())
         require(dados.keys().asSequence().all { it in chaves }) { "O backup contém campos não permitidos." }

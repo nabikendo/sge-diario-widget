@@ -6,3 +6,4 @@ app/build/
 .idea/
 
 desktop-next/electron/google.segredo.json
+.kotlin/
