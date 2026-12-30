@@ -90,6 +90,13 @@ object SgeNovidades {
     const val CHAVE = "ui_ultima_versao_vista"
     /** Notas por versão; a chave é o versionName exato. Versão sem nota usa o texto genérico. */
     val notas = mapOf(
+        "2.28.0" to listOf(
+            "Vidro de verdade na barra, no topo e nos menus (Android 13 ou mais novo).",
+            "Backup com senha, em arquivo ou no Google Drive.",
+            "Ao sair, o app avisa quando o SGE também encerra a sessão.",
+            "Widgets mais fáceis de ler.",
+            "Usa em mais de um computador? Atualize todos antes de criar a senha.",
+        ),
         "2.26.0" to listOf(
             "Puxar a tela para baixo sincroniza o painel.",
             "Chave de ligar com ✓ nos ajustes.",
