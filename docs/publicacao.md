@@ -12,6 +12,25 @@ Usamos três números no formato **MAIOR.MENOR.CORREÇÃO**. Em **2.5.15**, o **
 
 O fluxo estável usa [release/versao.txt](../release/versao.txt) ou a versão informada no disparo manual para compilar o APK, o EXE, os pacotes .deb e .AppImage do Linux e os .dmg do Mac. O Android também usa um código interno de compilação para ordenar instalações. [Referência do versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Chave do canal de teste
+
+O **SGE Diário (teste)**, publicado na tag `latest`, usa uma chave própria, separada da chave da versão estável. Ela fica só nos segredos do repositório, em **Settings → Secrets and variables → Actions**:
+
+| Segredo | Conteúdo |
+|---|---|
+| `TESTE_KEYSTORE_BASE64` | O arquivo da chave (`.p12`) convertido em base64. |
+| `TESTE_KEYSTORE_PASSWORD` | A senha escolhida ao criar a chave. |
+
+Crie a chave no seu computador, fora da pasta do projeto. O alias precisa ser `sge-teste`:
+
+```
+keytool -genkeypair -storetype PKCS12 -keystore sge-teste.p12 -alias sge-teste -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=SGE Diario Teste"
+```
+
+Guarde o arquivo e a senha num lugar seguro e nunca os envie para o repositório. Se a chave se perder, quem usa o app de teste terá de desinstalar e instalar de novo.
+
+Sem os segredos, o build da `main` para com um erro e não publica. Branches e PRs continuam compilando, mas com uma chave temporária: esse APK não atualiza um app de teste já instalado.
+
 ## Publicação na Google Play
 
 O workflow **Release estável** gera o APK do GitHub e um AAB assinado para a loja. Ambos usam a mesma versão e o mesmo `versionCode` (número da execução do workflow). O AAB fica no artefato `android-play-estavel`, na execução em **Actions**.
