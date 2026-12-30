@@ -40,7 +40,7 @@ class SgeSegurancaNoAparelhoTest {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$nome.png"); put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SGEPreview")
         }))
-        checkNotNull(ctx.contentResolver.openOutputStream(uri)).use { check(instrumentacao.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        checkNotNull(ctx.contentResolver.openOutputStream(uri)).use { check(fotoDaJanela().compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     @Test fun criarBackupSoComSenhaRepetidaIgual() {

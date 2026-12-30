@@ -67,7 +67,7 @@ class SgeUiSmokeTest {
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SGEPreview")
         }))
         checkNotNull(resolver.openOutputStream(uri)).use {
-            val bitmap = if (janela) InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() else compose.onRoot().captureToImage().asAndroidBitmap()
+            val bitmap = if (janela) fotoDaJanela() else compose.onRoot().captureToImage().asAndroidBitmap()
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
