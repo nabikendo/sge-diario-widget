@@ -3,6 +3,7 @@ package br.to.seduc.sgediariowidget
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import br.to.seduc.sgediariowidget.widget.coresWidget
+import br.to.seduc.sgediariowidget.widget.medidasFoco
 import br.to.seduc.sgediariowidget.widget.medidasResumo
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -41,5 +42,15 @@ class SgeWidgetCoresTest {
         assertTrue(medidasResumo(130f).curto); assertFalse(medidasResumo(130f).minimo); assertTrue(medidasResumo(110f).minimo)
         assertTrue(medidasResumo(200f).atalhos); assertTrue(medidasResumo(260f).emDia)
         assertEquals(listOf(20, 29, 36), listOf(130f, 170f, 220f).map { medidasResumo(it).numero })
+    }
+
+    @Test fun focoPequenoJuntaAsLinhasParaOsNumerosCaberem() {
+        val quatroPorDois = medidasFoco(340f, 180f)
+        assertFalse(quatroPorDois.completo); assertTrue(quatroPorDois.curto); assertTrue(quatroPorDois.estado); assertTrue(quatroPorDois.cinco)
+        assertEquals(1, quatroPorDois.linhasTitulo)
+        assertFalse(medidasFoco(150f, 180f).cinco)
+        // Letra grande do Android: a altura útil diminui, e o estado sai antes dos números.
+        assertFalse(medidasFoco(340f / 1.3f, 180f / 1.3f).estado)
+        assertEquals(2, medidasFoco(340f, 260f).linhasTitulo); assertTrue(medidasFoco(340f, 320f).completo); assertFalse(medidasFoco(340f, 300f).completo)
     }
 }
