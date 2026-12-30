@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -174,7 +173,7 @@ internal fun PuxarParaAtualizar(ativo: Boolean, carregando: Boolean, aoAtualizar
     PullToRefreshBox(
         isRefreshing = puxado, onRefresh = { puxado = true; aoAtualizar() }, modifier = Modifier.fillMaxSize(), state = estado,
         enabled = ativo && !carregando && !puxado,
-        indicator = { PullToRefreshDefaults.LoadingIndicator(state = estado, isRefreshing = puxado, modifier = Modifier.align(Alignment.TopCenter)) },
+        indicator = { PullToRefreshDefaults.LoadingIndicator(state = estado, isRefreshing = puxado, modifier = Modifier.align(Alignment.TopCenter).padding(top = LocalEspacoTopo.current)) },
         content = conteudo)
 }
 
@@ -210,7 +209,7 @@ internal fun BotaoDividido(icone: ImageVector, descricao: String, ocupado: Boole
                 }, enabled = !ocupado, shapes = SplitButtonDefaults.trailingButtonShapesFor(altura), contentPadding = PaddingValues(horizontal = 16.dp)) {
                     Icon(SgeIcons.Chevron, null, Modifier.size(15.dp).graphicsLayer { rotationZ = giro })
                 }
-                DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+                MenuVidro(aberto, { aberto = false }) {
                     opcoes.forEach { o ->
                         DropdownMenuItem(text = { Text(o.rotulo) }, leadingIcon = { Icon(o.icone, null, Modifier.size(19.dp)) }, onClick = { aberto = false; o.aoClicar() })
                     }
@@ -237,7 +236,7 @@ internal fun BoxScope.MenuAcoes(acoes: List<AcaoSge>, fundo: FundoVidro? = null)
     val aberta = MaterialTheme.colorScheme.primary
     val abertura by animateFloatAsState(if (aberto) 1f else 0f, SgeMotion.mola(), label = "vidroBotao")
     val vidro = if (fundo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.vidroReal(fundo,
-        { lerp(16.dp, 28.dp, abertura.coerceIn(0f, 1f)) }, { lerp(fechada.copy(alpha = .72f), aberta, abertura.coerceIn(0f, 1f)) }) else null
+        { lerp(16.dp, 28.dp, abertura.coerceIn(0f, 1f)) }, { lerp(fechada.copy(alpha = .46f), aberta, abertura.coerceIn(0f, 1f)) }) else null
     FloatingActionButtonMenu(expanded = aberto, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = LocalEspacoDock.current), button = {
         val descricao = Modifier.semantics {
             contentDescription = if (aberto) "Fechar ações" else "Mais ações"

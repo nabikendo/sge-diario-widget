@@ -205,7 +205,7 @@ fun TelaChamadaOffline(aoAbrirSge: () -> Unit) {
                     OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(escolhida?.let { "${it.nome.substringBefore('/')} · ${it.disciplina}" } ?: "Escolha a turma", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    MenuVidro(menu, { menu = false }) {
                         turmas.forEach { t -> DropdownMenuItem(text = { Text("${t.nome.substringBefore('/')} · ${t.disciplina}") }, onClick = { escolhida = t; menu = false }) }
                     }
                 }

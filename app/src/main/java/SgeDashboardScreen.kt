@@ -141,7 +141,7 @@ fun TelaCartoes(
     PuxarParaAtualizar(ativo = !escola || conhecidas.isNotEmpty(), carregando = carregando, aoAtualizar = aoSincronizar) {
     if (escola) BrilhoTopo()
     Crossfade(targetState = mostrarEsqueleto, modifier = Modifier.fundoVidro(fundo, vidro), animationSpec = SgeMotion.padrao(SgeMotion.PADRAO), label = "esqueletoPainel") { esqueleto ->
-    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 100.dp + LocalEspacoDock.current), // o fim da lista passa por cima do botão +
+    if (esqueleto) DashboardSkeleton() else LazyVerticalGrid(state = estadoGrade, columns = GridCells.Adaptive(if (escola) 285.dp else 158.dp), contentPadding = PaddingValues(20.dp, 10.dp + LocalEspacoTopo.current, 20.dp, 100.dp + LocalEspacoDock.current), // o fim da lista passa por cima do botão +
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(if (escola) 14.dp else 12.dp)) {
         if (!escola) item(span = { GridItemSpan(maxLineSpan) }) { CabecalhoDiario(perfil, fonte, conhecidas.map { it.first }) }
         if (escola) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -287,7 +287,7 @@ fun TelaCartoes(
                     BotaoQuadrado("Filtrar: " + listOf("todas as situações", "pendências", "a conferir", "em dia")[filtro], { menuFiltro = true }, marcado = filtro != 0) {
                         Icon(SgeIcons.Settings, null, Modifier.size(20.dp))
                     }
-                    DropdownMenu(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
+                    MenuVidro(menuFiltro, { menuFiltro = false }) {
                         listOf("Todas as situações", "Pendências", "A conferir", "Em dia").forEachIndexed { i, label ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { aoAplicarFiltro(filtroAvancado.copy(estado = i, qualificador = "")); menuFiltro = false },
                                 trailingIcon = if (filtro == i) ({ Icon(SgeIcons.Check, null, Modifier.size(17.dp)) }) else null)
@@ -377,7 +377,14 @@ fun TelaCartoes(
     }
     // Título grande que encolhe: ao rolar, o cabeçalho sai da grade e uma barra compacta aparece no topo.
     val tituloRecolhido by remember { derivedStateOf { estadoGrade.firstVisibleItemIndex > 0 } }
-    AnimatedVisibility(visible = tituloRecolhido && !mostrarEsqueleto, modifier = Modifier.align(Alignment.TopCenter),
+    // Com o topo flutuando, é ele que mostra o título e desfoca o que passa por baixo.
+    val topo = LocalEstadoTopo.current
+    val rolado by remember { derivedStateOf { estadoGrade.firstVisibleItemIndex > 0 || estadoGrade.firstVisibleItemScrollOffset > 8 } }
+    LaunchedEffect(rolado, tituloRecolhido, mostrarEsqueleto) {
+        topo.rolado = rolado && !mostrarEsqueleto
+        topo.titulo = if (tituloRecolhido && !mostrarEsqueleto) "lista" else null
+    }
+    AnimatedVisibility(visible = tituloRecolhido && !mostrarEsqueleto && LocalEspacoTopo.current == 0.dp, modifier = Modifier.align(Alignment.TopCenter),
         enter = fadeIn(SgeMotion.padrao(SgeMotion.RAPIDA + 30)) + slideInVertically(SgeMotion.entrada(SgeMotion.PADRAO)) { -it / 2 },
         exit = fadeOut(SgeMotion.padrao(SgeMotion.RAPIDA)) + slideOutVertically(SgeMotion.saida(SgeMotion.RAPIDA)) { -it / 2 }) {
         Surface(color = MaterialTheme.colorScheme.background.copy(alpha = .94f), modifier = Modifier.fillMaxWidth()) {

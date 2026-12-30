@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -51,7 +52,12 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
     Box(Modifier.fillMaxSize()) {
     val vidro = vidroLigado()
     val fundo = rememberFundoVidro()
-    LazyColumn(Modifier.fillMaxSize().fundoVidro(fundo, vidro), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val lista = rememberLazyListState()
+    val topo = LocalEstadoTopo.current
+    val rolado by remember { derivedStateOf { lista.firstVisibleItemIndex > 0 || lista.firstVisibleItemScrollOffset > 8 } }
+    val porBaixo = LocalEspacoTopo.current > 0.dp
+    LaunchedEffect(rolado, porBaixo) { if (porBaixo) topo.rolado = rolado }
+    LazyColumn(Modifier.fillMaxSize().fundoVidro(fundo, vidro), lista, contentPadding = PaddingValues(20.dp, 12.dp + LocalEspacoTopo.current, 20.dp, 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { CabecalhoMenta(grupo) }
         if (grupo.compartilhado || grupo.vinculoLocal) item {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -117,8 +123,7 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
         }
     }
     // Barra flutuante com as ações desta turma. Corrigiu algo no SGE? Sincronizar reconsulta só ela.
-    val claro = MaterialTheme.colorScheme.background.luminance() >= .5f
-    val tinta = if (claro) Color.White.copy(alpha = .68f) else Color(0xFF1C1C1F).copy(alpha = .66f)
+    val tinta = tintaVidro(MaterialTheme.colorScheme.background.luminance() < .5f)
     val barra = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp)
     HorizontalFloatingToolbar(expanded = true, modifier = if (vidro && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) barra.vidroReal(fundo, { 60.dp }, { tinta }) else barra,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = if (vidro) Color.Transparent else MaterialTheme.colorScheme.surface, toolbarContentColor = MaterialTheme.colorScheme.onSurface),
@@ -136,7 +141,7 @@ fun TelaDetalhes(grupo: GrupoPendencias, fonte: FontePainel, docentes: PainelDoc
             IconButton(onClick = { menuCompartilhar = true }, enabled = grupo.resultados.isNotEmpty(), modifier = Modifier.size(48.dp)) {
                 Icon(SgeIcons.Export, "Compartilhar", Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = menuCompartilhar, onDismissRequest = { menuCompartilhar = false }) {
+            MenuVidro(menuCompartilhar, { menuCompartilhar = false }) {
                 DropdownMenuItem(text = { Text("Texto / WhatsApp") }, onClick = { menuCompartilhar = false; aoCompartilhar() })
                 DropdownMenuItem(text = { Text("Relatório em PDF") }, onClick = { menuCompartilhar = false; aoPdf() })
                 DropdownMenuItem(text = { Text("PDF para contato") }, onClick = { menuCompartilhar = false; aoPdfContato() })

@@ -77,7 +77,8 @@ private val DescricoesDock = listOf("Meu diário", "Coordenação", "SGE Web")
 /**
  * Dock flutuante em cápsula de vidro: o item ativo ganha uma cápsula translúcida e mostra o rótulo ao lado do ícone
  * (a largura anima com mola); os demais mostram só o ícone. Pressionar encolhe levemente o item, com vibração curta.
- * Com [fundo], o vidro desfoca e entorta a tela que passa por baixo; sem ele, fica o degradê, opaco.
+ * Com [fundo], o vidro desfoca e entorta a tela que passa por baixo, e segurar a barra levanta uma gota que segue o
+ * dedo até a aba escolhida; sem ele, fica o degradê, opaco.
  */
 @Composable
 internal fun DockVidro(aba: Int, visiveis: Set<Int>, modifier: Modifier = Modifier, fundo: FundoVidro? = null, escolher: (Int) -> Unit) {
@@ -85,11 +86,16 @@ internal fun DockVidro(aba: Int, visiveis: Set<Int>, modifier: Modifier = Modifi
     val baixa = LocalConfiguration.current.screenHeightDp < 480
     val haptico = LocalHapticFeedback.current
     val ctxDock = androidx.compose.ui.platform.LocalContext.current
-    val tinta = if (escuro) Color(0xFF1C1C1F).copy(alpha = .66f) else Color.White.copy(alpha = .68f)
+    val tinta = tintaVidro(escuro)
+    val papel = MaterialTheme.colorScheme.background
+    val gota = rememberGota()
+    val mudar: (Int) -> Unit = { i -> if (i != aba) { if (SgeUi.vibracao(ctxDock)) haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove); escolher(i) } }
     val vidro = if (fundo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Modifier.vidroReal(fundo, { 60.dp }, { tinta })
         else Modifier.vidro(CircleShape, escuro, opaco = true)
     Box(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (baixa) 6.dp else 14.dp), contentAlignment = Alignment.Center) {
-        Row(vidro.padding(if (baixa) 4.dp else 6.dp).animateContentSize(SgeMotion.mola()),
+        Box {
+        Row(Modifier.barraDaGota(gota, aba, fundo != null && !SgeUi.reduzirAnimacoes, SgeUi.vibracao(ctxDock), escolher)
+            .then(vidro).padding(if (baixa) 4.dp else 6.dp).animateContentSize(SgeMotion.mola()),
             verticalAlignment = Alignment.CenterVertically) {
             for (i in 0..2) {
                 if (i !in visiveis) continue
@@ -97,17 +103,17 @@ internal fun DockVidro(aba: Int, visiveis: Set<Int>, modifier: Modifier = Modifi
                 val origem = remember { MutableInteractionSource() }
                 val pressionada by origem.collectIsPressedAsState()
                 val escala by animateFloatAsState(if (pressionada) .95f else 1f, SgeMotion.mola(Spring.StiffnessMedium), label = "escalaAba$i")
-                val fundo by animateColorAsState(
+                val realce by animateColorAsState(
                     if (ativa) (if (escuro) Color.White.copy(alpha = .17f) else MaterialTheme.colorScheme.primary.copy(alpha = .15f)) else Color.Transparent,
                     SgeMotion.padrao(SgeMotion.PADRAO), label = "fundoAba$i")
                 val cor by animateColorAsState(
                     if (ativa) (if (escuro) Color.White else MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onSurfaceVariant,
                     SgeMotion.padrao(SgeMotion.PADRAO), label = "corAba$i")
-                Row(Modifier.graphicsLayer { scaleX = escala; scaleY = escala }
+                Row(Modifier.lugarDaGota(gota, i).graphicsLayer { scaleX = escala; scaleY = escala }
                     .heightIn(min = if (baixa) 44.dp else 52.dp).widthIn(min = if (baixa) 44.dp else 52.dp)
-                    .clip(CircleShape).background(fundo)
+                    .clip(CircleShape).background(realce)
                     .selectable(selected = ativa, interactionSource = origem, indication = null, role = Role.Tab,
-                        onClick = { if (!ativa) { if (SgeUi.vibracao(ctxDock)) haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove); escolher(i) } })
+                        onClick = { mudar(i) })
                     .semantics { contentDescription = DescricoesDock[i] }
                     .padding(horizontal = if (ativa) 16.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
@@ -119,6 +125,8 @@ internal fun DockVidro(aba: Int, visiveis: Set<Int>, modifier: Modifier = Modifi
                     }
                 }
             }
+        }
+        if (fundo != null) LenteDaGota(gota, fundo, papel, !escuro)
         }
     }
 }

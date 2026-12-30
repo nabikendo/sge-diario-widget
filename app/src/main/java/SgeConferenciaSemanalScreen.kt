@@ -72,7 +72,7 @@ fun TelaConferenciaSemanal(
             item {
                 Box {
                     OutlinedButton(onClick = { menu = true }) { Text(nomeVisivel(grupo)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    MenuVidro(menu, { menu = false }) {
                         grupos.forEach { g ->
                             DropdownMenuItem(text = { Text(nomeVisivel(g)) }, onClick = { profId = g.id; menu = false })
                         }

@@ -496,6 +496,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         val ordemCores = listOf(EstiloCor.VERDE, EstiloCor.LAVANDA, EstiloCor.SISTEMA)
                         Segmentado(listOf("Verde", "Lavanda", "Do sistema"), ordemCores.indexOf(cor).coerceAtLeast(0)) { aoCor(ordemCores[it]) }
                     }
+                    motivoSemVidro()?.let { NotaAjustes(it) }
                 }
                 GrupoAjustes("Como você usa o app") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(10.dp)) {

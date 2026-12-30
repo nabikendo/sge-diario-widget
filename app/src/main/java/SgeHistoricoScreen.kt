@@ -161,7 +161,7 @@ private fun SeletorDataConsulta(rotulo: String, data: LocalDate?, opcoes: List<L
         OutlinedButton(onClick = { aberto = true }, enabled = opcoes.isNotEmpty()) {
             Text("$rotulo · ${data?.format(SgeConferenciaSemanal.formato) ?: "Escolher"}")
         }
-        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+        MenuVidro(aberto, { aberto = false }) {
             opcoes.forEach { dia ->
                 DropdownMenuItem(text = { Text(dia.format(SgeConferenciaSemanal.formato)) }, onClick = { escolher(dia); aberto = false })
             }

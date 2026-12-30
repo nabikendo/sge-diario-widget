@@ -109,6 +109,7 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Abrir SGE").assertIsDisplayed()
         compose.onNodeWithContentDescription("Compartilhar").performClick()
         compose.onNodeWithText("Planilha (CSV)").assertIsDisplayed()
+        foto("02b-menu-compartilhar", janela = true)
     }
     @Test fun diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes() {
         val pedidos = mutableListOf<String>()
