@@ -45,6 +45,17 @@ class SgeFerramentasTest {
         val p=JSONObject().put("turmas",org.json.JSONArray().put(r(m=ResultadoModulo(-1)).json())).toString()
         assertTrue(runCatching{SgeBackup.validar(SgeBackup.criar(mapOf("painel_v2" to p),"1.8"))}.isFailure)
     }
+    @Test fun backupEnvelopeComumOrigemAndroidEAntigoSemOrigem() {
+        val novo=JSONObject(SgeBackup.criar(mapOf("tema" to 1),"2.26.0"))
+        assertEquals("android",novo.getString("origem"));assertEquals(1,novo.getInt("schema"))
+        assertEquals(1,SgeBackup.validar(novo.toString()).dados.getInt("tema"))
+        // Backup antigo, sem "origem", continua restaurável.
+        val antigo=JSONObject(novo.toString()).apply { remove("origem") }
+        assertEquals(1,SgeBackup.validar(antigo.toString()).dados.getInt("tema"))
+        // Envelope do desktop (origem diferente) é recusado com clareza.
+        val desktop=JSONObject(novo.toString()).put("origem","desktop")
+        assertTrue(runCatching{SgeBackup.validar(desktop.toString())}.isFailure)
+    }
     @Test fun backupValidaListaRealDoWebView() {
         assertNotNull(SgeBackup.validar(SgeBackup.criar(mapOf("turmas_escola" to "[{\"v\":\"1\",\"t\":\"13.01\",\"tp\":\"0\"}]"),"1.8")))
     }

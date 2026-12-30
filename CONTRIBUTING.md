@@ -32,7 +32,7 @@ Não aceitamos PRs que quebrem os testes existentes. O projeto possui:
 - **Parsers e HTML do SGE**: O parser deve ser testado contra arquivos HTML estáticos que simulam o SGE, garantindo que mudanças no site oficial não quebrem o app silenciosamente. Hoje esses arquivos ainda não estão versionados no repositório; ao mexer em parser, inclua um HTML de exemplo junto com o teste.
 
 Execute os testes localmente:
-- Android: `./gradlew test` ainda não funciona no repositório, porque o Gradle Wrapper não está versionado. Rode os testes do módulo `app` pelo Android Studio.
+- Android: os arquivos de texto do Gradle Wrapper estão versionados (`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.properties`, Gradle 9.5.0, o mesmo do CI), mas o `gradle/wrapper/gradle-wrapper.jar` (binário) ainda não está no repositório. Depois de clonar, rode uma vez `bash ferramentas/gerar-gradle-wrapper.sh` (no Windows, `ferramentas\gerar-gradle-wrapper.ps1` no PowerShell), que baixa o jar oficial e confere o SHA-256. Aí `./gradlew testDebugUnitTest` funciona. Quem enviar o jar e o bit executável do `gradlew` por git pode apagar esses scripts e esta nota.
 - Desktop: `npm run test` (na pasta `desktop-next`). Para os testes de interface, `npm run e2e`, com `--trace off` se quiser evitar traces.
 
 ## 📝 Processo de Pull Request
@@ -54,7 +54,7 @@ Os dados sincronizados do SGE (nomes de estudantes, faltas e conteúdos) são se
 
 1. **Isolamento**: os dados ficam no armazenamento privado do app (no Android, o sandbox do sistema; no Desktop, a pasta de dados do usuário). Outros apps comuns não os acessam.
 2. **Sem criptografia em repouso**: o app ainda não criptografa o banco de dados local (não há SQLCipher nem AndroidX Security no projeto). Quem tiver acesso físico ao aparelho desbloqueado ou à pasta do computador pode ler esses dados. Qualquer proposta de criptografia deve ser discutida em uma Issue antes.
-3. **Backup no Google Drive é opcional**: só é usado depois que o usuário clica em *Entrar com o Google*. O arquivo pode conter dados de estudantes, então a conta de destino deve ter autenticação de dois fatores. Os dados vão para a pasta privada do próprio app no Drive (escopo `drive.appdata`).
+3. **Backup no Google Drive é opcional**: só é usado depois que o usuário clica em *Entrar com o Google*. O arquivo **não contém dados de estudantes** (lista da turma, chamada offline e frequência ficam só no aparelho, nos dois apps); ele contém preferências, resultados de consultas, organização de turmas e nomes/identificadores de docentes — mesmo assim, a conta de destino deve ter autenticação de dois fatores. Os dados vão para a pasta privada do próprio app no Drive (escopo `drive.appdata`). Os formatos do Android e do desktop são diferentes e não intercambiáveis; ver [`docs/backup.md`](docs/backup.md).
 4. **Compartilhamento pelo sistema**: relatórios em PDF ou texto são enviados pelo seletor nativo do sistema operacional (no Android, o menu de compartilhar; no Desktop, a janela de salvar). O app não envia esses arquivos para nenhum servidor próprio.
 5. **Sessão do SGE**: o app guarda apenas os cookies de sessão do SGE, nunca a senha. Ao sair, os cookies são removidos (no Android, `removeAllCookies`; no Desktop, `clearStorageData` da partição do SGE).
 

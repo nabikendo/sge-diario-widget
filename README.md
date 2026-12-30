@@ -64,7 +64,7 @@ Nas duas visões: escolha do bimestre, histórico, avisos e botão para trocar d
 - Atalhos: **Ctrl+,** (Cmd+, no Mac) abre as Configurações, **Ctrl+R** sincroniza e **Ctrl+Shift+R** faz a verificação rápida.
 
 **No Android** (as configurações aqui se chamam **Ajustes**)
-- Widgets na tela inicial: turmas, resumo, componentes e professores (perfil Servidor) e coordenação (perfil Unidade escolar).
+- Widgets na tela inicial: turmas, resumo, componentes, professores e cartão em foco (perfil Servidor) e coordenação (perfil Unidade escolar).
 - Botão em **Ajustes rápidos** do Android que abre o **Meu diário**.
 - Lembrete diário no horário escolhido (padrão 17:00), em Ajustes › Notificações.
 - Tema claro, escuro ou AMOLED, cores do sistema, taxa de tela até 90/120 Hz quando o aparelho oferece (60 Hz na economia), busca global e atalhos no ícone.
@@ -87,7 +87,7 @@ Turmas da Parte Diversificada (3 dígitos, ex.: `115.09`) e de AEE (4 dígitos) 
 - O app guarda a sessão do SGE no aparelho, nunca a senha.
 - Para a chamada sem internet, a lista de estudantes das suas turmas também fica no aparelho. **Apagar dados locais** (Android) e **Apagar histórico e painel salvo** (computador) apagam essa lista.
 - Os dados ficam no aparelho. O backup no Google Drive só acontece se você ligar.
-- Relatórios e backups podem ter dados de estudantes: guarde em local restrito.
+- Relatórios podem ter dados de estudantes: guarde em local restrito. O backup (arquivo ou Google Drive) não contém dados de estudantes; contém preferências, resultados de consultas e nomes de docentes.
 
 ## Limites
 
