@@ -387,7 +387,8 @@ fun TelaCartoes(
     AnimatedVisibility(visible = tituloRecolhido && !mostrarEsqueleto && LocalEspacoTopo.current == 0.dp, modifier = Modifier.align(Alignment.TopCenter),
         enter = fadeIn(SgeMotion.padrao(SgeMotion.RAPIDA + 30)) + slideInVertically(SgeMotion.entrada(SgeMotion.PADRAO)) { -it / 2 },
         exit = fadeOut(SgeMotion.padrao(SgeMotion.RAPIDA)) + slideOutVertically(SgeMotion.saida(SgeMotion.RAPIDA)) { -it / 2 }) {
-        Surface(color = MaterialTheme.colorScheme.background.copy(alpha = .94f), modifier = Modifier.fillMaxWidth()) {
+        // Fundo cheio: sem desfoque, os cartões apareciam "fantasma" atrás do título.
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
             Text(if (escola) "Coordenação" else "Diário", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
         }
     }

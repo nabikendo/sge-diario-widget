@@ -363,13 +363,15 @@ fun AppDiario(
                     Icon(SgeIcons.Back, "Voltar", Modifier.size(21.dp))
                 } else if (!cabecalhoNaTela) Icon(SgeIcons.Book, null, Modifier.padding(12.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
                 val emDetalhe = detalhe != null && pagina == null && !largo
+                // Na tela larga a lista continua ao lado, com o título grande dela: repetir aqui mostrava o nome duas vezes.
+                val tituloNaLista = largo && pagina == null && detalhe != null && aba != 2
                 if (cabecalhoNaTela) Box(Modifier.weight(1f)) {
                     // O título grande rola com a lista; quando some, aparece pequeno aqui.
                     androidx.compose.animation.AnimatedVisibility(topoFlutua && estadoTopo.titulo != null, enter = fadeIn(SgeMotion.padrao()), exit = fadeOut(SgeMotion.padrao(SgeMotion.RAPIDA))) {
                         Text(if (aba == 1) "Coordenação" else "Diário", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
                     }
                 } else Column(Modifier.weight(1f).widthIn(min = 72.dp), horizontalAlignment = if (emDetalhe) Alignment.CenterHorizontally else Alignment.Start) {
-                    Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (!tituloNaLista) Text(if (emDetalhe) titulo.uppercase() else titulo, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = if (emDetalhe) MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp) else MaterialTheme.typography.titleMedium)
                     if (!emDetalhe && perfil == PerfilSge.EXPIRADO) SeloPerfil(perfil)
                 }
