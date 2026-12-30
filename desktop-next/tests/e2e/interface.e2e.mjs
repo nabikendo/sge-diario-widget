@@ -111,6 +111,46 @@ test('cartão de turma: painel de detalhes, menu do botão direito e "Lançar au
   await pagina.close();
 });
 
+test('backup: criar, trocar e retirar a senha', async () => {
+  const pagina = await abrir('?nuvem#configuracoes');
+  await pagina.getByRole('button', { name: 'Conta e dados', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Criar senha' }).click();
+  const janela = pagina.getByRole('dialog');
+  const enviar = janela.getByRole('button', { name: 'Enviar com senha' });
+  await janela.getByLabel('Senha (mín. 8 caracteres)').fill('segredo123');
+  await janela.getByLabel('Repita a senha').fill('segredo124');
+  await janela.getByText('As senhas não são iguais.').waitFor();
+  assert.equal(await enviar.isDisabled(), true, 'aceitou senhas diferentes');
+  await janela.getByLabel('Repita a senha').fill('segredo123');
+  await enviar.click();
+  await pagina.getByText('Backup enviado com senha.', { exact: false }).waitFor();
+  assert.equal(await pagina.getByRole('dialog').count(), 0);
+  await pagina.getByRole('button', { name: 'Trocar a senha' }).waitFor();
+  await pagina.getByRole('button', { name: 'Retirar', exact: true }).click();
+  await pagina.getByRole('dialog').getByRole('button', { name: 'Retirar a senha' }).click();
+  await pagina.getByText('Backup enviado sem senha.').waitFor();
+  await pagina.getByRole('button', { name: 'Criar senha' }).waitFor();
+  semErros(pagina, 'senha do backup');
+  await pagina.close();
+});
+
+test('backup: cópia com senha de outro computador pede a senha antes de voltar a enviar', async () => {
+  const pagina = await abrir('?nuvem=parada#configuracoes');
+  await pagina.getByRole('button', { name: 'Conta e dados', exact: true }).click();
+  await pagina.getByText('O envio está parado').waitFor();
+  await pagina.getByRole('button', { name: 'Restaurar', exact: true }).click();
+  const janela = pagina.getByRole('dialog');
+  await janela.getByLabel('Senha do backup').fill('errada');
+  await pagina.keyboard.press('Enter');
+  await janela.getByText('Senha incorreta', { exact: false }).waitFor();
+  await janela.getByLabel('Senha do backup').fill('exemplo123');
+  await pagina.keyboard.press('Enter');
+  await pagina.getByText('Dados restaurados', { exact: false }).waitFor();
+  assert.equal(await pagina.getByText('O envio está parado').count(), 0);
+  semErros(pagina, 'cópia com senha');
+  await pagina.close();
+});
+
 test('configurações: todas as categorias abrem; tema de cor e OLED aplicam na hora', async () => {
   const pagina = await abrir('#configuracoes');
   for (const categoria of ['Geral', 'Notificações', 'Aparência', 'Calendário escolar', 'Coordenação', 'Conta e dados', 'Sobre e ajuda']) {

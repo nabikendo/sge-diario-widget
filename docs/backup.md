@@ -37,13 +37,18 @@ Compatibilidade mantida, com testes dos dois lados:
   (`ehFormatoDesktop` só exige `origem: "desktop"` ou `formato: 1`), inclusive
   no nome legado `sge-diario-backup.json`, sem tocar em backup do Android.
 
-## Backup com senha (Android)
+## Backup com senha
 
-Opcional, para o arquivo e para o Drive. O conteúdo é o mesmo JSON da tabela,
+Opcional: no Android, para o arquivo e para o Drive; no desktop, para o Drive.
+O conteúdo é o mesmo JSON da tabela,
 fechado com a cifra de `docs/arquivo-turmas-cifrado.md`: primeira linha com o
 cabeçalho JSON (PBKDF2-HMAC-SHA256, 600.000 iterações, salt e IV), `\n` e o
 texto cifrado AES-256-GCM, com o cabeçalho como dado autenticado. Mudam só
-`formato` (`"sge-diario-backup-cifrado"`) e `conteudo` (`"backup-json"`).
+`formato` (`"sge-diario-backup-cifrado"`) e `conteudo` (`"backup-json"` no
+Android, `"backup-desktop-json"` no desktop). Cada plataforma continua abrindo
+só a própria cópia.
+
+### Android
 
 - A senha não é guardada nem recuperável. Uma chave no Android Keystore não
   serviria: a cópia tem de abrir em outro aparelho.
@@ -55,7 +60,25 @@ texto cifrado AES-256-GCM, com o cabeçalho como dado autenticado. Mudam só
   legado não é tocada.
 - Versões do app anteriores a esta não abrem a cópia com senha: respondem que o
   backup é inválido e não alteram nada. As cópias sem senha continuam iguais.
-- O desktop ainda não oferece senha.
+
+### Desktop
+
+Código: `desktop-next/electron/backupSenha.js` (cifra) e `nuvem.js` (Drive).
+
+- O envio é automático, sem ninguém para digitar a senha. Por isso o computador
+  guarda a chave derivada dela, protegida pelo sistema como o login do Google
+  (`nuvem.json`). A senha não é guardada. Sair do Google apaga a chave.
+- Uma cópia com senha nunca é trocada sozinha por uma sem senha, nem por uma com
+  outra senha: antes de enviar, o app lê o cabeçalho da cópia que está no Drive.
+  Se a chave não for a mesma, o envio para e a tela pede a senha. Digitá-la une
+  os dados e faz os dois computadores usarem a mesma chave.
+- Quem esqueceu a senha pode criar outra. A cópia no Drive é trocada pela daquele
+  computador.
+- Ao criar ou trocar a senha, a cópia nova é outro arquivo, e as anteriores do
+  desktop são excluídas, inclusive a do nome legado. A do Android não é tocada.
+- **Versões do desktop anteriores a esta não conhecem a regra**: conectadas à
+  mesma conta, trocam a cópia com senha por uma sem. Atualize todos os
+  computadores antes de criar a senha.
 
 ## Por que não unificar o conteúdo agora
 

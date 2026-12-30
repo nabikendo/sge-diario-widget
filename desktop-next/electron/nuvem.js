@@ -2,6 +2,9 @@
 /**
  * Backup no Google Drive. Guarda uma cópia (painéis e históricos, nunca a sessão do SGE nem senhas) na pasta
  * privada do app no Drive ("appDataFolder"), que só este app enxerga. Login pelo navegador do sistema (OAuth + PKCE).
+ *
+ * A cópia pode ter senha (backupSenha.js). Regra que vale para todos os envios: uma cópia com senha nunca é trocada
+ * sozinha por uma sem senha, nem por uma fechada com outra senha. Só a pessoa faz isso, em Criar, Trocar ou Retirar.
  */
 const { app, shell, safeStorage } = require('electron');
 const http = require('node:http');
@@ -9,6 +12,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const N = require('./nuvemNucleo');
+const S = require('./backupSenha');
 const armazenamento = require('./armazenamento');
 
 const arquivoToken = () => path.join(app.getPath('userData'), 'nuvem.json');
@@ -18,6 +22,10 @@ async function segredoDoCliente() {
   try { return JSON.parse(await fs.readFile(path.join(__dirname, 'google.segredo.json'), 'utf8')).segredo || null; } catch { return null; }
 }
 const configurado = async () => Boolean(await segredoDoCliente());
+
+/** Um pedido por vez: o envio automático não pode cruzar com a criação da senha e deixar uma cópia aberta para trás. */
+let fila = Promise.resolve();
+const naFila = (fn) => (...args) => { const vez = fila.then(() => fn(...args)); fila = vez.catch(() => {}); return vez; };
 
 /* ---------- Token guardado, criptografado pelo sistema (DPAPI no Windows, chaveiro no Linux) ---------- */
 // No Linux sem chaveiro (GNOME Keyring, KWallet), o Electron cai para "basic_text", que não protege de verdade: aí recusa.
@@ -30,15 +38,23 @@ async function lerSessao() {
     const bruto = JSON.parse(await fs.readFile(arquivoToken(), 'utf8'));
     if (!(await armazenamentoSeguro())) return null;
     const { result: refresh } = await safeStorage.decryptStringAsync(Buffer.from(bruto.refresh, 'base64'));
-    return { email: bruto.email, ultimoBackup: bruto.ultimoBackup ?? null, refresh };
-  } catch { return null; }
+    let chave = null;
+    if (bruto.chave) {
+      const { result } = await safeStorage.decryptStringAsync(Buffer.from(bruto.chave.cifrada, 'base64'));
+      chave = { chave: Buffer.from(result, 'base64'), sal: bruto.chave.sal, iteracoes: bruto.chave.iteracoes };
+    }
+    return { email: bruto.email, ultimoBackup: bruto.ultimoBackup ?? null, refresh, chave };
+  } catch { return null; } // inclusive se a chave não abrir: sem ela, nada é enviado
 }
-async function gravarSessao({ refresh, email, ultimoBackup }) {
+async function gravarSessao({ refresh, email, ultimoBackup, chave }) {
   if (!(await armazenamentoSeguro())) throw new Error(process.platform === 'linux'
     ? 'O Linux não ofereceu um chaveiro para guardar o login. Instale e desbloqueie o GNOME Keyring ou o KWallet.'
     : 'O Windows não ofereceu armazenamento seguro para guardar o login.');
-  const cifrado = await safeStorage.encryptStringAsync(refresh);
-  await fs.writeFile(arquivoToken(), JSON.stringify({ email, ultimoBackup: ultimoBackup ?? null, refresh: Buffer.from(cifrado).toString('base64') }));
+  const proteger = async (texto) => Buffer.from(await safeStorage.encryptStringAsync(texto)).toString('base64');
+  await fs.writeFile(arquivoToken(), JSON.stringify({
+    email, ultimoBackup: ultimoBackup ?? null, refresh: await proteger(refresh),
+    ...(chave ? { chave: { sal: chave.sal, iteracoes: chave.iteracoes, cifrada: await proteger(chave.chave.toString('base64')) } } : {}),
+  }));
 }
 
 async function trocar(parametros) {
@@ -95,12 +111,18 @@ async function sair() {
   const s = await lerSessao();
   if (s) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(s.refresh)}`, { method: 'POST' }).catch(() => {});
   await fs.rm(arquivoToken(), { force: true });
+  senhaPendente = false;
   return status();
 }
 
+/** O último envio parou porque a cópia no Drive tem uma senha que este computador não conhece. */
+let senhaPendente = false;
 async function status() {
   const s = await lerSessao();
-  return { configurado: await configurado(), conectado: Boolean(s), email: s?.email ?? '', ultimoBackup: s?.ultimoBackup ?? null };
+  return {
+    configurado: await configurado(), conectado: Boolean(s), email: s?.email ?? '', ultimoBackup: s?.ultimoBackup ?? null,
+    comSenha: Boolean(s?.chave), senhaPendente: Boolean(s) && senhaPendente,
+  };
 }
 
 /* ---------- Drive (pasta privada do app) ---------- */
@@ -114,11 +136,33 @@ const api = async (token, url, opcoes = {}) => {
   return r;
 };
 
-async function acharArquivo(token, nome = N.ARQUIVO) {
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const ENVIO = 'https://www.googleapis.com/upload/drive/v3/files';
+
+/** Cópias com este nome, da mais nova para a mais antiga. Quase sempre há uma só. */
+async function acharArquivos(token, nome = N.ARQUIVO) {
   const q = encodeURIComponent(`name='${nome}'`);
-  const j = await (await api(token, `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)`)).json();
-  return j.files?.[0] ?? null;
+  const j = await (await api(token, `${DRIVE}?spaces=appDataFolder&q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)`)).json();
+  return j.files ?? [];
 }
+
+/** Com `ate`, só o começo do arquivo. */
+async function baixar(token, id, ate = 0) {
+  const r = await api(token, `${DRIVE}/${id}?alt=media`, ate ? { headers: { range: `bytes=0-${ate - 1}` } } : {});
+  return Buffer.from(await r.arrayBuffer());
+}
+
+/** Apaga de vez, sem passar pela lixeira. Devolve false se alguma cópia continuou lá. */
+async function apagar(token, arquivos) {
+  let todas = true;
+  for (const { id } of arquivos) {
+    const r = await fetch(`${DRIVE}/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+    if (!r?.ok && r?.status !== 404) todas = false;
+  }
+  return todas;
+}
+
+const lerJson = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
 async function copiaLocal() {
   const coord = await armazenamento.lerCoordenacao?.();
@@ -128,42 +172,98 @@ async function copiaLocal() {
   };
 }
 
-async function enviar() {
-  const token = await tokenDeAcesso();
-  const corpo = JSON.stringify(N.montarCopia(await copiaLocal(), app.getVersion(), new Date().toISOString()));
-  const existente = await acharArquivo(token);
-  if (existente) {
-    await api(token, `https://www.googleapis.com/upload/drive/v3/files/${existente.id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: corpo });
-  } else {
-    const limite = 'sgediario' + crypto.randomBytes(6).toString('hex');
-    const meta = JSON.stringify({ name: N.ARQUIVO, parents: ['appDataFolder'] });
-    await api(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-      method: 'POST', headers: { 'content-type': `multipart/related; boundary=${limite}` },
-      body: `--${limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${limite}\r\nContent-Type: application/json\r\n\r\n${corpo}\r\n--${limite}--`,
-    });
-  }
-  const s = await lerSessao();
-  await gravarSessao({ ...s, ultimoBackup: new Date().toISOString() });
-  return status();
+async function criarArquivo(token, corpo, tipo) {
+  const limite = 'sgediario' + crypto.randomBytes(12).toString('hex');
+  const meta = JSON.stringify({ name: N.ARQUIVO, parents: ['appDataFolder'] });
+  await api(token, `${ENVIO}?uploadType=multipart`, {
+    method: 'POST', headers: { 'content-type': `multipart/related; boundary=${limite}` },
+    body: Buffer.concat([
+      Buffer.from(`--${limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${limite}\r\nContent-Type: ${tipo}\r\n\r\n`),
+      corpo, Buffer.from(`\r\n--${limite}--`),
+    ]),
+  });
 }
 
-async function restaurar() {
+/** Versões antigas do desktop gravavam sem senha no nome que hoje é do Android. A cópia do Android fica como está. */
+let legadoConferido = false;
+async function apagarLegado(token) {
+  if (legadoConferido) return true;
+  const antigas = [];
+  for (const a of await acharArquivos(token, N.ARQUIVO_LEGADO)) if (N.ehFormatoDesktop(lerJson((await baixar(token, a.id)).toString('utf8')))) antigas.push(a);
+  legadoConferido = await apagar(token, antigas);
+  return legadoConferido;
+}
+
+/**
+ * `troca` só vem quando a pessoa cria ou troca a senha ({ chave }) ou a retira ({ chave: null }).
+ * Devolve o status e `antigaApagada`: false se uma cópia anterior (sem senha, ou com a senha de antes) continuou no Drive.
+ */
+async function enviarCopia(troca = null) {
   const token = await tokenDeAcesso();
-  let arq = await acharArquivo(token, N.ARQUIVO);
-  let remoto = arq ? await (await api(token, `https://www.googleapis.com/drive/v3/files/${arq.id}?alt=media`)).json() : null;
-  // Compatibilidade com backups antigos do desktop salvos no nome legado (sem tocar em backup do Android).
-  if (!remoto && N.ARQUIVO_LEGADO) {
-    const legado = await acharArquivo(token, N.ARQUIVO_LEGADO);
-    if (legado) {
-      const candidato = await (await api(token, `https://www.googleapis.com/drive/v3/files/${legado.id}?alt=media`)).json().catch(() => null);
-      if (N.ehFormatoDesktop(candidato)) remoto = candidato;
-    }
+  const s = await lerSessao();
+  if (!s) throw new Error('Entre com o Google primeiro.');
+  const chave = troca ? troca.chave : s.chave;
+  const [atual, ...outras] = await acharArquivos(token);
+  const cabecalho = atual ? S.lerCabecalho(await baixar(token, atual.id, S.INICIO_BYTES)) : null;
+  const mesma = S.mesmaChave(cabecalho, chave);
+  if (!troca && cabecalho && !mesma) {
+    senhaPendente = true;
+    throw Object.assign(new Error('Envio parado: a cópia no Drive tem uma senha que este computador não conhece.'), { codigo: 'outra-senha' });
+  }
+  const json = JSON.stringify(N.montarCopia(await copiaLocal(), app.getVersion(), new Date().toISOString()));
+  const corpo = chave ? S.cifrar(json, chave) : Buffer.from(json, 'utf8');
+  const tipo = chave ? 'application/octet-stream' : 'application/json';
+  // Trocar só o conteúdo guardaria a versão anterior, sem senha, no histórico do Drive por cerca de 30 dias.
+  const substituir = atual && (mesma || !chave);
+  if (substituir) await api(token, `${ENVIO}/${atual.id}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': tipo }, body: corpo });
+  else await criarArquivo(token, corpo, tipo);
+  await gravarSessao({ ...s, chave, ultimoBackup: new Date().toISOString() });
+  senhaPendente = false;
+  // A cópia nova já está salva: uma falha daqui em diante não desfaz o envio, só avisa.
+  const sobras = await apagar(token, chave ? (substituir ? outras : [atual, ...outras].filter(Boolean)) : []);
+  const legado = chave ? await apagarLegado(token).catch(() => false) : true;
+  return { ...(await status()), antigaApagada: sobras && legado };
+}
+
+async function definirSenha(senha) {
+  if (typeof senha !== 'string' || senha.length < S.SENHA_MINIMA) throw new Error(`A senha precisa de pelo menos ${S.SENHA_MINIMA} caracteres.`);
+  return enviarCopia({ chave: await S.derivar(senha) });
+}
+
+/** Lança `codigo: 'pede-senha'` se a cópia tem uma senha que este computador ainda não conhece. */
+async function restaurar(senha = null) {
+  const token = await tokenDeAcesso();
+  const s = await lerSessao();
+  if (!s) throw new Error('Entre com o Google primeiro.');
+  let chave = s.chave;
+  let remoto = null;
+  const [atual] = await acharArquivos(token);
+  if (atual) {
+    const bytes = await baixar(token, atual.id);
+    const cabecalho = S.lerCabecalho(bytes);
+    if (cabecalho) {
+      const segredo = senha ?? (S.mesmaChave(cabecalho, chave) ? chave : null);
+      if (!segredo) throw Object.assign(new Error('Esta cópia tem senha.'), { codigo: 'pede-senha' });
+      const aberta = await S.abrir(bytes, segredo);
+      chave = aberta.chave;
+      remoto = lerJson(aberta.texto);
+    } else remoto = lerJson(bytes.toString('utf8'));
+    if (!N.ehFormatoDesktop(remoto)) throw new Error('O backup encontrado no Google Drive não está no formato do Desktop.');
+  } else {
+    // Compatibilidade com backups antigos do desktop salvos no nome legado (sem tocar em backup do Android).
+    const [legado] = await acharArquivos(token, N.ARQUIVO_LEGADO);
+    const candidato = legado ? lerJson((await baixar(token, legado.id)).toString('utf8')) : null;
+    if (N.ehFormatoDesktop(candidato)) remoto = candidato;
   }
   if (!remoto) throw new Error('Ainda não há backup do Desktop no seu Google Drive.');
-  if (!N.ehFormatoDesktop(remoto)) throw new Error('O backup encontrado no Google Drive não está no formato do Desktop.');
-  const f = N.fundir(await copiaLocal(), remoto);
-  await armazenamento.restaurarCopia(f);
+  await armazenamento.restaurarCopia(N.fundir(await copiaLocal(), remoto));
+  // Este computador passa a usar a mesma senha: os próximos envios continuam protegidos.
+  if (chave !== s.chave) await gravarSessao({ ...s, chave });
+  senhaPendente = false;
   return { ...(await status()), enviadoEm: remoto.enviadoEm ?? null, origem: remoto.origem ?? null };
 }
 
-module.exports = { status, entrar, sair, enviar, restaurar };
+module.exports = {
+  status, entrar, sair: naFila(sair), enviar: naFila(() => enviarCopia()), restaurar: naFila(restaurar),
+  definirSenha: naFila(definirSenha), retirarSenha: naFila(() => enviarCopia({ chave: null })),
+};

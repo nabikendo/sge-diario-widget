@@ -15,6 +15,7 @@ const path = require('node:path');
 const { SGE, PARTICAO, ehSge } = require('./sge/constantes');
 const { naTelaDeLogin } = require('./sge/janelaOculta');
 const janelaOculta = require('./sge/janelaOculta');
+const { encerrarNoServidor } = require('./sge/encerrarSessao');
 const motor = require('./motor');
 const lancamento = require('./lancamento');
 const armazenamento = require('./armazenamento');
@@ -227,6 +228,7 @@ const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${Str
 // ---------- Sincronização ----------
 /** Com o Google conectado e a opção ligada, manda o backup depois de cada leitura. Falha em silêncio: o botão da tela mostra o erro. */
 let ultimoEnvioNuvem = 0;
+let avisouSenhaDaNuvem = false;
 async function backupAutomatico() {
   try {
     if (!(configAtual ?? await armazenamento.lerConfig()).nuvemAuto) return;
@@ -234,7 +236,13 @@ async function backupAutomatico() {
     if (!(await nuvem.status()).conectado) return;
     ultimoEnvioNuvem = Date.now();
     await nuvem.enviar();
-  } catch { /* tenta de novo na próxima leitura */ }
+    avisouSenhaDaNuvem = false;
+  } catch (e) {
+    // Falha comum: tenta de novo na próxima leitura. Senha desconhecida não se resolve sozinha: avisa uma vez.
+    if (e.codigo !== 'outra-senha' || avisouSenhaDaNuvem) return;
+    avisouSenhaDaNuvem = true;
+    notificar({ titulo: 'Backup parado neste computador', corpo: 'A cópia no Google Drive tem senha. Digite-a em Configurações › Conta e dados.' });
+  }
 }
 
 let ultimaCoord = null;
@@ -323,16 +331,17 @@ ipcMain.handle('professor:periodo', async (_e, n) => {
 ipcMain.handle('nuvem:status', () => nuvem.status());
 ipcMain.handle('nuvem:entrar', async () => { try { return { ok: true, ...(await nuvem.entrar()) }; } catch (e) { return { ok: false, mensagem: e.message }; } });
 ipcMain.handle('nuvem:sair', () => nuvem.sair());
-ipcMain.handle('nuvem:enviar', async () => { try { return { ok: true, ...(await nuvem.enviar()) }; } catch (e) { return { ok: false, mensagem: e.message }; } });
-ipcMain.handle('nuvem:restaurar', async () => {
-  try {
-    const r = await nuvem.restaurar();
-    ultimoPainel = await motor.lerCache(); ultimaCoord = await armazenamento.lerCoordenacao();
-    if (ultimoPainel) { enviar('sync:concluida', ultimoPainel); contadorDoProfessor(ultimoPainel); }
-    enviar('coord:concluida', ultimaCoord);
-    return { ok: true, ...r };
-  } catch (e) { return { ok: false, mensagem: e.message }; }
-});
+const pedidoDaNuvem = (fn) => async (_e, ...args) => { try { return { ok: true, ...(await fn(...args)) }; } catch (e) { return { ok: false, mensagem: e.message, codigo: e.codigo ?? null }; } };
+ipcMain.handle('nuvem:enviar', pedidoDaNuvem(() => nuvem.enviar()));
+ipcMain.handle('nuvem:definirSenha', pedidoDaNuvem((senha) => nuvem.definirSenha(senha)));
+ipcMain.handle('nuvem:retirarSenha', pedidoDaNuvem(() => nuvem.retirarSenha()));
+ipcMain.handle('nuvem:restaurar', pedidoDaNuvem(async (senha) => {
+  const r = await nuvem.restaurar(typeof senha === 'string' ? senha : null);
+  ultimoPainel = await motor.lerCache(); ultimaCoord = await armazenamento.lerCoordenacao();
+  if (ultimoPainel) { enviar('sync:concluida', ultimoPainel); contadorDoProfessor(ultimoPainel); }
+  enviar('coord:concluida', ultimaCoord);
+  return r;
+}));
 ipcMain.handle('sync:agora', () => sincronizarEAvisar({ manual: true }));
 ipcMain.handle('sync:rapido', () => sincronizarEAvisar({ manual: true, rapido: true }));
 ipcMain.handle('sge:entrar', () => abrirLogin());
@@ -404,10 +413,14 @@ ipcMain.handle('ajuda:diagnostico', async () => {
 ipcMain.handle('coord:historico', async () => motor.doHistoricoDaArea(await armazenamento.lerHistoricoCoordenacao(), (await armazenamento.lerCoordenacao())?.area));
 ipcMain.handle('sge:sair', async () => {
   // Apaga só a sessão do SGE (cookies e armazenamento da partição); a próxima sincronização pede login.
-  await session.fromPartition(PARTICAO).clearStorageData();
+  const sessao = session.fromPartition(PARTICAO);
+  const cookies = await sessao.cookies.get({ url: SGE }).catch(() => []);
+  await sessao.clearStorageData();
   logadoNaJanela = false;
   janelaOculta.fechar();
   enviar('sge:sessao', { logado: false });
+  // O computador já esqueceu a sessão, com ou sem internet. Só depois pede ao SGE que a encerre também.
+  return { servidor: await encerrarNoServidor(cookies) };
 });
 ipcMain.handle('historico:obter', () => armazenamento.lerHistorico());
 ipcMain.handle('historico:zerar', () => armazenamento.zerarHistorico());

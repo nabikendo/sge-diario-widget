@@ -83,6 +83,6 @@ Em *Configurações → Sobre e ajuda → Precisa de ajuda?*, clique em **Copiar
 
 - O app guarda a sessão do SGE e os dados lidos **neste computador**. A senha nunca passa por ele.
 - O backup no Google Drive só acontece se você ligar, em *Configurações → Conta e dados*.
-- No Android, você pode proteger o backup com uma senha. O app não guarda a senha: sem ela, a cópia não abre.
+- Você pode proteger o backup com uma senha. O app não consegue recuperá-la: sem ela, a cópia não abre. No computador, use *Configurações → Conta e dados → Criar senha*. Se você usa mais de um computador, atualize o app em todos antes.
 - Relatórios podem ter dados de estudantes: guarde em local restrito. No Android, a cópia usada para compartilhar é apagada do aparelho depois de cerca de 30 minutos. O backup (arquivo ou Google Drive) não contém dados de estudantes; contém preferências, resultados de consultas e nomes de docentes.
 - Ler as pendências nunca altera o SGE. Só o **Enviar ao SGE** (Lançar aula) salva, depois da sua confirmação.

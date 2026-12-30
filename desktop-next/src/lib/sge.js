@@ -33,15 +33,21 @@ const nada = () => () => {};
 const exemploEmDia = () => ({ ...exemploPainel, turmas: exemploPainel.turmas.filter((t) => t.status !== 'erro').map((t) => ({ ...t, status: 'em-dia', totalPendencias: 0, pendentes: [], progresso: 1, contagens: Object.fromEntries(Object.keys(t.contagens ?? {}).map((k) => [k, 0])), modulos: {} })) });
 
 const CONFIG_EXEMPLO = { incluirAlternativa: false, verificarAnoTodo: false, conferirHabilidades: true, verificarDescricao: true, parabens: true, introVista: !location.search.includes('intro'), tema: location.search.includes('oled') ? 'oled' : 'sistema', paleta: new URLSearchParams(location.search).get('paleta') || 'lavanda', fecharNaBandeja: true, notificarNovas: true, avisoFimDia: true, horaAviso: '17:30', coordChamada: true, coordPlanos: false, periodoConsistencia: 'semana' };
+/** Exemplo do backup (?nuvem: conectado; ?nuvem=parada: a cópia tem outra senha). A senha dele é "exemplo123". */
+const nuvemExemplo = { configurado: true, conectado: location.search.includes('nuvem'), email: '', ultimoBackup: null, comSenha: false, senhaPendente: location.search.includes('nuvem=parada') };
+const naNuvemExemplo = (mudanca) => (nuvemExemplo.conectado ? { ok: true, antigaApagada: true, ...Object.assign(nuvemExemplo, mudanca) } : { ok: false, mensagem: 'Disponível só no app instalado.' });
 export const sge = ponte ?? {
   obterPainel: async () => (location.search.includes('novo') ? null : location.search.includes('emdia') ? exemploEmDia() : exemploPainel),
   sincronizar: async () => exemploPainel,
   sincronizarRapido: async () => ({ ...exemploPainel, rapida: true }),
-  nuvemStatus: async () => ({ configurado: true, conectado: false, email: '', ultimoBackup: null }),
+  nuvemStatus: async () => ({ ...nuvemExemplo }),
   nuvemEntrar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
   nuvemSair: async () => ({ configurado: true, conectado: false }),
-  nuvemEnviar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
-  nuvemRestaurar: async () => ({ ok: false, mensagem: 'Disponível só no app instalado.' }),
+  nuvemEnviar: async () => naNuvemExemplo({}),
+  nuvemRestaurar: async (senha) => (!nuvemExemplo.senhaPendente ? naNuvemExemplo({}) : !senha ? { ok: false, codigo: 'pede-senha', mensagem: 'Esta cópia tem senha.' }
+    : senha === 'exemplo123' ? naNuvemExemplo({ comSenha: true, senhaPendente: false }) : { ok: false, codigo: 'senha-errada', mensagem: 'Senha incorreta ou cópia danificada. Nenhum dado foi alterado.' }),
+  nuvemDefinirSenha: async () => naNuvemExemplo({ comSenha: true, senhaPendente: false }),
+  nuvemRetirarSenha: async () => naNuvemExemplo({ comSenha: false }),
   lerPeriodo: async (n) => ({ ...exemploPainel, periodo: n, bimestre: { ...exemploPainel.bimestre, numero: n } }),
   entrar: async () => {},
   abrirSge: async () => {},
