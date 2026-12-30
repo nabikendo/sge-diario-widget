@@ -21,20 +21,24 @@ const configurado = async () => Boolean(await segredoDoCliente());
 
 /* ---------- Token guardado, criptografado pelo sistema (DPAPI no Windows, chaveiro no Linux) ---------- */
 // No Linux sem chaveiro (GNOME Keyring, KWallet), o Electron cai para "basic_text", que não protege de verdade: aí recusa.
-const armazenamentoSeguro = () => safeStorage.isEncryptionAvailable()
+// Usa as funções assíncronas do safeStorage: as síncronas estão obsoletas no Electron 45 e saem no 46.
+// O texto gravado pelas síncronas continua sendo lido pelas assíncronas (mesmo chaveiro do sistema).
+const armazenamentoSeguro = async () => (await safeStorage.isAsyncEncryptionAvailable())
   && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text');
 async function lerSessao() {
   try {
     const bruto = JSON.parse(await fs.readFile(arquivoToken(), 'utf8'));
-    if (!armazenamentoSeguro()) return null;
-    return { email: bruto.email, ultimoBackup: bruto.ultimoBackup ?? null, refresh: safeStorage.decryptString(Buffer.from(bruto.refresh, 'base64')) };
+    if (!(await armazenamentoSeguro())) return null;
+    const { result: refresh } = await safeStorage.decryptStringAsync(Buffer.from(bruto.refresh, 'base64'));
+    return { email: bruto.email, ultimoBackup: bruto.ultimoBackup ?? null, refresh };
   } catch { return null; }
 }
 async function gravarSessao({ refresh, email, ultimoBackup }) {
-  if (!armazenamentoSeguro()) throw new Error(process.platform === 'linux'
+  if (!(await armazenamentoSeguro())) throw new Error(process.platform === 'linux'
     ? 'O Linux não ofereceu um chaveiro para guardar o login. Instale e desbloqueie o GNOME Keyring ou o KWallet.'
     : 'O Windows não ofereceu armazenamento seguro para guardar o login.');
-  await fs.writeFile(arquivoToken(), JSON.stringify({ email, ultimoBackup: ultimoBackup ?? null, refresh: safeStorage.encryptString(refresh).toString('base64') }));
+  const cifrado = await safeStorage.encryptStringAsync(refresh);
+  await fs.writeFile(arquivoToken(), JSON.stringify({ email, ultimoBackup: ultimoBackup ?? null, refresh: Buffer.from(cifrado).toString('base64') }));
 }
 
 async function trocar(parametros) {

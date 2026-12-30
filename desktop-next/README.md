@@ -38,6 +38,7 @@ O SGE usa o **ano letivo ativo** na barra superior (ex.: "ANO LETIVO: 2026"). O 
 - **A senha nunca passa pelo app.** O login é feito na página do SGE; o app guarda só a sessão, na partição `persist:sge-oficial`.
 - Tudo fica no computador (`%APPDATA%` no Windows, `~/.config` no Linux). Em Configurações → Conta e dados dá para abrir a pasta ou apagar tudo.
 - **Backup no Google Drive (opcional):** Configurações → Backup no Google Drive → *Entrar com o Google*. O app guarda painéis e históricos numa pasta privada do próprio app no seu Drive (escopo `drive.appdata`), nunca a sessão do SGE nem a senha. Há envio automático (no máximo a cada 5 minutos), **Enviar agora** e **Restaurar** (une com os dados do computador). O login do Google fica criptografado pelo Windows.
+- O formato de backup do desktop é diferente do Android e os dois não são intercambiáveis. Isso é intencional.
 - **Calendário:** feriados nacionais e de Tocantins, Carnaval, Sexta-feira Santa e Corpus Christi não entram nas pendências. Recessos e sábados letivos são informados em Configurações → Calendário escolar.
 
 ## Estrutura

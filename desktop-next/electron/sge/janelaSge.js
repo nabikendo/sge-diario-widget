@@ -10,7 +10,7 @@
  *   (#SelecaoDeTurma) para a Coordenação.
  */
 const { BrowserWindow, shell } = require('electron');
-const { SGE, PARTICAO } = require('./constantes');
+const { SGE, PARTICAO, ehSge } = require('./constantes');
 const { naTelaDeLogin } = require('./janelaOculta');
 
 let janela = null;
@@ -111,10 +111,10 @@ function criar(pai) {
   const wc = janela.webContents;
   // Links para fora do SGE (ex.: manuais) vão para o navegador do computador.
   wc.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(SGE)) { wc.loadURL(url); } else if (url.startsWith('https://')) shell.openExternal(url);
+    if (ehSge(url)) { wc.loadURL(url); } else if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
-  wc.on('will-navigate', (e, url) => { if (!url.startsWith(SGE)) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
+  wc.on('will-navigate', (e, url) => { if (!ehSge(url)) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
   wc.on('did-stop-loading', async () => {
     const url = wc.getURL();
     if (naTelaDeLogin(url)) return;
@@ -140,11 +140,11 @@ function abrir(atalho = null) {
   if (nova) criar();
   else { if (janela.isMinimized()) janela.restore(); janela.focus(); }
   const url = nova ? '' : janela.webContents.getURL();
-  if (atalho && url.startsWith(SGE) && !naTelaDeLogin(url)) {
+  if (atalho && ehSge(url) && !naTelaDeLogin(url)) {
     janela.webContents.executeJavaScript(jsAtalho(atalho), true).catch(() => {});
   } else {
     pendente = atalho;
-    if (nova || naTelaDeLogin(url) || !url.startsWith(SGE)) janela.loadURL(SGE + '/').catch(() => {});
+    if (nova || naTelaDeLogin(url) || !ehSge(url)) janela.loadURL(SGE + '/').catch(() => {});
   }
 }
 
@@ -167,7 +167,7 @@ async function trocarPerfil(alvo) {
     if (!janela || janela.isDestroyed()) return 'fechada';
     const wc = janela.webContents;
     const url = wc.getURL();
-    if (wc.isLoading() || !url.startsWith(SGE) || naTelaDeLogin(url)) continue;
+    if (wc.isLoading() || !ehSge(url) || naTelaDeLogin(url)) continue;
     const r = await wc.executeJavaScript(js, true).catch(() => 'nao');
     if (r === 'ok') return 'ok';
   }
@@ -184,7 +184,7 @@ async function executar(js, tempoMs = 30000) {
     const wc = janela.webContents;
     const url = wc.getURL();
     if (naTelaDeLogin(url)) throw Object.assign(new Error('Entre no SGE na janela que abriu e tente de novo.'), { codigo: 'login' });
-    if (wc.isLoading() || !url.startsWith(SGE)) continue;
+    if (wc.isLoading() || !ehSge(url)) continue;
     return wc.executeJavaScript(js, true);
   }
   throw new Error('O SGE demorou para abrir.');

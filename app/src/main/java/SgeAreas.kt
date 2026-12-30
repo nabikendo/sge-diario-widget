@@ -30,6 +30,16 @@ object SgeAreas {
         return areas.firstOrNull { (_, nomes) -> nomes.any { c == it || c.startsWith("$it ") } }?.first
     }
 
+    /** Áreas que a coordenação pode escolher, na ordem da tela. */
+    val NOMES = listOf("Linguagens", "Matemática", "Ciências da Natureza", "Ciências Humanas")
+
+    /** Área para a escolha da coordenação: a da BNCC, e Redação (que o SGE lista à parte) em Linguagens. */
+    fun areaDaCoordenacao(componente: String): String? = area(componente)
+        ?: "Linguagens".takeIf { Regex("^(redacao|producao (textual|de texto))").containsMatchIn(normalizarSge(componente)) }
+
+    /** O componente é da área escolhida? Sem área escolhida (null), todos são. */
+    fun daArea(area: String?, componente: String) = area == null || areaDaCoordenacao(componente) == area
+
     /**
      * Colega da mesma área (ordem alfabética), com periodicidade definida para o mesmo tipo de plano.
      * [colegas]: componente → código da periodicidade (null = também sem periodicidade). Null quando o componente não tem área.

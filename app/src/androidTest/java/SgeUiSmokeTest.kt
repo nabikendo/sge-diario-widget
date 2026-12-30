@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.to.seduc.sgediariowidget.data.*
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,6 +104,73 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("13.01").performClick()
         compose.onAllNodesWithText("PENDÊNCIAS POR MÓDULO")[0].assertExists()
         foto("02-detalhes")
+        // Barra flutuante da turma: sincronizar, abrir o SGE e compartilhar, inclusive em planilha.
+        compose.onNodeWithContentDescription("Sincronizar esta turma").assertIsDisplayed()
+        compose.onNodeWithText("Abrir SGE").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Compartilhar").performClick()
+        compose.onNodeWithText("Planilha (CSV)").assertIsDisplayed()
+    }
+    @Test fun diarioTemPeriodoEmGrupoBotaoDivididoEMenuDeAcoes() {
+        val pedidos = mutableListOf<String>()
+        content {
+            TelaCartoes(FontePainel.PESSOAL, PainelSge(rs, "Consulta ilustrativa."), CoordPainel(), docentes, rs.map { it.turma.id to it.turma.nome },
+                Agrupamento.TURMA, {}, {}, { pedidos += "tudo" }, {}, {}, {}, {}, aoHorario = { pedidos += "horario" }, aoHistorico = {}, aoLembrete = {},
+                aoMatriz = { pedidos += "aula" }, aoSincronizarRapido = { pedidos += "rapida" })
+        }
+        // Período: uma escolha só, com o nome inteiro para o leitor de tela.
+        fun opcao(nome: String) = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasContentDescription(nome)
+        listOf("Bimestre atual", "1º bimestre", "4º bimestre", "Ano inteiro").forEach { compose.onNode(opcao(it)).assertIsDisplayed() }
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true) and hasContentDescription("bimestre", substring = true, ignoreCase = true)).assertCountEquals(1)
+        // Botão dividido: o toque consulta tudo; a seta oferece a verificação rápida.
+        compose.onNodeWithContentDescription("Atualizar diário").performClick()
+        compose.onNodeWithContentDescription("Outras formas de atualizar").performClick()
+        foto("09-botao-dividido", janela = true)
+        compose.onNodeWithText("Rápida: só conteúdo e chamada").performClick()
+        // Menu do botão +: abre, fecha ao tocar fora e leva à ação.
+        compose.onNodeWithText("Lançar aula").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mais ações").performClick()
+        listOf("Lembrete", "Histórico", "Meu horário", "Lançar aula").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        foto("10-menu-de-acoes")
+        compose.onNodeWithText("Lançar aula").performClick()
+        compose.onNodeWithText("Lançar aula").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("tudo", "rapida", "aula"), pedidos) }
+    }
+    @Test fun puxarParaBaixoConsultaUmaVezENaoRepeteDuranteAConsulta() {
+        var pedidos = 0
+        var consultando by mutableStateOf(false)
+        content {
+            TelaCartoes(FontePainel.PESSOAL, PainelSge(rs, "Consulta ilustrativa.", sincronizando = consultando), CoordPainel(), docentes, rs.map { it.turma.id to it.turma.nome },
+                Agrupamento.TURMA, {}, {}, { pedidos++; consultando = true }, {}, {}, {}, {})
+        }
+        val lista = compose.onNode(hasScrollToIndexAction())
+        // Rolar para cima ou puxar só um pouco não consulta nada.
+        lista.performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, viewConfiguration.touchSlop * 2), 200) }
+        compose.runOnIdle { assertEquals(0, pedidos) }
+        // Segura no fim para a foto pegar a forma de espera, e solta.
+        lista.performTouchInput { down(topCenter + androidx.compose.ui.geometry.Offset(0f, 40f)); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, height * .06f)) } }
+        foto("12-puxar-para-atualizar")
+        lista.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(1, pedidos) }
+        // Com a consulta em andamento, puxar de novo não faz outro pedido.
+        lista.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(1, pedidos) }
+        compose.mainClock.advanceTimeBy(1_000) // a forma no alto some logo depois que a consulta começa
+        compose.runOnIdle { consultando = false }
+        lista.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(2, pedidos) }
+    }
+    @Test fun progressoEmOndaMostraAndamentoEEspera() {
+        content { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            BarraOndulada(.45f, mostrarPercentual = true, rotuloInicio = "Início", rotuloFim = "Escola inteira")
+            BarraOndulada(.45f, ativo = false)
+            BarraOndulada(null)
+            CarregandoFormas()
+            Segmentado(listOf("Meu diário", "Coordenação"), 1) {}
+            MensagemVazia("Seu diário começa aqui", "Entre com o perfil Servidor no SGE Web.", "Abrir SGE Web")
+        } }
+        compose.onNodeWithText("45%").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Carregando").assertExists()
+        foto("11-progresso")
     }
     @Test fun coordenacaoPermiteAgruparPorProfessor() {
         content {
@@ -334,7 +402,7 @@ class SgeUiSmokeTest {
     @Test fun mapaBloqueiaNovamenteAposPerderAutorizacao() {
         var liberada by mutableStateOf(true)
         content { appExemplo(bloqueio=true,liberada=liberada,papel=2) }
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Mapa da escola"))
+        compose.onNodeWithContentDescription("Mais ações").performClick()
         compose.onNodeWithText("Mapa da escola").performClick()
         compose.onNodeWithText("Organizar escola, série e turno").assertExists()
         compose.runOnIdle { liberada=false }
@@ -388,6 +456,47 @@ class SgeUiSmokeTest {
         foto("frequencia-componentes-aberta")
     }
 
+    @Test fun muitasFaltasSeparaQuemEstaSemVirAgora() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val sumido = Faltoso("a5", "Aluno E", 6, LocalDate.of(2026, 11, 26), LocalDate.of(2026, 12, 3), true, false, 150, 48, 32, true)
+        val voltou = Faltoso("a1", "Aluno A", 3, LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5), false, false, 150, 17, 11, false)
+        SgeConsistenciaStore.salvar(ctx, PainelConsistencia(PeriodoConsistencia.BIMESTRE, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 12, 3),
+            listOf(ConsistenciaTurma("t1", "13.01/EM", componentes = 8, faltosos = listOf(sumido, voltou))), mensagem = "Dados ilustrativos."))
+        assertEquals(listOf(sumido, voltou), SgeConsistenciaStore.ler(ctx).turmas.single().faltosos)
+        content { TelaConsistenciaFrequencia(PainelDocentes()) }
+        compose.onNodeWithText("Muitas faltas").assertIsDisplayed()
+        compose.onNodeWithText("Sem vir agora (1)").assertIsDisplayed()
+        compose.onNodeWithText("6 dias seguidos sem vir, desde 26/11", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Para acompanhar (1)").assertExists()
+        foto("muitas-faltas")
+        compose.onNodeWithText("Compartilhar lista").performClick()
+        compose.onNodeWithText("Confira antes de falar com a família.", substring = true).assertExists()
+    }
+
+    // Achada pelo que ela é, e não pelo título: ao rolar, o título sai da tela e a lista não seria mais encontrada.
+    private val listaDaTela = hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+    @Test fun lancarAulaCopiaConteudoEAvisaFaltas() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val a = resultado("13.01", "QUÍMICA", 2); val b = resultado("13.02", "QUÍMICA", 0)
+        SgePainelStore.salvar(ctx, PainelSge(listOf(a, b)))
+        SgeTurmasAutomacao.registrar(ctx, b.turma.id, b.turma.nome, mapOf(Componente.QUIMICA to "9"))
+        SgeChamadasStore.salvarAlunos(ctx, a.turma.id, listOf(AlunoChamada("901", "1", "Aluno A")))
+        SgeChamadasStore.salvarFaltosos(ctx, a.turma.id, listOf(Faltoso("901", "Aluno A", 4, null, null, true, false, 8, 4, 50, false)))
+        SgeLancamentosStore.ler(ctx).forEach { SgeLancamentosStore.remover(ctx, it.id) }
+        SgeLancamentosStore.adicionar(ctx, LancamentoMatriz("c1", a.turma.id, a.turma.nome, "8", Componente.QUIMICA, "2026-12-01",
+            TurmaAutomacao.serieDe(a.turma.nome) ?: "1ª", "h1", null, null, null, "Aula prática"))
+        content { TelaLancarAula {} }
+        compose.onNodeWithText("4 dias seguidos sem vir").assertIsDisplayed()
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Copiar para outra turma"))
+        compose.onNodeWithText("Copiar para outra turma").performClick()
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Fechar"))
+        compose.onNodeWithText("Para quais turmas, e em que dia?").assertExists()
+        compose.onNode(hasText("13.02") and isToggleable()).performClick()
+        foto("copiar-conteudo")
+        compose.onNodeWithText("Copiar").performScrollTo().performClick()
+        assertEquals(setOf(a.turma.id, b.turma.id), SgeLancamentosStore.ler(ctx).map { it.turmaId }.toSet())
+    }
+
     @Test fun lancarAulaMostraListaGuardadaEMarcaFalta() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         SgePainelStore.salvar(ctx, PainelSge(listOf(resultado("13.01", "QUÍMICA", 2))))
@@ -398,5 +507,11 @@ class SgeUiSmokeTest {
         compose.onNodeWithText("Faltou").assertIsDisplayed()
         compose.onNodeWithText("1 presente · 1 falta").assertIsDisplayed()
         foto("lancar-aula")
+        // A mesma lista vai para o Atlas e o EducLib, só depois de confirmar.
+        compose.onNode(listaDaTela).performScrollToNode(hasText("Compartilhar lista"))
+        compose.onNodeWithText("(2 estudantes de 1 turma)", substring = true).assertExists()
+        compose.onNodeWithText("Compartilhar lista").performClick()
+        compose.onNodeWithText("nome completo de 2 estudantes de 1 turma", substring = true).assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
     }
 }

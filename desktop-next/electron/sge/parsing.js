@@ -242,20 +242,24 @@ function habilidadesDoPlano(html) {
 
 /** Registros do Conteúdo Aplicado do componente com as habilidades usadas: [{ data, codigos }], dentro da janela. */
 function habilidadesDosRegistros(html, disciplina, desde = '0000-01-01', ate = hojeIso()) {
-  const $ = cheerio.load(html);
   const alvo = normalizarSge(disciplina);
+  return habilidadesDaTurma(html).filter((r) => r.componente === alvo && r.data >= desde && r.data <= ate).map(({ data, codigos }) => ({ data, codigos }));
+}
+
+/** O mesmo, para todos os componentes da página da turma: [{ componente (normalizado), data, codigos }]. */
+function habilidadesDaTurma(html) {
+  const $ = cheerio.load(html);
   const lista = [];
   $('table tbody tr').each((_, tr) => {
     if (!$(tr).find('b.td-situacao').length) return;
     const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec($(tr).attr('data-dataaula') || $(tr).find('td').first().text());
     const c = /componente curricular:\s*(.+?)\s*(objeto|unidade|habilidade|atividade|situacao|$)/.exec(normalizarSge($(tr).text()));
-    if (!m || !c || c[1].trim() !== alvo) return;
+    if (!m || !c) return;
     const data = `${m[3]}-${m[2]}-${m[1]}`;
-    if (data < desde || data > ate) return;
     const bloco = $(tr).find('.aumentatd').text() || $(tr).find('td').eq(1).text();
     const ate2 = bloco.search(/objeto de conhecimento\s*:/i); // só o trecho das habilidades (os objetos não têm código)
     const codigos = codigosDeHabilidade(ate2 > 0 ? bloco.slice(0, ate2) : bloco);
-    if (codigos.length) lista.push({ data, codigos });
+    if (codigos.length) lista.push({ componente: c[1].trim(), data, codigos });
   });
   return lista.sort((a, b) => a.data.localeCompare(b.data));
 }
@@ -576,4 +580,4 @@ function codigoPeriodicidade(html, nome = 'bimestral') {
 }
 const codigoBimestral = (html) => codigoPeriodicidade(html, 'bimestral');
 
-module.exports = { tiposDeTurma, categoriaDoTipo, codigoTurma, habilidadesDoPlano, habilidadesDosRegistros, confrontarHabilidades, codigosDeHabilidade, atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };
+module.exports = { tiposDeTurma, categoriaDoTipo, codigoTurma, habilidadesDoPlano, habilidadesDosRegistros, habilidadesDaTurma, confrontarHabilidades, codigosDeHabilidade, atividadesVazias, atividadesDoComponente, MIN_LETRAS_ATIVIDADES, codigoPeriodicidade, codigoBimestral, alunos, aulasDoQuadro, perfilAtivo, normalizarSge, chaveVinculo, frequencia, planos, mesesComAula, numeroBimestre, janelaOuNull, pendenciasCoordenacao, professores, tipoHorario, analisarVinculos, normalizar, dataIso, paraBr, hojeIso, categoriaTurma, htmlDaResposta, opcoesTurma, identidadeHorario, turmasDoQuadro, conteudos };

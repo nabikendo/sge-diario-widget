@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('sgeDesktop', Object.freeze({
   abrirPastaDados: () => ipcRenderer.invoke('dados:abrirPasta'),
   apagarDados: () => ipcRenderer.invoke('dados:apagar'),
   salvarRelatorio: (formato, opcoes) => ipcRenderer.invoke('relatorio:salvar', formato, opcoes),
+  salvarEstudantes: () => ipcRenderer.invoke('estudantes:salvar'),
   obterPerfil: () => ipcRenderer.invoke('perfil:obter'),
   aoProgresso: ouvir('sync:progresso'),
   aoParcial: ouvir('sync:parcial'),

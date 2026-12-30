@@ -15,6 +15,8 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /* ---------- Dados e período ---------- */
 function usarEscola() {
+  const [areaEscolhida, setAreaEscolhida] = useState(null); // a das Configurações; pode ainda não ser a do painel lido
+  useEffect(() => { sge.obterConfig().then((c) => setAreaEscolhida(c.coordArea ?? '')); }, []);
   const [dados, setDados] = useState(null);
   const [historico, setHistorico] = useState([]);
   const [periodo, setPeriodoEstado] = useState(() => { try { const v = localStorage.getItem('periodoEscola'); return /^(ano|[1-4])$/.test(v) ? v : 'bimestre'; } catch { return 'bimestre'; } });
@@ -28,7 +30,7 @@ function usarEscola() {
   const painel = dados?.painel ?? null;
   const visao = useMemo(() => (painel ? visaoPeriodo(painel, periodo) : null), [painel, periodo]);
   const zerarHistorico = async () => { if (await pedirConfirmacao({ titulo: 'Zerar o histórico de sincronizações?', texto: 'Apaga só o histórico deste computador. O painel atual e os dados no SGE não são afetados.', sim: 'Zerar', perigo: true })) { await sge.zerarHistorico(); setHistorico([]); } };
-  return { dados, historico, zerarHistorico, periodo: visao?.periodo ?? periodo, escolhido: periodo, setPeriodo, painel, visao };
+  return { areaEscolhida, dados, historico, zerarHistorico, periodo: visao?.periodo ?? periodo, escolhido: periodo, setPeriodo, painel, visao };
 }
 
 /** Coordenação (perfil Unidade escolar): só consulta. Uma seção por vez; todas partem dos mesmos dados lidos do SGE. */
@@ -79,8 +81,14 @@ function Barra({ e, sincronizando, aoCobranca, mostrarAcoes }) {
       <p className="mt-2 text-xs text-tinta-suave">
         {j ? `${j.numero}º bimestre, de ${brData(j.inicio)} a ${brData(j.fim)}` : 'Ano letivo inteiro'} · lido em {new Date(painel.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {e.dados.turmasEscola} turmas
         {j && j.numero !== painel.bimestre?.numero && ' · Chamada e planos só aparecem no bimestre atual e no ano letivo'}
+        {painel.area && ` · só ${painel.area}`}
         {!(painel.detalhes?.chamada || painel.detalhes?.planos) && ' · só Conteúdo Aplicado (Chamada e planos: Configurações)'}
       </p>
+      {e.areaEscolhida !== null && e.areaEscolhida !== (painel.area ?? '') && (
+        <p role="status" className="mt-2 rounded-2xl bg-amber-100/70 px-4 py-2 text-sm text-amber-900">
+          Você escolheu {e.areaEscolhida ? `a área ${e.areaEscolhida}` : 'a escola inteira'} nas Configurações. Os números abaixo ainda são {painel.area ? `só de ${painel.area}` : 'da escola inteira'}: use <b>Ler de novo</b> para atualizar.
+        </p>
+      )}
     </div>
   );
 }
@@ -187,14 +195,49 @@ function Turmas({ e, busca, aoAbrir }) {
   );
 }
 
+/** Habilidades por área: a Matriz pede a mesma habilidade para os componentes da área. Só o Ensino Médio tem código em comum. */
+function HabilidadesPorArea({ itens }) {
+  const [aberto, setAberto] = useState(false);
+  if (!itens?.length) return null;
+  const desencontros = itens.filter((a) => a.componentes.some((c) => !c.emComum.length));
+  return (
+    <section className="vidro mb-5 rounded-3xl p-5">
+      <button type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} className="flex w-full items-center gap-3 text-left">
+        <span className="flex-1"><span className="block text-lg font-semibold">Habilidades por área</span>
+          <span className="text-sm text-tinta-suave">{desencontros.length ? `${plural(desencontros.length, 'turma e área para conferir', 'turmas e áreas para conferir')}, de ${itens.length} comparadas` : `As ${itens.length} comparações do bimestre têm habilidade em comum`}</span></span>
+        <ChevronDown size={18} className={`text-tinta-suave transition ${aberto ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {aberto && (
+        <div className="mt-4 space-y-4">
+          <p className="text-sm text-tinta-suave">Compara as habilidades registradas no Conteúdo Aplicado neste bimestre pelos componentes da mesma área. A Matriz de Recomposição pede que a área trabalhe a mesma habilidade. É um item para conversar com os professores, não uma pendência.</p>
+          <ul className="space-y-3">
+            {(desencontros.length ? desencontros : itens).map((a) => (
+              <li key={`${a.turmaId}|${a.area}`} className="rounded-2xl bg-white/60 p-4 text-sm">
+                <p className="font-semibold">{a.turma.split('/')[0]} · {a.area}</p>
+                <p className="text-xs text-tinta-suave">{a.comuns.length ? `Em comum: ${a.comuns.join(', ')}` : 'Nenhuma habilidade em comum até agora'}</p>
+                <ul className="mt-2 space-y-1">{a.componentes.map((c) => (
+                  <li key={c.componente}>{c.componente}{c.professor ? ` (${c.professor})` : ''}: <span className={c.emComum.length ? '' : 'text-alerta-texto'}>{c.codigos.join(', ')}</span></li>
+                ))}</ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Componentes({ e, busca, aoAbrir }) {
   const grupos = porComponente(e.visao).filter((g) => casaBusca(g, busca));
   const max = Math.max(1, ...grupos.map((g) => g.total));
   return (
+    <>
+    <HabilidadesPorArea itens={e.painel.alinhamento} />
     <Grade vazio="Nenhum componente com pendência neste período.">
       {grupos.map((g, i) => <Cartao key={g.chave} indice={i} sobre="Componente" titulo={g.rotulo} total={g.total} max={max}
         chips={[plural(g.turmas.length, 'turma', 'turmas'), plural(g.professores.length, 'professor', 'professores')]} resumo={resumoPorTipo(g.itens)} aoAbrir={() => aoAbrir('componente', g.chave)} />)}
     </Grade>
+    </>
   );
 }
 

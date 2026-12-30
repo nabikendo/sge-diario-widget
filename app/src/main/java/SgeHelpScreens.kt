@@ -330,7 +330,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                         DivisorAjuste()
                         LinhaAjuste("Sair do SGE", "Encerra a sessão neste aparelho", SgeIcons.Globe) { confirmar = 1 }
                         DivisorAjuste()
-                        LinhaAjuste("Apagar dados locais", "Painéis, histórico, vínculos e diagnósticos guardados aqui", SgeIcons.Close) { confirmar = 2 }
+                        LinhaAjuste("Apagar dados locais", "Painéis, histórico, listas de estudantes e lançamentos guardados aqui", SgeIcons.Close) { confirmar = 2 }
                     }
                 }
             }
@@ -362,7 +362,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                             }
                             Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(ativa, aoMudar = mudarEscopo), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(titulo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Switch(checked = ativa, onCheckedChange = null)
+                                ChaveSge(ativa)
                             }
                         }
                         run {
@@ -378,7 +378,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                     Text("Oculto por padrão. Ative para verificar chamada, conteúdo e planos dele também.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Switch(checked = pi, onCheckedChange = null)
+                                ChaveSge(pi)
                             }
                         }
                         HorizontalDivider()
@@ -389,6 +389,25 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                     bimestreEscolhido = valor; aoBimestre(valor)
                                     android.widget.Toast.makeText(ctxUi, "Bimestre: $rotulo. Toque em atualizar para carregar.", android.widget.Toast.LENGTH_SHORT).show()
                                 }, label = { Text(rotulo) })
+                            }
+                        }
+                    }
+                }
+                GrupoAjustes("Área da coordenação") {
+                    CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
+                        var area by remember { mutableStateOf(br.to.seduc.sgediariowidget.data.SgeEscopo.area(ctxUi)) }
+                        Text("Perfil Unidade escolar: mostra e consulta só os componentes da área. Eletivas, Projeto de Vida e outros sem área ficam de fora; " +
+                            "a frequência entre componentes continua com a turma inteira. No site do SGE nada muda.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (listOf<String?>(null) + br.to.seduc.sgediariowidget.data.SgeAreas.NOMES).forEach { a ->
+                                FilterChip(selected = area == a, onClick = {
+                                    if (area != a) {
+                                        area = a
+                                        br.to.seduc.sgediariowidget.data.SgeEscopo.salvarArea(ctxUi, a)
+                                        android.widget.Toast.makeText(ctxUi, "Atualize as turmas na coordenação para ler ${a ?: "a escola inteira"}.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }, label = { Text(a ?: "Escola inteira") })
                             }
                         }
                     }
@@ -436,7 +455,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                                     Text("Horário: $horarioLembrete")
                                 }
                             }
-                            Switch(checked = lembrete, onCheckedChange = aoLembrete)
+                            ChaveSge(lembrete, aoLembrete)
                         }
                     }
                 }
@@ -451,7 +470,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 GrupoAjustes("Aparência") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(12.dp)) {
                         Text("Tema", style = MaterialTheme.typography.titleSmall)
-                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoTema)
+                        Segmentado(listOf("Sistema", "Claro", "Escuro"), tema, aoSelecionar = aoTema)
                         Text("Cores", style = MaterialTheme.typography.titleSmall)
                         // Ordem na tela: Verde, Lavanda, Do sistema (valores gravados: 0, 2, 1).
                         val ordemCores = listOf(EstiloCor.VERDE, EstiloCor.LAVANDA, EstiloCor.SISTEMA)
@@ -460,7 +479,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
                 }
                 GrupoAjustes("Como você usa o app") {
                     CartaoAjustes(Modifier.padding(11.dp), Arrangement.spacedBy(10.dp)) {
-                        Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoPapel)
+                        Segmentado(listOf("Ambos", "Professor", "Coordenação"), papel, aoSelecionar = aoPapel)
                         if (papel != 1) SecaoExtras(parte = PARTE_COORDENACAO)
                         Text(when (papel) { 1 -> "Mostra só o seu diário. A aba Coordenação fica oculta."
                             2 -> "Mostra só a coordenação. O seu diário pessoal fica oculto."
@@ -507,9 +526,18 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
     if (confirmar != 0) AlertDialog(onDismissRequest = { confirmar = 0 },
         title = { Text(if (confirmar == 1) "Sair do SGE?" else "Apagar dados locais?") },
         text = { Text(if (confirmar == 1) "A sessão será encerrada neste aparelho. Você precisará entrar de novo no SGE Web."
-            else "Os painéis, histórico e vínculos guardados neste aparelho serão apagados. Suas preferências são mantidas. O SGE não é alterado.") },
+            else textoApagarDados(remember { SgeEnvioSge.pendentes(ctxUi) })) },
         confirmButton = { Button(onClick = { if (confirmar == 1) aoSair() else aoLimpar(); confirmar = 0 }) { Text(if (confirmar == 1) "Sair" else "Apagar") } },
         dismissButton = { TextButton(onClick = { confirmar = 0 }) { Text("Cancelar") } })
+}
+
+/** [naoEnviados]: chamadas e conteúdos do Lançar aula que ainda não foram para o SGE e se perdem ao apagar. */
+internal fun textoApagarDados(naoEnviados: Int) = buildString {
+    if (naoEnviados > 0) append(if (naoEnviados == 1) "Atenção: 1 lançamento ainda não foi enviado ao SGE e será perdido.\n\n"
+        else "Atenção: $naoEnviados lançamentos ainda não foram enviados ao SGE e serão perdidos.\n\n")
+    append("Os painéis, o histórico, os vínculos, as listas de estudantes, os lançamentos e os relatórios guardados neste aparelho serão apagados. ")
+    append("Suas preferências são mantidas. O SGE não é alterado.\n\n")
+    append("Se você continuar conectado, a próxima consulta guarda os dados de novo. Para evitar isso, use também Sair do SGE.")
 }
 
 @Composable private fun LinhaChave(titulo: String, texto: String, marcado: Boolean, aoMudar: (Boolean) -> Unit) {
@@ -518,7 +546,7 @@ fun TelaAjustes(tema: Int, cor: Int, versao: String, aoTema: (Int) -> Unit, aoCo
             Text(titulo, style = MaterialTheme.typography.titleSmall)
             Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = marcado, onCheckedChange = null)
+        ChaveSge(marcado)
     }
 }
 

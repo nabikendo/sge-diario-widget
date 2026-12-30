@@ -68,7 +68,8 @@ data class RecursosSge(
 
 @Composable fun BarraRecorte(f: FiltroAvancado, filtrar: ()->Unit, escopo: String = "Toda a escola") {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(if(f.ativo) "Recorte ativo" else escopo,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+        val area = SgeEscopo.area(androidx.compose.ui.platform.LocalContext.current)
+        Text(if(f.ativo) "Recorte ativo" else area?.let { "Só $it" } ?: escopo,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
         OutlinedButton(onClick=filtrar) { Text("Filtros avançados") }
     }
 }
@@ -159,7 +160,7 @@ fun descreverFiltro(f: FiltroAvancado, docentes: PainelDocentes): String = listO
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("Sincronização econômica",style=MaterialTheme.typography.headlineLarge)
         Text("Estas regras valem para consultas automáticas, inclusive a fila noturna. Atualizar manualmente usa a internet disponível. O Android pode adiar os horários para economizar bateria.")
-        @Composable fun opcao(t: String,v: Boolean,alterar:(Boolean)->Unit) { Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(v,aoMudar=alterar),verticalAlignment=Alignment.CenterVertically) {Text(t,Modifier.weight(1f));Switch(v,null)} }
+        @Composable fun opcao(t: String,v: Boolean,alterar:(Boolean)->Unit) { Row(Modifier.heightIn(min = 48.dp).linhaInterruptor(v,aoMudar=alterar),verticalAlignment=Alignment.CenterVertically) {Text(t,Modifier.weight(1f));ChaveSge(v)} }
         opcao("Somente rede sem franquia (Wi-Fi)",d.wifi){d=d.copy(wifi=it)}
         opcao("Somente enquanto carrega",d.carregando){d=d.copy(carregando=it)}
         opcao("Aguardar bateria suficiente",d.bateria){d=d.copy(bateria=it)}

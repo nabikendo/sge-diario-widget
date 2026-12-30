@@ -1,0 +1,4 @@
+# Arquivos Kotlin e Gradle: o Git não converte o fim de linha (CRLF ou LF).
+# Cada arquivo fica exatamente como foi gravado, mesmo em Windows com core.autocrlf ligado.
+*.kt   -text
+*.kts  -text

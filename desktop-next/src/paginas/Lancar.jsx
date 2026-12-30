@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Send, Trash2, Download, Save, Check } from 'lucide-react';
+import { Send, Trash2, Download, Save, Check, Mic, Copy } from 'lucide-react';
 import { sge } from '../lib/sge';
 import { useConfirmar } from '../components/Confirmacao';
+import { ROTULOS, componenteDe, serieDe, paraBusca, destinosDaCopia, copiasDoConteudo, avisoDeFaltas } from '../lib/aulas.mjs';
 
 /*
  * Lançar aula (professor): uma tela só, em 3 passos, que funciona sem internet.
@@ -12,34 +13,10 @@ import { useConfirmar } from '../components/Confirmacao';
 const CAMPO = 'h-10 w-full rounded-xl bg-white px-3 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda';
 const hojeIso = (deslocar = 0) => { const d = new Date(); d.setDate(d.getDate() + deslocar); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const diaCurto = (iso) => { try { return new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); } catch { return iso; } };
-const semAcento = (t = '') => t.normalize('NFD').replace(/\p{M}+/gu, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
-const ROTULOS = { 'LINGUA PORTUGUESA': 'Língua Portuguesa', MATEMATICA: 'Matemática', CIENCIAS: 'Ciências', HISTORIA: 'História', GEOGRAFIA: 'Geografia', ARTE: 'Arte', 'EDUCACAO FISICA': 'Educação Física', 'LINGUA INGLESA': 'Língua Inglesa', 'ENSINO RELIGIOSO': 'Ensino Religioso', QUIMICA: 'Química', FISICA: 'Física', BIOLOGIA: 'Biologia', FILOSOFIA: 'Filosofia', SOCIOLOGIA: 'Sociologia', REDACAO: 'Redação' };
 
-/** Mesmo critério do Android (Componente.deTexto): texto do SGE -> chave da Matriz. */
-export function componenteDe(texto) {
-  const t = semAcento(texto);
-  if (!t) return '';
-  if (ROTULOS[t]) return t;
-  if (t.includes('INGLES')) return 'LINGUA INGLESA';
-  if (t.includes('PORTUGUES')) return 'LINGUA PORTUGUESA';
-  if (t.includes('REDACAO') || t.includes('PRODUCAO TEXTUAL') || t.includes('PRODUCAO DE TEXTO')) return 'REDACAO';
-  if (t.includes('EDUCACAO FISICA')) return 'EDUCACAO FISICA';
-  if (t.includes('RELIGIOSO')) return 'ENSINO RELIGIOSO';
-  if (t.startsWith('ARTE')) return 'ARTE';
-  if (t.startsWith('MATEMATICA')) return 'MATEMATICA';
-  if (t.startsWith('CIENCIAS') && !t.includes('HUMANAS')) return 'CIENCIAS';
-  return t;
-}
-
-/** 13.02/EM… -> "1ª"; 61.01/EF… -> "6º ano" (mesmo critério do Android). */
-export function serieDe(nome = '') {
-  const m = /^\s*(\d)(\d)\.\d/.exec(nome);
-  if (!m) return null;
-  const s = nome.toUpperCase();
-  const medio = /\bEM\b|M[ÉE]DIO/.test(s) || (m[2] === '3' && !/\bEF\b|FUNDAMENTAL/.test(s));
-  if (medio) return ['1', '2', '3'].includes(m[1]) ? `${m[1]}ª` : null;
-  return Number(m[1]) >= 1 ? `${m[1]}º ano` : null;
-}
+/** O ditado é o do próprio sistema: o app não grava nem envia a voz. No Linux não há um padrão. */
+const DITAR = /Windows/i.test(navigator.userAgent) ? 'Para ditar, clique no texto e aperte Windows + H.'
+  : /Mac/i.test(navigator.userAgent) ? 'Para ditar, clique no texto e use Editar › Iniciar Ditado, no menu do Mac.' : null;
 
 const STATUS = { PENDENTE: ['Neste computador', 'bg-tinta/5 text-tinta-suave'], PREENCHIDO: ['Preenchido, falta salvar', 'bg-amber-50 text-alerta-texto'], ENVIADO: ['Lançado no SGE', 'bg-emerald-50 text-emdia-texto'], ERRO: ['Não foi', 'bg-rose-50 text-pendente-forte'] };
 const AVISO_ENVIO = (n) => `O app vai abrir o SGE e lançar ${n === 1 ? '1 item' : `${n} itens`} em seu nome: preenche e salva. O que já está lançado no SGE não é alterado. Deixe a janela do SGE aberta no perfil Servidor até terminar.`;
@@ -86,14 +63,15 @@ export function Lancar({ turmaInicial = '' }) {
     return doComp.length ? doComp : daSerie;
   }, [d, serie, comp]);
   const filtradas = useMemo(() => {
-    const alvo = semAcento(busca);
-    return alvo ? habs.filter((h) => semAcento(`${h.codigo} ${h.texto} ${Object.values(h.objetos ?? {}).flat().join(' ')}`).includes(alvo)) : habs;
+    const alvo = paraBusca(busca);
+    return alvo ? habs.filter((h) => paraBusca(`${h.codigo} ${h.texto} ${Object.values(h.objetos ?? {}).flat().join(' ')}`).includes(alvo)) : habs;
   }, [habs, busca]);
   const hab = habs.find((h) => h.id === habId);
   const listaObjetos = hab ? (hab.objetos?.[comp] ?? Object.values(hab.objetos ?? {}).flat()) : [];
 
   if (!d) return null;
   const alunos = turma ? d.alunos?.[turma.id]?.alunos ?? [] : [];
+  const faltosos = new Map((turma ? d.alunos?.[turma.id]?.faltosos ?? [] : []).map((f) => [f.alunoId, avisoDeFaltas(f)]));
   const listaEm = turma ? d.alunos?.[turma.id]?.em : null;
   const pendentes = d.conteudos.filter((x) => x.status !== 'ENVIADO').length + d.chamadas.filter((x) => x.status !== 'ENVIADO').length;
 
@@ -177,7 +155,8 @@ export function Lancar({ turmaInicial = '' }) {
                       <button key={a.id} type="button" onClick={() => alternar(a.id)} aria-pressed={f}
                         className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${f ? 'bg-rose-50 ring-rose-200' : 'bg-white ring-tinta/10 hover:bg-tinta/5'}`}>
                         <span className="w-6 text-xs text-tinta-suave tabular-nums">{a.numero}</span>
-                        <span className="min-w-0 flex-1 truncate">{a.nome}</span>
+                        <span className="min-w-0 flex-1"><span className="block truncate">{a.nome}</span>
+                          {faltosos.get(a.id) && <span className="block text-xs text-alerta-texto">{faltosos.get(a.id)}</span>}</span>
                         <span className={`text-xs font-semibold ${f ? 'text-pendente-forte' : 'text-emdia-texto'}`}>{f ? 'Faltou' : 'Presente'}</span>
                       </button>
                     );
@@ -235,6 +214,7 @@ export function Lancar({ turmaInicial = '' }) {
                 <label className="block text-sm"><span className="mb-1 block font-medium">O que foi feito na aula</span>
                   <textarea value={ativ} onChange={(e) => setAtiv(e.target.value)} rows={3} className="w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-tinta/10 outline-none focus:ring-lavanda" />
                 </label>
+                {DITAR && <p className="flex items-center gap-1.5 text-xs text-tinta-suave"><Mic size={13} aria-hidden /> {DITAR}</p>}
               </div>
             )}
           </Passo>
@@ -246,13 +226,20 @@ export function Lancar({ turmaInicial = '' }) {
         </>
       )}
 
-      <Guardadas d={d} aoRemover={async (tipo, id) => { const r = await sge.removerLancamento(tipo, id); if (r && !r.erro) setD(r); }} aoLimpar={async () => { const r = await sge.limparLancamentos(); if (r && !r.erro) setD(r); }} />
+      <Guardadas d={d} aoRemover={async (tipo, id) => { const r = await sge.removerLancamento(tipo, id); if (r && !r.erro) setD(r); }} aoCopiar={async (novas) => {
+        let r = null;
+        for (const n of novas) { r = await sge.salvarRascunhoConteudo(n); if (r?.erro) { setMsg(r.erro); return false; } }
+        if (r) setD(r.dados ?? r);
+        setMsg(`Copiado para ${novas.map((n) => n.turma.split('/')[0]).join(', ')}. Envie ao SGE quando tiver internet.`);
+        return true;
+      }} aoLimpar={async () => { const r = await sge.limparLancamentos(); if (r && !r.erro) setD(r); }} />
     </div>
   );
 }
 
 /** Chamada e conteúdo do mesmo dia e turma aparecem juntos. */
-function Guardadas({ d, aoRemover, aoLimpar }) {
+function Guardadas({ d, aoRemover, aoLimpar, aoCopiar }) {
+  const [copiando, setCopiando] = useState(null); // id do conteúdo com a escolha de turmas aberta
   const itens = useMemo(() => {
     const conteudos = [...d.conteudos];
     const r = d.chamadas.map((c) => {
@@ -278,8 +265,47 @@ function Guardadas({ d, aoRemover, aoLimpar }) {
           </div>
           {i.chamada && <Linha texto={`Chamada · ${i.chamada.faltas.length} falta(s)`} x={i.chamada} />}
           {i.conteudo && <Linha texto={`Conteúdo · ${hab(i.conteudo.habilidadeId)?.codigo ?? ''}`} x={i.conteudo} />}
+          {i.conteudo && copiando !== i.conteudo.id && (
+            <button type="button" onClick={() => setCopiando(i.conteudo.id)} className="flex items-center gap-1.5 text-sm font-medium text-tinta-suave hover:text-tinta"><Copy size={14} /> Copiar o conteúdo para outra turma</button>
+          )}
+          {i.conteudo && copiando === i.conteudo.id && <CopiarConteudo conteudo={i.conteudo} d={d} aoCopiar={aoCopiar} aoFechar={() => setCopiando(null)} />}
         </article>
       ))}
     </section>
+  );
+}
+
+/** Escolha das turmas e do dia de cada uma. Só o conteúdo é copiado: a chamada é sempre da turma. */
+function CopiarConteudo({ conteudo, d, aoCopiar, aoFechar }) {
+  const destinos = useMemo(() => destinosDaCopia(d.turmas, conteudo), [d.turmas, conteudo]);
+  const [datas, setDatas] = useState({}); // turmaId -> dia; presente = escolhida
+  const [aviso, setAviso] = useState(null);
+  const alternar = (id) => setDatas((x) => { const n = { ...x }; if (id in n) delete n[id]; else n[id] = conteudo.dataIso; return n; });
+  const escolhidas = destinos.filter((t) => t.id in datas);
+  const copiar = async () => {
+    const { novas, repetidas } = copiasDoConteudo(conteudo, escolhidas.map((turma) => ({ turma, dataIso: datas[turma.id] })), d.conteudos);
+    if (repetidas.length) { setAviso(`${repetidas.map((t) => t.nome.split('/')[0]).join(', ')} já tem conteúdo guardado nesse dia. Escolha outro dia ou exclua o que está guardado.`); return; }
+    if (await aoCopiar(novas)) aoFechar();
+  };
+  return (
+    <div role="group" aria-label="Copiar o conteúdo para outra turma" className="space-y-2 rounded-xl bg-tinta/5 p-3 text-sm ring-1 ring-tinta/10">
+      {!destinos.length ? <p className="text-tinta-suave">Você não tem outra turma com este componente e esta série.</p> : (
+        <>
+          <p className="font-medium">Para quais turmas, e em que dia?</p>
+          {destinos.map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-3">
+              <label className="flex min-w-40 flex-1 items-center gap-2"><input type="checkbox" checked={t.id in datas} onChange={() => { setAviso(null); alternar(t.id); }} className="size-4 accent-current" />
+                {t.nome.split('/')[0]}{!t.serie && <span className="text-xs text-tinta-suave">confira a série</span>}</label>
+              {t.id in datas && <input type="date" aria-label={`Dia da aula na ${t.nome.split('/')[0]}`} value={datas[t.id]} onChange={(e) => { setAviso(null); if (e.target.value) setDatas((x) => ({ ...x, [t.id]: e.target.value })); }} className={`${CAMPO} max-w-44`} />}
+            </div>
+          ))}
+        </>
+      )}
+      {aviso && <p role="alert" className="text-alerta-texto">{aviso}</p>}
+      <div className="flex gap-2">
+        {destinos.length > 0 && <button type="button" disabled={!escolhidas.length} onClick={copiar} className="rounded-full bg-tinta px-4 py-2 font-semibold text-white disabled:opacity-40">{escolhidas.length > 1 ? `Copiar para ${escolhidas.length} turmas` : 'Copiar'}</button>}
+        <button type="button" onClick={aoFechar} className="rounded-full px-4 py-2 font-medium text-tinta-suave hover:bg-tinta/5">Fechar</button>
+      </div>
+    </div>
   );
 }

@@ -81,7 +81,7 @@ class MainActivity : FragmentActivity() {
             }?.takeIf { it.contains('@') } ?: error("Contato sem e-mail disponível")
             val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf")
                 .putExtra(Intent.EXTRA_EMAIL, arrayOf(email)).putExtra(Intent.EXTRA_STREAM, pdf)
-                .apply { clipData = android.content.ClipData.newUri(contentResolver, "Relatório SGE", pdf); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .apply { setClipDataSafely(pdf, "Relatório SGE", "application/pdf"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivity(Intent.createChooser(enviar, "Compartilhar PDF com $email"))
         }.onFailure { aviso("Não foi possível obter o e-mail deste contato. Compartilhe o PDF pelo menu normal.") }
     }
@@ -234,6 +234,11 @@ class MainActivity : FragmentActivity() {
                     runOnUiThread { Toast.makeText(this@MainActivity, "O SGE Web foi reiniciado pelo sistema.", Toast.LENGTH_SHORT).show(); recreate() }
                     return true
                 }
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    // Atualiza o endereço que a ponte do lançamento confere já no início da navegação,
+                    // antes que o JavaScript da página nova rode.
+                    SgeAutomacaoHost.injetor?.aoMudarUrl(url)
+                }
                 override fun onPageCommitVisible(view: WebView?, url: String?) { SgeWebComputador.viewport(view, modoComputadorWeb.value, url); verificarSessao() }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     SgeWebComputador.viewport(view, modoComputadorWeb.value, url)
@@ -300,7 +305,7 @@ class MainActivity : FragmentActivity() {
                     noturna = prefs.getBoolean("coord_noturna", false); statusNoturno = prefs.getString("coord_noturna_status", "").orEmpty()
                     // Leitura pesada fora da thread principal: a sincronização grava a cada módulo.
                     if (chave == null || chave == "painel_v2") lifecycleScope.launch(Dispatchers.IO) { val p = SgePainelStore.ler(this@MainActivity); withContext(Dispatchers.Main) { painel = p } }
-                    if (chave == null || chave == "painel_coord_v2") lifecycleScope.launch(Dispatchers.IO) { val c = SgeCoordStore.ler(this@MainActivity); withContext(Dispatchers.Main) { coord = c } }
+                    if (chave == null || chave == "painel_coord_v2" || chave == SgeEscopo.CHAVE_AREA) lifecycleScope.launch(Dispatchers.IO) { val c = SgeCoordStore.ler(this@MainActivity); withContext(Dispatchers.Main) { coord = c } }
                     filaCoord = SgeFila.ler(this@MainActivity)
                     if (::web.isInitialized) web.settings.blockNetworkImage = SgeExtras.ler(this@MainActivity).economiaDados
                     pausaDiario = SgePausaPessoal.ler(this@MainActivity)
@@ -394,7 +399,7 @@ class MainActivity : FragmentActivity() {
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { atualizador.falha(e.message ?: "Não foi possível conferir a atualização.") }
                 } }
-                if (operando) AlertDialog(onDismissRequest = {}, title = { Text("Preparando arquivos…") }, text = { BarraSegmentada(null, Modifier.fillMaxWidth(), altura = 12.dp) }, confirmButton = {})
+                if (operando) AlertDialog(onDismissRequest = {}, title = { Text("Preparando arquivos…") }, text = { BarraOndulada(null, Modifier.fillMaxWidth()) }, confirmButton = {})
                 if (!bloqueio || coordDesbloqueada.value) {
                     backupPendente?.let { b -> AlertDialog(onDismissRequest = { backupPendente = null }, title = { Text("Restaurar este backup?") },
                         text = { Text("Backup da versão ${b.versao}, criado em ${b.criado}. Contém ${b.resultados} resultado(s) de turma/componente. Substitui painéis, histórico, vínculos e preferências locais. Sua sessão e proteção biométrica não são importadas.") },
@@ -484,7 +489,7 @@ class MainActivity : FragmentActivity() {
                 withContext(Dispatchers.IO) {
                     // Aguarda o cancelamento das filas antes da transação de restauração.
                     val wm = androidx.work.WorkManager.getInstance(this@MainActivity)
-                    listOf("sge_sync_now","sge_periodic_sync","sge_coord","sge_docentes_lista","sge_docentes_horarios","sge_coord_noturna","sge_retry_morning").forEach { wm.cancelUniqueWork(it).result.get() }
+                    SgeLimpeza.consultas.forEach { wm.cancelUniqueWork(it).result.get() }
                     SgeBackup.restaurar(this@MainActivity,b)
                 }
                 reagendar(); SgeWidgets.atualizar(this@MainActivity)
@@ -543,7 +548,7 @@ class MainActivity : FragmentActivity() {
             runCatching {
                 val uri = FileProvider.getUriForFile(this,"$packageName.arquivos",arquivo)
                 val enviar = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM,uri)
-                    .apply { clipData = android.content.ClipData.newUri(contentResolver,"Arquivo SGE",uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    .apply { setClipDataSafely(uri, "Arquivo SGE", tipo); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 startActivity(Intent.createChooser(enviar,"Salvar ou compartilhar arquivo"))
             }.onFailure { aviso("Não foi possível abrir o compartilhamento deste arquivo.") }
         }
@@ -590,7 +595,7 @@ class MainActivity : FragmentActivity() {
                         return@launch
                     }
                     val enviar = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-                        .apply { clipData = android.content.ClipData.newUri(contentResolver, "Relatório SGE", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        .apply { setClipDataSafely(uri, "Relatório SGE", "application/pdf"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     startActivity(Intent.createChooser(enviar, "Compartilhar PDF"))
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { Toast.makeText(this@MainActivity, "Não foi possível gerar ou compartilhar o PDF.", Toast.LENGTH_LONG).show() }
@@ -666,7 +671,7 @@ class MainActivity : FragmentActivity() {
     private fun cancelarConsultas() {
         SgeSessaoStore.invalidar(this)
         val wm = androidx.work.WorkManager.getInstance(this)
-        listOf("sge_sync_now", "sge_periodic_sync", "sge_coord", "sge_docentes_lista", "sge_docentes_horarios", "sge_coord_noturna", "sge_retry_morning").forEach { wm.cancelUniqueWork(it) }
+        SgeLimpeza.consultas.forEach { wm.cancelUniqueWork(it) }
     }
     private fun sairDoSge() {
         cancelarConsultas()
@@ -686,11 +691,13 @@ class MainActivity : FragmentActivity() {
     }
     private fun limparDadosLocais() {
         cancelarConsultas()
-        val prefs = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE)
-        val manter = SgeEconomia.chaves + setOf("tema", "estilo", "papel", "lembrete", "lembrete_minuto", "introducao_v2", "web_user_agent", "web_user_agent_celular", "web_computador", "coord_biometria", "coord_noturna", "coord_retry_pending", "sessao_geracao")
-        prefs.edit().also { e -> prefs.all.keys.filter { it !in manter }.forEach { e.remove(it) } }.apply()
-        lifecycleScope.launch { SgeWidgets.atualizar(this@MainActivity) }
-        Toast.makeText(this, "Dados locais apagados", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val apagou = withContext(Dispatchers.IO) { SgeLimpeza.apagar(this@MainActivity) }
+            web.clearCache(true)
+            SgeWidgets.atualizar(this@MainActivity)
+            Toast.makeText(this@MainActivity, if (apagou) "Dados locais apagados" else "Não foi possível apagar tudo. Tente de novo.",
+                if (apagou) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+        }
     }
     private fun abrirUrl(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 

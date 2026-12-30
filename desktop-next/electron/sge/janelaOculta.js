@@ -10,7 +10,7 @@
  *  3. Manter a sessão viva entre sincronizações.
  */
 const { BrowserWindow } = require('electron');
-const { SGE, PARTICAO, CAMINHO_LOGIN } = require('./constantes');
+const { SGE, PARTICAO, CAMINHO_LOGIN, ehSge } = require('./constantes');
 
 let janela = null;
 
@@ -30,7 +30,7 @@ function obterJanela() {
   janela.webContents.setAudioMuted(true);
   // Nada de pop-ups nem navegação para fora do SGE.
   janela.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  janela.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(SGE)) e.preventDefault(); });
+  janela.webContents.on('will-navigate', (e, url) => { if (!ehSge(url)) e.preventDefault(); });
   return janela;
 }
 
