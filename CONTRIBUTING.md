@@ -58,4 +58,16 @@ Os dados sincronizados do SGE (nomes de estudantes, faltas e conteúdos) são se
 4. **Compartilhamento pelo sistema**: relatórios em PDF ou texto são enviados pelo seletor nativo do sistema operacional (no Android, o menu de compartilhar; no Desktop, a janela de salvar). O app não envia esses arquivos para nenhum servidor próprio.
 5. **Sessão do SGE**: o app guarda apenas os cookies de sessão do SGE, nunca a senha. Ao sair, os cookies são removidos (no Android, `removeAllCookies`; no Desktop, `clearStorageData` da partição do SGE).
 
+## 🧰 Documentos e ferramentas
+
+[Versões e publicação (GitHub e Google Play)](docs/publicacao.md) · [Guia do app de computador](desktop-next/README.md)
+
+Ferramentas de apoio ficam em [ferramentas/](ferramentas/): a extração da [Matriz de Recomposição](ferramentas/matriz/README.md) e um levantamento dos motivos de justificativa de falta ([motivos_falta.json](ferramentas/justificativas/motivos_falta.json)), que ainda é uma proposta e não é usado pelo app.
+
+## 📌 Status do projeto
+
+Este projeto está em **manutenção**. As funcionalidades principais estão completas e o app está seguro para uso em produção.
+
+Melhorias futuras estão listadas nas [issues](https://github.com/nabikendo/sge-diario-widget/issues) do repositório.
+
 Dúvidas? Abra uma *Issue* com a label `question` antes de começar a codificar.
