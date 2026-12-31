@@ -2,10 +2,21 @@
 
 Todos os arquivos ficam na [última versão](https://github.com/nabikendo/sge-diario-widget/releases/latest), na parte **Assets**, no fim da página.
 
+| Sistema | Arquivo | Atualiza sozinho |
+|---|---|---|
+| Android 8 ou superior | `SGE-Diario-<versão>.apk` (também na Google Play, teste fechado) | Sim |
+| Windows (x64) | `SGE-Diario-Desktop-Setup-<versão>.exe` | Sim |
+| Mac com chip Apple | `SGE-Diario-Desktop-<versão>-mac-arm64.dmg` | Não |
+| Mac Intel | `SGE-Diario-Desktop-<versão>-mac-x64.dmg` | Não |
+| Linux: Ubuntu, Mint, Zorin, Debian | `SGE-Diario-Desktop-<versão>-amd64.deb` | Sim |
+| Linux: qualquer distribuição | `SGE-Diario-Desktop-<versão>-amd64.AppImage` | Sim |
+
+Pré-versões para teste ficam nos [pré-lançamentos](https://github.com/nabikendo/sge-diario-widget/releases).
+
 ## Android
 
 1. Baixe o `.apk` e abra o arquivo. Se o Android pedir, autorize a instalação de apps desta origem.
-2. Abra o app, entre no SGE pela aba **SGE Web** e volte a **Meu diário** ou **Coordenação**.
+2. Abra o app, entre no SGE pela aba **SGE Web** e toque em atualizar em **Meu diário** ou **Coordenação**. Se preferir, puxe a tela para baixo.
 3. Na Coordenação, toque em **Ler turmas do SGE** para carregar as turmas da escola.
 
 ## Windows
