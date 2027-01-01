@@ -1,11 +1,15 @@
 package br.to.seduc.sgediariowidget
 
+import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.biometric.AuthenticationRequest
+import androidx.biometric.AuthenticationRequest.Biometric
+import androidx.biometric.AuthenticationResult
+import androidx.biometric.AuthenticationResultLauncher
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.biometric.compose.rememberAuthenticationLauncher
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -13,30 +17,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** O desbloqueio é apenas em memória; não se grava um estado autenticado em preferências. */
-class CoordProtecao(private val activity: FragmentActivity) {
+/**
+ * Desbloqueio da coordenação com a Biometric Compose 1.4.0: o pedido sai direto
+ * do composable, sem FragmentActivity. O desbloqueio é apenas em memória; não
+ * se grava um estado autenticado em preferências.
+ */
+class CoordProtecao(private val context: Context) {
     private var sucesso: (() -> Unit)? = null
-    private val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
-        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { val acao = sucesso; sucesso = null; acao?.invoke() }
-        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            sucesso = null
-            if (errorCode !in setOf(BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED))
-                Toast.makeText(activity, errString, Toast.LENGTH_LONG).show()
+    private var launcher: AuthenticationResultLauncher? = null
+
+    /** Liga o launcher ao ciclo de vida da tela; chamar no topo do setContent. */
+    @Composable
+    fun Ligar() {
+        launcher = rememberAuthenticationLauncher { resultado ->
+            when (resultado) {
+                is AuthenticationResult.Success -> { val acao = sucesso; sucesso = null; acao?.invoke() }
+                is AuthenticationResult.Error -> {
+                    sucesso = null
+                    if (resultado.errorCode !in setOf(BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED))
+                        Toast.makeText(context, resultado.errString, Toast.LENGTH_LONG).show()
+                }
+                is AuthenticationResult.CustomFallbackSelected -> sucesso = null
+            }
         }
-    })
+    }
+
     fun autenticar(acao: () -> Unit) {
         if (sucesso != null) return
+        val lancador = launcher
+        if (lancador == null) {
+            Toast.makeText(context, "Não foi possível iniciar a autenticação.", Toast.LENGTH_LONG).show(); return
+        }
+        // Android 11+: biometria forte ou credencial do aparelho (PIN/padrão/senha).
+        // Android 9/10: essa combinação não existe; fica só a biometria forte,
+        // com o botão Cancelar do próprio sistema.
         val tipos = if (Build.VERSION.SDK_INT >= 30) BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
             else BiometricManager.Authenticators.BIOMETRIC_STRONG
-        if (BiometricManager.from(activity).canAuthenticate(tipos) != BiometricManager.BIOMETRIC_SUCCESS) {
-            Toast.makeText(activity, if (Build.VERSION.SDK_INT >= 30) "Configure biometria ou bloqueio de tela no aparelho para usar esta opção."
-                else "Cadastre uma biometria no aparelho para usar esta opção no Android 10.", Toast.LENGTH_LONG).show(); return
+        if (BiometricManager.from(context).canAuthenticate(tipos) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(context, if (Build.VERSION.SDK_INT >= 30) "Configure biometria ou bloqueio de tela no aparelho para usar esta opção."
+                else "Cadastre uma biometria no aparelho para usar esta opção no Android 9 ou 10.", Toast.LENGTH_LONG).show(); return
         }
         sucesso = acao
-        val info = BiometricPrompt.PromptInfo.Builder().setTitle("Desbloquear coordenação")
-            .setSubtitle("Confirme sua identidade neste aparelho").setAllowedAuthenticators(tipos)
-        if (Build.VERSION.SDK_INT < 30) info.setNegativeButtonText("Cancelar")
-        try { prompt.authenticate(info.build()) } catch (e: Exception) { sucesso = null; Toast.makeText(activity, "Não foi possível iniciar a autenticação.", Toast.LENGTH_LONG).show() }
+        val pedido = if (Build.VERSION.SDK_INT >= 30) {
+            AuthenticationRequest.biometricRequest("Desbloquear coordenação", Biometric.Fallback.DeviceCredential) {
+                setSubtitle("Confirme sua identidade neste aparelho")
+                setMinStrength(Biometric.Strength.Class3())
+            }
+        } else {
+            AuthenticationRequest.biometricRequest("Desbloquear coordenação") {
+                setSubtitle("Confirme sua identidade neste aparelho")
+                setMinStrength(Biometric.Strength.Class3())
+            }
+        }
+        try { lancador.launch(pedido) } catch (e: Exception) {
+            sucesso = null
+            Toast.makeText(context, "Não foi possível iniciar a autenticação.", Toast.LENGTH_LONG).show()
+        }
     }
 }
 @Composable fun TelaCoordenacaoProtegida(desbloquear: () -> Unit) {

@@ -30,7 +30,7 @@ import android.app.DownloadManager
 import android.app.TimePickerDialog
 import android.os.Environment
 import androidx.activity.enableEdgeToEdge
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.withResumed
 import androidx.compose.material3.*
@@ -65,7 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONTokener
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
     private var handoffRecebido by mutableStateOf<PedidoHandoff?>(null)
     private var handoffAtual = ContextoHandoff(0)
     private var semanaSelecionada by mutableStateOf(LocalDate.now())
@@ -332,6 +332,7 @@ class MainActivity : FragmentActivity() {
         receberDestino(intent)
         val versao = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "Prévia"
         setContent {
+            protecao.Ligar()
             var filtros by remember { mutableStateOf(SgeFiltrosStore.ler(this)) }
             var filtrosSalvos by remember { mutableStateOf(SgeFiltrosSalvosStore.ler(this)) }
             var organizacao by remember { mutableStateOf(SgeOrganizacao.ler(this)) }
