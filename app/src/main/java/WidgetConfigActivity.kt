@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import br.to.seduc.sgediariowidget.ChaveSge
 import br.to.seduc.sgediariowidget.CoordProtecao
 import br.to.seduc.sgediariowidget.TelaCoordenacaoProtegida
@@ -30,7 +30,7 @@ import br.to.seduc.sgediariowidget.SgeTema
 import br.to.seduc.sgediariowidget.data.*
 import kotlinx.coroutines.launch
 
-class WidgetConfigActivity : FragmentActivity() {
+class WidgetConfigActivity : ComponentActivity() {
     private val liberado = mutableStateOf(false)
     private lateinit var protecao: CoordProtecao
     override fun onStop() { liberado.value = false; super.onStop() }
@@ -45,6 +45,7 @@ class WidgetConfigActivity : FragmentActivity() {
         val inicial = SgeWidgetStore.ler(this, id, tipo)
         val prefs = getSharedPreferences(SgePainelStore.PREFS_NAME, MODE_PRIVATE)
         setContent {
+            protecao.Ligar()
             var salvando by remember { mutableStateOf(false) }
             SgeTema(prefs.getInt("tema", 0), prefs.getInt("estilo", 0)) {
                 if (SgeSessaoStore.protegida(this) && !liberado.value) TelaCoordenacaoProtegida { protecao.autenticar { liberado.value = true } }
