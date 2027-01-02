@@ -5,7 +5,7 @@ on:
     branches: [ main, master, 'feat/**', 'fix/**' ]
   pull_request:
     branches: [ main ]
-    paths: ['app/**', 'AndroidManifest.xml', '**.gradle.kts', 'gradle.properties', '.github/workflows/build-apk.yml']
+    paths: ['app/**', 'AndroidManifest.xml', '**.gradle.kts', 'gradle.properties', '.github/workflows/build-apk.yml', 'scripts/verify-ui.sh']
   workflow_dispatch:
 
 permissions:
